@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<heAIzaSyAQEKQRnBsBWdaQ"UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kotha — Private Chat &amp; Call</title>
+  <link rel="stylesheet" href="style.css" />
+</heAIzaSyAQEKQRnBsBWdaQ>
+<body>
+  <div class="device-frame" id="appRoot">
+    <!-- Top Tabs Bar (Chats / Voice-Call Tab / Contacts) -->
+    <header class="top-tabs" id="mainTopTabs">
+      <button class="avatar-trigger" id="openMeBtn" title="Me Profile">
+        <span class="mini-avatar">A</span>
+        <i class="mini-online"></i>
+      </button>
+
+      <button class="top-tab active" data-tab="chatsTab" id="tabChats">
+        <span class="tab-icon-box">💬<em class="tab-badge" id="chatsBadge">9</em></span>
+        <span class="tab-underline"></span>
+      </button>
+
+      <button class="top-tab" data-tab="callsTab" id="tabCalls">
+        <span class="tab-icon-box">📞</span>
+        <span class="tab-underline"></span>
+      </button>
+
+      <button class="top-tab" data-tab="contactsTab" id="tabContacts">
+        <span class="tab-icon-box">👤</span>
+        <span class="tab-underline"></span>
+      </button>
+    </header>
+
+    <!-- TAB 1: CHATS HOME -->
+    <section class="page-view active" id="chatsTab">
+      <div class="story-bar">
+        <div class="story-item" id="storyAddBtn">
+          <div class="story-circle story-camera">
+            <span>📷</span>
+            <i class="story-plus">+</i>
+          </div>
+          <span class="story-name">Story</span>
+        </div>
+
+        <div class="story-item open-chat-item" data-user="Prity" data-subtitle="Active now">
+          <div class="story-circle ring-green">
+            <span>P</span>
+            <i class="story-count">1</i>
+          </div>
+          <span class="story-name">Prity</span>
+        </div>
+
+        <div class="story-item open-chat-item" data-user="Arman" data-subtitle="Last seen 5:10 AM">
+          <div class="story-circle ring-green">
+            <span>Ar</span>
+            <i class="story-count">1</i>
+          </div>
+          <span class="story-name">Arman</span>
+        </div>
+
+        <div class="story-item open-chat-item" data-user="Rakib H" data-subtitle="Active now">
+          <div class="story-circle ring-green">
+            <span>R</span>
+            <i class="story-count">2</i>
+          </div>
+          <span class="story-name">Rakib H</span>
+        </div>
+
+        <div class="story-item open-chat-item" data-user="Planet" data-subtitle="FOF Room">
+          <div class="story-circle ring-green">
+            <span>FOF</span>
+            <i class="story-mini-badge">🌐</i>
+          </div>
+          <span class="story-name">Planet</span>
+        </div>
+      </div>
+
+      <div class="thread-list" id="homeThreadList">
+        <!-- Populated dynamically via app.js -->
+      </div>
+    </section>
+
+    <!-- TAB 2: VOICE / CALL ROOMS -->
+    <section class="page-view" id="callsTab">
+      <div class="section-banner">
+        <h2>Voice &amp; Call Hub</h2>
+        <p>Tap to start an audio or video call with Prity or your contacts</p>
+      </div>
+      <div class="quick-call-card">
+        <div>
+          <strong>Prity (Private Room)</strong>
+          <div class="muted-sub">Ready for instant voice &amp; video call</div>
+        </div>
+        <div class="action-pair">
+          <button class="pill-btn blue" id="hubAudioCallBtn">📞 Audio</button>
+          <button class="pill-btn soft" id="hubVideoCallBtn">🎥 Video</button>
+        </div>
+      </div>
+      <div class="thread-list" id="callHistoryList"></div>
+    </section>
+
+    <!-- TAB 3: CONTACTS -->
+    <section class="page-view" id="contactsTab">
+      <div class="contact-top-menu">
+        <button class="menu-row-btn" id="cNewContact">
+          <span class="round-ico">👤+</span>
+          <span>New Contacts</span>
+          <span class="chev">›</span>
+        </button>
+        <button class="menu-row-btn" id="cNewGroup">
+          <span class="round-ico">👥</span>
+          <span>New Group</span>
+          <span class="chev">›</span>
+        </button>
+        <button class="menu-row-btn" id="cCallHistory">
+          <span class="round-ico blue-ico">📞</span>
+          <span>Call History</span>
+          <span class="chev">›</span>
+        </button>
+        <button class="menu-row-btn" id="cGroups">
+          <span class="round-ico teal-ico">👨‍👩‍👧</span>
+          <span>Groups</span>
+          <span class="chev">›</span>
+        </button>
+        <button class="menu-row-btn" id="cChannels">
+          <span class="round-ico purple-ico">⭐</span>
+          <span>Channels</span>
+          <span class="chev">›</span>
+        </button>
+      </div>
+
+      <div class="sort-header">
+        <span>Sort by status</span>
+        <button class="sort-btn" id="sortStatusBtn" title="Sort">⇅</button>
+      </div>
+
+      <div class="contact-list" id="contactListBox"></div>
+    </section>
+
+    <!-- FLOATING PLUS MENU POPOVER (Screenshot 4 Style) -->
+    <div class="plus-popover hidden" id="plusPopover">
+      <button class="popover-item" id="popNewGroup">💬+ <span>New Group</span></button>
+      <button class="popover-item" id="popAddFriend">👤+ <span>Add Friends</span></button>
+      <button class="popover-item" id="popScanQr">⛶ <span>Scan QR code</span></button>
+      <button class="popover-item" id="popMore">☰ <span>More</span></button>
+    </div>
+
+    <!-- BOTTOM BAR (+ and Search) -->
+    <footer class="bottom-dock" id="mainBottomDock">
+      <button class="dock-btn" id="plusMenuBtn" title="More Actions">+</button>
+      <button class="dock-btn" id="openSearchBtn" title="Search">🔍</button>
+    </footer>
+
+    <!-- SEARCH OVERLAY -->
+    <div class="overlay-screen hidden" id="searchScreen">
+      <div class="overlay-bar">
+        <button class="icon-only-btn" id="closeSearchBtn">←</button>
+        <input type="text" id="globalSearchInput" placeholder="Search chats or contacts..." />
+      </div>
+      <div class="search-results" id="searchResultsBox"></div>
+    </div>
+
+    <!-- CHAT CONVERSATION SCREEN (Screenshot 5 Style) -->
+    <div class="overlay-screen hidden" id="chatScreen">
+      <div class="chat-top-header">
+        <button class="icon-only-btn" id="backFromChatBtn">←</button>
+        <div class="chat-peer-meta">
+          <div class="chat-peer-name" id="activeChatName">Prity</div>
+          <div class="chat-peer-sub" id="activeChatSub">Last seen Dec 4, 11:38 PM</div>
+        </div>
+        <div class="chat-header-actions">
+          <button class="header-ico-btn blue-txt" id="chatAudioCallBtn" title="Audio Call">📞</button>
+          <button class="header-ico-btn blue-txt" id="chatVideoCallBtn" title="Video Call">🎥</button>
+          <button class="header-ico-btn" id="openChatSettingsBtn" title="Chat Settings">⋮</button>
+        </div>
+      </div>
+
+      <div class="chat-messages-area" id="chatMessagesArea"></div>
+
+      <!-- Quick Reaction Emoji Strip -->
+      <div class="quick-emoji-strip" id="quickEmojiStrip">
+        <button class="q-emoji" data-emoji="💎">💎</button>
+        <button class="q-emoji" data-emoji="💋">💋</button>
+        <button class="q-emoji" data-emoji="😆">😆</button>
+        <button class="q-emoji" data-emoji="🌹">🌹</button>
+        <button class="q-emoji" data-emoji="❤️">❤️</button>
+        <button class="q-emoji" data-emoji="😭">😭</button>
+        <button class="q-emoji" data-emoji="💞">💞</button>
+        <button class="q-emoji" data-emoji="😡">😡</button>
+      </div>
+
+      <!-- Composer Bar -->
+      <div class="chat-composer">
+        <button class="composer-ico" id="emojiToggleBtn" title="Emoji">☺</button>
+        <input type="text" id="chatTextInput" placeholder="Message" />
+        <button class="composer-ico" id="photoAttachBtn" title="Photo">🖼</button>
+        <button class="composer-ico" id="moreAttachBtn" title="More">+</button>
+        <button class="mic-fab" id="voiceRecordBtn" title="Hold or tap for Voice Note">🎤</button>
+        <button class="send-fab hidden" id="sendTextBtn" title="Send">➤</button>
+      </div>
+    </div>
+
+    <!-- CHAT SETTINGS SCREEN (Screenshot 6 Style) -->
+    <div class="overlay-screen hidden" id="chatSettingsScreen">
+      <div class="subpage-header">
+        <button class="icon-only-btn" id="backFromSettingsBtn">←</button>
+        <h2>Chat Settings</h2>
+      </div>
+
+      <div class="settings-scroll">
+        <div class="settings-card">
+          <div class="settings-user-row">
+            <div class="big-avatar">P</div>
+            <div class="settings-user-text">
+              <strong id="settingsPeerName">Prity</strong>
+              <span id="settingsPeerPhone">+8801877476659</span>
+            </div>
+            <span class="chev">›</span>
+          </div>
+          <div class="add-member-row" id="addMemberBtn">
+            <span class="plus-ring">+</span>
+            <span>Add Members</span>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <button class="settings-item" id="csSearchBtn">
+            <span>🔍 Search</span>
+            <span class="chev">›</span>
+          </button>
+          <button class="settings-item" id="csMediaBtn">
+            <span>🖼 Media</span>
+            <span class="chev">›</span>
+          </button>
+          <div class="media-shortcuts-grid">
+            <button class="m-short" data-type="Album"><span>🖼</span><small>Album</small></button>
+            <button class="m-short" data-type="Voice"><span>🎤</span><small>Voice</small></button>
+            <button class="m-short" data-type="Files"><span>📁</span><small>Files</small></button>
+            <button class="m-short" data-type="Links"><span>🔗</span><small>Links</small></button>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <div class="settings-item">
+            <span>🔕 Mute</span>
+            <label class="ios-switch">
+              <input type="checkbox" id="muteToggle" />
+              <span class="ios-slider"></span>
+            </label>
+          </div>
+          <button class="settings-item" id="wallpaperBtn">
+            <span>🎨 Wallpaper</span>
+            <span class="chev">›</span>
+          </button>
+        </div>
+
+        <div class="settings-card">
+          <div class="settings-item">
+            <div>
+              <div>🔒 Privacy Chat</div>
+              <small class="muted-sub">End-to-End Encryption. <span class="link-blue" id="viewEncDetails">View Details</span></small>
+            </div>
+            <label class="ios-switch">
+              <input type="checkbox" id="privacyChatToggle" />
+              <span class="ios-slider"></span>
+            </label>
+          </div>
+          <button class="settings-item" id="callPrivacyBtn">
+            <span>📞 Call Privacy</span>
+            <span class="chev">›</span>
+          </button>
+          <div class="settings-item">
+            <span>👤 Invisible Friends</span>
+            <label class="ios-switch">
+              <input type="checkbox" id="invisibleFriendsToggle" />
+              <span class="ios-slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <button class="settings-item danger-txt" id="clearHistoryBtn">
+            <span>🧹 Clear Chat History</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ME PROFILE PAGE (Screenshot 2 Style) -->
+    <div class="overlay-screen hidden" id="meScreen">
+      <div class="subpage-header">
+        <button class="icon-only-btn" id="closeMeBtn">✕</button>
+        <h2>Me</h2>
+        <div class="me-top-icons">
+          <button class="icon-only-btn" id="meThemeBtn" title="Theme">🌙</button>
+          <button class="icon-only-btn" id="meQrBtn" title="QR">⊞</button>
+        </div>
+      </div>
+
+      <div class="settings-scroll">
+        <div class="settings-card">
+          <div class="settings-user-row" id="meProfileCard">
+            <div class="big-avatar dark-av">A</div>
+            <div class="settings-user-text">
+              <strong>Alamin</strong>
+              <small>ID: ALamin_AHmeD</small>
+              <small class="verified-phone">Phone: 1618281457 ✔</small>
+            </div>
+            <span class="chev">›</span>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <button class="settings-item" data-toast="Switch Account ready">
+            <span>⇄ Switch Account</span>
+            <span class="chev">›</span>
+          </button>
+        </div>
+
+        <div class="settings-card">
+          <button class="settings-item" data-toast="Security & Privacy opened">
+            <span>🛡 Security &amp; Privacy</span>
+            <span class="chev">›</span>
+          </button>
+          <button class="settings-item" data-toast="Settings opened">
+            <span>⚙ Settings <i class="green-dot-inline"></i></span>
+            <span class="chev">›</span>
+          </button>
+        </div>
+
+        <div class="settings-card">
+          <button class="settings-item" data-toast="Marketplace opened">
+            <span>🏪 Marketplace</span>
+            <span class="chev">›</span>
+          </button>
+          <button class="settings-item" data-toast="Voice Lounge opened">
+            <span>🎙 Voice</span>
+            <span class="badge-group">🏅 👑 🎖 ›</span>
+          </button>
+          <button class="settings-item" data-toast="Premium status active">
+            <span>👑 Premium</span>
+            <span class="chev">›</span>
+          </button>
+          <button class="settings-item" data-toast="My Files opened">
+            <span>📁 My Files</span>
+            <span class="chev">›</span>
+          </button>
+        </div>
+
+        <div class="settings-card">
+          <button class="settings-item" data-toast="Bubble opened">
+            <span>🫧 Bubble</span>
+            <span class="chev">›</span>
+          </button>
+          <button class="settings-item" data-toast="Invite link copied!">
+            <span>↪ Share App</span>
+            <span class="muted-right">Share ›</span>
+          </button>
+          <button class="settings-item" data-toast="Help & Feedback">
+            <span>💬 Help &amp; Feedback</span>
+            <span class="muted-right">Free ›</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ACTIVE CALL MODAL (Audio / Video Simulation) -->
+    <div class="call-modal hidden" id="callModal">
+      <div class="call-card">
+        <div class="call-avatar" id="callPeerAvatar">P</div>
+        <h3 id="callPeerName">Prity</h3>
+        <p id="callModeLabel">Audio Call • Connecting...</p>
+        <div id="callTimerLabel" class="call-timer">00:00</div>
+        <div class="call-controls-row">
+          <button class="call-ctrl-btn" id="muteMicBtn">🎙 Mic On</button>
+          <button class="call-ctrl-btn end-call-btn" id="endCallBtn">📵 End</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION -->
+    <div class="toast-banner hidden" id="toastBanner"></div>
+    <div class="gesture-bar"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+            </html>
