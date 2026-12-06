@@ -8,6 +8,7 @@ const firebaseConfig = {
   measurementId: "G-BRTCT7RTVQ"
 };
 
+let auth = null;
 let db = null;
 let firebaseReady = false;
 
@@ -16,6 +17,7 @@ try {
     if (!firebase.apps || !firebase.apps.length) {
       firebase.initializeApp(firebaseConfig);
     }
+    auth = firebase.auth();
     db = firebase.firestore();
     firebaseReady = true;
   }
@@ -31,7 +33,7 @@ function safeGetStorage(key) {
       return localStorage.getItem(key);
     }
   } catch {
-    // fallback
+    // ignore
   }
   return memoryStorage.has(key) ? memoryStorage.get(key) : null;
 }
@@ -43,26 +45,13 @@ function safeSetStorage(key, value) {
       localStorage.setItem(key, String(value));
     }
   } catch {
-    // fallback
-  }
-}
-
-function safeRemoveStorage(key) {
-  memoryStorage.delete(key);
-  try {
-    if (typeof localStorage !== "undefined" && localStorage) {
-      localStorage.removeItem(key);
-    }
-  } catch {
-    // fallback
+    // ignore
   }
 }
 
 const STORAGE_KEYS = {
-  sessionId: "duotalk_session_id_v1",
-  sessionName: "duotalk_session_name_v1",
-  localAccounts: "duotalk_local_accounts_v1",
-  localMessages: "duotalk_local_msgs_v1"
+  theme: "duotalk_theme_mode_v2",
+  localMessages: "duotalk_auth_msgs_v3"
 };
 
 function sanitizeId(raw) {
@@ -73,26 +62,25 @@ function sanitizeId(raw) {
     .replace(/^_+|_+$/g, "");
 }
 
-function hashPassword(pwd) {
-  let h = 2166136261;
-  const s = String(pwd || "");
-  for (let i = 0; i < s.length; i += 1) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return (h >>> 0).toString(16);
+function isValidEmail(val) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(val || "").trim());
 }
 
 const state = {
-  loggedIn: Boolean(sanitizeId(safeGetStorage(STORAGE_KEYS.sessionId))),
-  myUserId: sanitizeId(safeGetStorage(STORAGE_KEYS.sessionId)) || "alamin_01",
-  myName: safeGetStorage(STORAGE_KEYS.sessionName) || "Alamin",
+  loggedIn: false,
+  authUid: "",
+  myUserId: "",
+  myName: "",
+  myEmail: "",
+  darkMode: safeGetStorage(STORAGE_KEYS.theme) === "dark",
   isSignupMode: false,
+  authBusy: false,
   activePeerId: "prity_02",
   activePeerName: "Prity",
   sortByOnline: false,
   usersMap: new Map(),
   messagesByRoom: new Map(),
+  unsubscribeUsers: null,
   unsubscribeMessages: null,
   mediaRecorder: null,
   audioChunks: [],
@@ -113,7 +101,26 @@ function showToast(msg) {
   el.textContent = msg;
   el.classList.remove("hidden");
   clearTimeout(showToast._t);
-  showToast._t = setTimeout(() => el.classList.add("hidden"), 2200);
+  showToast._t = setTimeout(() => el.classList.add("hidden"), 2600);
+}
+
+function applyThemeMode(isDark) {
+  state.darkMode = Boolean(isDark);
+  safeSetStorage(STORAGE_KEYS.theme, state.darkMode ? "dark" : "light");
+  if (typeof document !== "undefined" && document.body) {
+    document.body.classList.toggle("dark-mode", state.darkMode);
+  }
+  if ($("meThemeBtn")) {
+    $("meThemeBtn").textContent = state.darkMode ? "☀️" : "🌙";
+  }
+  if ($("themeModeLabel")) {
+    $("themeModeLabel").textContent = state.darkMode ? "Dark Mode" : "Light Mode";
+  }
+}
+
+function toggleThemeMode() {
+  applyThemeMode(!state.darkMode);
+  showToast(state.darkMode ? "Dark Mode enabled" : "Light Mode enabled");
 }
 
 function nowTimeLabel() {
@@ -124,23 +131,13 @@ function getRoomId(uidA, uidB) {
   return [sanitizeId(uidA), sanitizeId(uidB)].sort().join("__");
 }
 
-function getLocalAccounts() {
-  try {
-    return JSON.parse(safeGetStorage(STORAGE_KEYS.localAccounts) || "{}");
-  } catch {
-    return {};
-  }
-}
-
-function saveLocalAccounts(obj) {
-  safeSetStorage(STORAGE_KEYS.localAccounts, JSON.stringify(obj));
-}
-
 function loadLocalMessages() {
   try {
     const raw = JSON.parse(safeGetStorage(STORAGE_KEYS.localMessages) || "{}");
     Object.entries(raw).forEach(([roomId, list]) => {
-      state.messagesByRoom.set(roomId, list);
+      if (Array.isArray(list)) {
+        state.messagesByRoom.set(roomId, list);
+      }
     });
   } catch {
     // ignore
@@ -151,20 +148,121 @@ function saveLocalMessages(roomId, list) {
   state.messagesByRoom.set(roomId, list);
   try {
     const raw = JSON.parse(safeGetStorage(STORAGE_KEYS.localMessages) || "{}");
-    raw[roomId] = list.slice(-60);
+    raw[roomId] = list.slice(-100);
     safeSetStorage(STORAGE_KEYS.localMessages, JSON.stringify(raw));
   } catch {
     // ignore
   }
 }
 
+async function restoreUserChatsFromFirestore(userId) {
+  if (!firebaseReady || !db || !userId) return;
+  try {
+    const [sentSnap, recvSnap] = await Promise.all([
+      db.collection("messages").where("senderId", "==", userId).limit(120).get(),
+      db.collection("messages").where("receiverId", "==", userId).limit(120).get()
+    ]);
+
+    const grouped = new Map();
+    const ingest = (doc) => {
+      const m = doc.data();
+      if (!m || !m.roomId) return;
+      if (!grouped.has(m.roomId)) grouped.set(m.roomId, []);
+      grouped.get(m.roomId).push(m);
+    };
+
+    sentSnap.forEach(ingest);
+    recvSnap.forEach(ingest);
+
+    grouped.forEach((items, roomId) => {
+      items.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      const existing = state.messagesByRoom.get(roomId) || [];
+      const merged = existing.length >= items.length ? existing : items;
+      saveLocalMessages(roomId, merged);
+    });
+  } catch (err) {
+    console.warn("Chat restore warning:", err);
+  }
+}
+
+/* Back Button / Gesture Handling (Prevents instant app exit) */
+function isAnyOverlayOpen() {
+  if (!state.loggedIn) return true;
+  const overlayIds = ["chatSettingsScreen", "chatScreen", "searchScreen", "meScreen"];
+  return overlayIds.some((id) => {
+    const el = $(id);
+    return el && !el.classList.contains("hidden");
+  });
+}
+
+function closeTopOverlay() {
+  if (!state.loggedIn) {
+    if ($("authScreen")) $("authScreen").classList.remove("hidden");
+    return true;
+  }
+  const order = ["chatSettingsScreen", "chatScreen", "searchScreen", "meScreen"];
+  for (const id of order) {
+    const el = $(id);
+    if (el && !el.classList.contains("hidden")) {
+      el.classList.add("hidden");
+      return true;
+    }
+  }
+  if ($("plusPopover") && !$("plusPopover").classList.contains("hidden")) {
+    $("plusPopover").classList.add("hidden");
+    return true;
+  }
+  return false;
+}
+
+function setupBackNavigationGuard() {
+  if (typeof window === "undefined" || !window.history) return;
+  try {
+    window.history.pushState({ duoGuard: true }, "");
+  } catch {
+    // ignore
+  }
+
+  window.addEventListener("popstate", () => {
+    if (isAnyOverlayOpen()) {
+      closeTopOverlay();
+      try {
+        window.history.pushState({ duoGuard: true }, "");
+      } catch {
+        // ignore
+      }
+    } else {
+      try {
+        window.history.pushState({ duoGuard: true }, "");
+      } catch {
+        // ignore
+      }
+      showToast("অ্যাপের ভেতরে আছেন—বাইরে যেতে হোম বাটন ব্যবহার করুন");
+    }
+  });
+}
+
+/* Auth UI & Strict Verification */
 function setAuthMode(signup) {
   state.isSignupMode = Boolean(signup);
   if ($("authTitle")) {
-    $("authTitle").textContent = state.isSignupMode ? "Create Account" : "Login to Duo Talk";
+    $("authTitle").textContent = state.isSignupMode ? "Create Duo talk Account" : "Duo talk Login";
   }
-  if ($("signupNameGroup")) {
-    $("signupNameGroup").classList.toggle("hidden", !state.isSignupMode);
+  if ($("authSubtitle")) {
+    $("authSubtitle").innerHTML = state.isSignupMode
+      ? "Choose a unique <strong>User ID</strong>, <strong>Email</strong>, and <strong>Password</strong> (at least 6 characters)."
+      : "Sign in with your registered <strong>User ID or Email</strong> and <strong>Password</strong> to restore your chats and files.";
+  }
+  if ($("signupFieldsGroup")) {
+    $("signupFieldsGroup").classList.toggle("hidden", !state.isSignupMode);
+  }
+  if ($("authIdentifierLabel")) {
+    $("authIdentifierLabel").textContent = state.isSignupMode ? "Unique User ID" : "User ID or Email";
+  }
+  if ($("authIdentifierInput")) {
+    $("authIdentifierInput").placeholder = state.isSignupMode
+      ? "e.g. alamin_01"
+      : "e.g. alamin_01 or alamin@example.com";
   }
   if ($("authSubmitBtn")) {
     $("authSubmitBtn").textContent = state.isSignupMode ? "Create Account" : "Login";
@@ -172,209 +270,283 @@ function setAuthMode(signup) {
   if ($("toggleAuthModeBtn")) {
     $("toggleAuthModeBtn").textContent = state.isSignupMode
       ? "Already have an account? Login"
-      : "New here? Create Account (Sign Up)";
+      : "Don't have an account? Create New Account";
   }
 }
 
 function openAuthScreen(signup = false) {
   setAuthMode(signup);
-  if ($("authUserIdInput")) $("authUserIdInput").value = state.loggedIn ? state.myUserId : "";
+  if ($("authIdentifierInput")) $("authIdentifierInput").value = "";
   if ($("authPasswordInput")) $("authPasswordInput").value = "";
-  if ($("authNameInput")) $("authNameInput").value = state.myName || "";
+  if ($("authNameInput")) $("authNameInput").value = "";
+  if ($("authEmailSignupInput")) $("authEmailSignupInput").value = "";
   if ($("authScreen")) $("authScreen").classList.remove("hidden");
 }
 
-function closeAuthScreen() {
-  if ($("authScreen")) $("authScreen").classList.add("hidden");
+function setAuthLoading(busy) {
+  state.authBusy = busy;
+  if ($("authSubmitBtn")) {
+    $("authSubmitBtn").disabled = busy;
+    $("authSubmitBtn").textContent = busy
+      ? "Please wait..."
+      : state.isSignupMode
+      ? "Create Account"
+      : "Login";
+  }
+}
+
+async function resolveEmailFromIdentifier(identifier) {
+  const trimmed = String(identifier || "").trim();
+  if (isValidEmail(trimmed)) {
+    return trimmed.toLowerCase();
+  }
+  const cleanId = sanitizeId(trimmed);
+  if (!cleanId || !db) return "";
+
+  const doc = await db.collection("users").doc(cleanId).get();
+  if (!doc.exists) return "";
+  const data = doc.data() || {};
+  return String(data.email || "").trim().toLowerCase();
 }
 
 async function handleAuthSubmit() {
-  const uidInput = $("authUserIdInput");
-  const pwdInput = $("authPasswordInput");
-  const nameInput = $("authNameInput");
+  if (state.authBusy) return;
 
-  const uid = sanitizeId(uidInput ? uidInput.value : "");
-  const pwd = pwdInput ? pwdInput.value : "";
-  const displayName = nameInput ? nameInput.value.trim() : "";
-
-  if (!uid || uid.length < 2) {
-    showToast("Valid User ID লিখুন (যেমন: alamin_01)");
-    return;
-  }
-  if (!pwd || pwd.length < 3) {
-    showToast("কমপক্ষে ৩ অক্ষরের Password দিন");
+  if (!firebaseReady || !auth || !db) {
+    showToast("Firebase Auth/Firestore ready নয়—কনফিগ ও সার্ভিস চেক করুন");
     return;
   }
 
-  const passHash = hashPassword(pwd);
-  const localAccs = getLocalAccounts();
+  const identifierRaw = ($("authIdentifierInput") ? $("authIdentifierInput").value : "").trim();
+  const password = $("authPasswordInput") ? $("authPasswordInput").value : "";
 
-  if (firebaseReady && db) {
-    try {
-      const docRef = db.collection("users").doc(uid);
-      const snap = await docRef.get();
+  if (!password || password.length < 6) {
+    showToast("Password কমপক্ষে ৬ অক্ষরের হতে হবে");
+    return;
+  }
 
-      if (state.isSignupMode) {
-        if (snap.exists) {
-          showToast("এই User ID আগে থেকেই আছে, Login করুন");
-          return;
+  setAuthLoading(true);
+  try {
+    if (state.isSignupMode) {
+      const displayName = ($("authNameInput") ? $("authNameInput").value : "").trim();
+      const email = ($("authEmailSignupInput") ? $("authEmailSignupInput").value : "").trim().toLowerCase();
+      const userId = sanitizeId(identifierRaw);
+
+      if (!displayName || displayName.length < 2) {
+        showToast("আপনার Display Name লিখুন");
+        return;
+      }
+      if (!userId || userId.length < 3) {
+        showToast("User ID কমপক্ষে ৩ অক্ষরের হতে হবে (যেমন: alamin_01)");
+        return;
+      }
+      if (!isValidEmail(email)) {
+        showToast("সঠিক Email Address লিখুন");
+        return;
+      }
+
+      const existingUserDoc = await db.collection("users").doc(userId).get();
+      if (existingUserDoc.exists) {
+        showToast(`@${userId} ইতিমধ্যে নেওয়া হয়েছে—অন্য User ID দিন`);
+        return;
+      }
+
+      const cred = await auth.createUserWithEmailAndPassword(email, password);
+      const uid = cred.user.uid;
+
+      const userProfile = {
+        uid,
+        userId,
+        name: displayName,
+        email,
+        peerId: "kotha_peer_" + userId,
+        online: true,
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      };
+
+      await db.collection("users").doc(userId).set(userProfile);
+      await applyAuthenticatedSession(userProfile);
+      showToast(`Account created! Logged in as @${userId}`);
+    } else {
+      if (!identifierRaw) {
+        showToast("User ID বা Email লিখুন");
+        return;
+      }
+
+      const resolvedEmail = await resolveEmailFromIdentifier(identifierRaw);
+      if (!resolvedEmail) {
+        showToast("এই User ID বা Email-এ কোনো অ্যাকাউন্ট পাওয়া যায়নি");
+        return;
+      }
+
+      const cred = await auth.signInWithEmailAndPassword(resolvedEmail, password);
+      const uid = cred.user.uid;
+
+      let matchedDoc = null;
+      const byUidSnap = await db.collection("users").where("uid", "==", uid).limit(1).get();
+      if (!byUidSnap.empty) {
+        matchedDoc = byUidSnap.docs[0];
+      } else {
+        const byEmailSnap = await db.collection("users").where("email", "==", resolvedEmail).limit(1).get();
+        if (!byEmailSnap.empty) {
+          matchedDoc = byEmailSnap.docs[0];
         }
-        const finalName = displayName || uid;
-        const userDoc = {
-          userId: uid,
-          name: finalName,
-          passHash,
-          peerId: "kotha_peer_" + uid,
-          online: true,
-          updatedAt: Date.now()
-        };
-        await docRef.set(userDoc);
-        localAccs[uid] = userDoc;
-        saveLocalAccounts(localAccs);
-        completeSessionLogin(uid, finalName);
+      }
+
+      if (!matchedDoc) {
+        await auth.signOut();
+        showToast("প্রোফাইল ডাটা পাওয়া যায়নি—আবার চেষ্টা করুন");
         return;
       }
 
-      if (!snap.exists) {
-        showToast("User ID পাওয়া যায়নি—Sign Up করুন");
-        return;
-      }
-      const data = snap.data() || {};
-      if (data.passHash && data.passHash !== passHash) {
-        showToast("Password ভুল হয়েছে");
-        return;
-      }
-      const finalName = data.name || displayName || uid;
-      await docRef.set({ online: true, updatedAt: Date.now() }, { merge: true });
-      localAccs[uid] = { ...data, userId: uid, name: finalName, passHash };
-      saveLocalAccounts(localAccs);
-      completeSessionLogin(uid, finalName);
-      return;
-    } catch (err) {
-      console.warn("Firebase auth error, using local fallback:", err);
-    }
-  }
+      const data = matchedDoc.data() || {};
+      const userId = sanitizeId(data.userId || matchedDoc.id);
+      const updatedProfile = {
+        ...data,
+        uid,
+        userId,
+        name: data.name || userId,
+        email: resolvedEmail,
+        peerId: "kotha_peer_" + userId,
+        online: true,
+        updatedAt: Date.now()
+      };
 
-  if (state.isSignupMode) {
-    const finalName = displayName || uid;
-    localAccs[uid] = { userId: uid, name: finalName, passHash, online: true };
-    saveLocalAccounts(localAccs);
-    completeSessionLogin(uid, finalName);
-  } else {
-    const existing = localAccs[uid];
-    if (existing && existing.passHash && existing.passHash !== passHash) {
-      showToast("Password ভুল হয়েছে");
-      return;
+      await db.collection("users").doc(userId).set(updatedProfile, { merge: true });
+      await applyAuthenticatedSession(updatedProfile);
+      showToast(`Welcome back, ${updatedProfile.name} (@${userId})`);
     }
-    completeSessionLogin(uid, (existing && existing.name) || displayName || uid);
+  } catch (err) {
+    const code = (err && err.code) || "";
+    if (code === "auth/wrong-password" || code === "auth/invalid-credential") {
+      showToast("ভুল Password দিয়েছেন—আবার চেষ্টা করুন");
+    } else if (code === "auth/email-already-in-use") {
+      showToast("এই Email দিয়ে আগে থেকেই অ্যাকাউন্ট আছে");
+    } else if (code === "auth/invalid-email") {
+      showToast("Email ফরম্যাট সঠিক নয়");
+    } else if (code === "auth/weak-password") {
+      showToast("Password আরও শক্তিশালী করুন (কমপক্ষে ৬ অক্ষর)");
+    } else if (code === "permission-denied") {
+      showToast("Firestore Rules ব্লক করছে—Firestore Rules চেক করুন");
+    } else {
+      showToast(err && err.message ? err.message : "Authentication ব্যর্থ হয়েছে");
+    }
+  } finally {
+    setAuthLoading(false);
   }
 }
 
-function completeSessionLogin(uid, name) {
+async function applyAuthenticatedSession(profile) {
   state.loggedIn = true;
-  state.myUserId = uid;
-  state.myName = name;
-  safeSetStorage(STORAGE_KEYS.sessionId, uid);
-  safeSetStorage(STORAGE_KEYS.sessionName, name);
+  state.authUid = profile.uid || "";
+  state.myUserId = sanitizeId(profile.userId);
+  state.myName = profile.name || state.myUserId;
+  state.myEmail = profile.email || "";
 
-  state.usersMap.set(uid, {
-    userId: uid,
-    name,
-    peerId: "kotha_peer_" + uid,
-    online: true,
-    updatedAt: Date.now()
+  state.usersMap.set(state.myUserId, {
+    ...profile,
+    userId: state.myUserId,
+    online: true
   });
 
+  if ($("authScreen")) $("authScreen").classList.add("hidden");
   updateProfileUI();
+  await restoreUserChatsFromFirestore(state.myUserId);
+  listenToUsers();
   initPeerConnection();
   renderThreadsList();
   renderContactsList();
-  closeAuthScreen();
-  showToast(`Logged in as @${uid}`);
 }
 
 async function handleLogout() {
-  if (firebaseReady && db && state.myUserId) {
-    try {
+  try {
+    if (firebaseReady && db && state.myUserId) {
       await db.collection("users").doc(state.myUserId).set({ online: false, updatedAt: Date.now() }, { merge: true });
+    }
+    if (firebaseReady && auth) {
+      await auth.signOut();
+    }
+  } catch {
+    // ignore
+  }
+
+  if (state.unsubscribeUsers) {
+    state.unsubscribeUsers();
+    state.unsubscribeUsers = null;
+  }
+  if (state.unsubscribeMessages) {
+    state.unsubscribeMessages();
+    state.unsubscribeMessages = null;
+  }
+  if (state.peer) {
+    try {
+      state.peer.destroy();
     } catch {
       // ignore
     }
+    state.peer = null;
   }
+
   state.loggedIn = false;
-  safeRemoveStorage(STORAGE_KEYS.sessionId);
+  state.authUid = "";
+  state.myUserId = "";
+  state.myName = "";
+  state.myEmail = "";
+  state.usersMap.clear();
+
   if ($("meScreen")) $("meScreen").classList.add("hidden");
+  if ($("chatScreen")) $("chatScreen").classList.add("hidden");
+  if ($("searchScreen")) $("searchScreen").classList.add("hidden");
+  if ($("chatSettingsScreen")) $("chatSettingsScreen").classList.add("hidden");
+
+  updateProfileUI();
   openAuthScreen(false);
   showToast("Logged out");
 }
 
 window.duoHandleAuth = handleAuthSubmit;
 window.duoToggleAuthMode = () => setAuthMode(!state.isSignupMode);
-window.duoCloseAuth = closeAuthScreen;
 
-async function registerCurrentUser() {
-  if (!state.loggedIn) return;
-  const profile = {
-    userId: state.myUserId,
-    name: state.myName,
-    peerId: "kotha_peer_" + state.myUserId,
-    online: true,
-    updatedAt: Date.now()
-  };
-  state.usersMap.set(state.myUserId, profile);
-  if (!state.usersMap.has("prity_02")) {
-    state.usersMap.set("prity_02", {
-      userId: "prity_02",
-      name: "Prity",
-      peerId: "kotha_peer_prity_02",
-      online: true,
-      updatedAt: Date.now()
-    });
-  }
-
-  if (firebaseReady && db) {
-    try {
-      await db.collection("users").doc(state.myUserId).set(profile, { merge: true });
-    } catch (e) {
-      console.warn("User register failed:", e);
-    }
-  }
-}
-
-function listenToUsers() {
-  if (!firebaseReady || !db) {
-    renderThreadsList();
-    renderContactsList();
+function updateProfileUI() {
+  if (!state.loggedIn) {
+    if ($("myUserIdLabel")) $("myUserIdLabel").textContent = "Not logged in";
+    if ($("meDisplayName")) $("meDisplayName").textContent = "Guest";
+    if ($("meDisplayUserId")) $("meDisplayUserId").textContent = "User ID: not signed in";
+    if ($("headerMyAvatar")) $("headerMyAvatar").textContent = "?";
+    if ($("meBigAvatar")) $("meBigAvatar").textContent = "?";
+    if ($("mePeerStatus")) $("mePeerStatus").textContent = "Login required";
     return;
   }
 
-  db.collection("users").onSnapshot((snap) => {
+  if ($("myUserIdLabel")) $("myUserIdLabel").textContent = state.myUserId;
+  if ($("meDisplayName")) $("meDisplayName").textContent = state.myName;
+  if ($("meDisplayUserId")) $("meDisplayUserId").textContent = `User ID: ${state.myUserId}`;
+  if ($("headerMyAvatar")) $("headerMyAvatar").textContent = state.myName.slice(0, 1).toUpperCase() || "U";
+  if ($("meBigAvatar")) $("meBigAvatar").textContent = state.myName.slice(0, 1).toUpperCase() || "U";
+  if ($("mePeerStatus")) $("mePeerStatus").textContent = "Authenticated • Live Sync ✔";
+}
+
+function listenToUsers() {
+  if (!state.loggedIn || !firebaseReady || !db) return;
+  if (state.unsubscribeUsers) {
+    state.unsubscribeUsers();
+  }
+
+  state.unsubscribeUsers = db.collection("users").onSnapshot((snap) => {
     snap.forEach((doc) => {
       const data = doc.data();
-      if (data && data.userId) {
-        state.usersMap.set(sanitizeId(data.userId), {
+      const uid = sanitizeId((data && data.userId) || doc.id);
+      if (uid) {
+        state.usersMap.set(uid, {
           ...data,
-          userId: sanitizeId(data.userId)
+          userId: uid
         });
       }
     });
     renderThreadsList();
     renderContactsList();
   });
-}
-
-function updateProfileUI() {
-  const label = state.loggedIn ? state.myUserId : `${state.myUserId} (Guest)`;
-  if ($("myUserIdLabel")) $("myUserIdLabel").textContent = label;
-  if ($("meDisplayName")) $("meDisplayName").textContent = state.myName;
-  if ($("meDisplayUserId")) $("meDisplayUserId").textContent = `User ID: ${state.myUserId}`;
-  if ($("headerMyAvatar")) $("headerMyAvatar").textContent = state.myName.slice(0, 1).toUpperCase() || "U";
-  if ($("meBigAvatar")) $("meBigAvatar").textContent = state.myName.slice(0, 1).toUpperCase() || "U";
-  if ($("mePeerStatus")) {
-    $("mePeerStatus").textContent = state.loggedIn
-      ? firebaseReady ? "Signed In • Firestore Live ✔" : "Signed In • Local Mode"
-      : "Tap Switch / Login to sign in";
-  }
 }
 
 function getOtherUsers() {
@@ -393,7 +565,7 @@ function renderThreadsList() {
   box.innerHTML = "";
 
   if (!users.length) {
-    box.innerHTML = `<div class="section-banner"><p>No other User ID online yet. Search a User ID or share yours: <strong>@${state.myUserId}</strong></p></div>`;
+    box.innerHTML = `<div class="section-banner"><p>No other registered User ID yet. Share your ID: <strong>@${state.myUserId}</strong> or search a User ID.</p></div>`;
     return;
   }
 
@@ -478,29 +650,16 @@ async function searchUserIdQuery(rawQuery) {
       const doc = await db.collection("users").doc(q).get();
       if (doc.exists && q !== state.myUserId && !matches.some((m) => m.userId === q)) {
         const d = doc.data();
-        state.usersMap.set(q, d);
-        matches.unshift(d);
+        state.usersMap.set(q, { ...d, userId: q });
+        matches.unshift({ ...d, userId: q });
       }
     } catch {
       // ignore
     }
   }
 
-  if (!matches.length && q) {
-    const row = document.createElement("div");
-    row.className = "list-row";
-    row.innerHTML = `
-      <div class="row-pic-box"><div class="row-pic">+</div></div>
-      <div class="row-info">
-        <div class="row-name">Chat with @${q}</div>
-        <div class="row-sub">Tap to open room by User ID</div>
-      </div>
-    `;
-    row.addEventListener("click", () => {
-      $("searchScreen").classList.add("hidden");
-      openChatWithUser(q, q);
-    });
-    box.appendChild(row);
+  if (!matches.length) {
+    box.innerHTML = `<div class="section-banner"><p>${q ? `No registered user found for @${q}` : "Type a registered User ID to search"}</p></div>`;
     return;
   }
 
@@ -523,6 +682,11 @@ async function searchUserIdQuery(rawQuery) {
 }
 
 function openChatWithUser(peerId, peerName) {
+  if (!state.loggedIn) {
+    openAuthScreen(false);
+    return;
+  }
+
   state.activePeerId = sanitizeId(peerId);
   state.activePeerName = peerName || state.activePeerId;
   const known = state.usersMap.get(state.activePeerId);
@@ -530,7 +694,7 @@ function openChatWithUser(peerId, peerName) {
 
   if ($("activeChatName")) $("activeChatName").textContent = state.activePeerName;
   if ($("activeChatSub")) {
-    $("activeChatSub").textContent = `@${state.activePeerId} • ${known && known.online ? "Online" : "Ready"}`;
+    $("activeChatSub").textContent = `@${state.activePeerId} • ${known && known.online ? "Online" : "Offline"}`;
   }
   if ($("callHubTargetLabel")) $("callHubTargetLabel").textContent = `${state.activePeerName} (@${state.activePeerId})`;
   if ($("chatScreen")) $("chatScreen").classList.remove("hidden");
@@ -548,13 +712,15 @@ function openChatWithUser(peerId, peerName) {
       .collection("messages")
       .where("roomId", "==", roomId)
       .orderBy("createdAt", "asc")
-      .limit(80)
+      .limit(100)
       .onSnapshot((snap) => {
         const list = [];
         snap.forEach((doc) => list.push(doc.data()));
-        saveLocalMessages(roomId, list);
+        if (list.length) {
+          saveLocalMessages(roomId, list);
+        }
         if (getRoomId(state.myUserId, state.activePeerId) === roomId) {
-          renderRoomMessages(roomId, list);
+          renderRoomMessages(roomId, state.messagesByRoom.get(roomId) || list);
         }
         renderThreadsList();
       });
@@ -605,6 +771,11 @@ function renderRoomMessages(roomId, list) {
 }
 
 async function pushMessageToRoom({ text = "", audioData = "" }) {
+  if (!state.loggedIn) {
+    openAuthScreen(false);
+    return;
+  }
+
   const roomId = getRoomId(state.myUserId, state.activePeerId);
   const payload = {
     roomId,
@@ -627,7 +798,7 @@ async function pushMessageToRoom({ text = "", audioData = "" }) {
       await db.collection("messages").add(payload);
     } catch (e) {
       console.warn("Firestore send error:", e);
-      showToast("Saved locally (check Firestore rules)");
+      showToast("Saved locally—Firestore Rules চেক করুন");
     }
   }
 }
@@ -648,6 +819,10 @@ async function sendTextMessage() {
 }
 
 async function toggleVoiceRecording() {
+  if (!state.loggedIn) {
+    openAuthScreen(false);
+    return;
+  }
   const btn = $("voiceRecordBtn");
   if (!state.isRecording) {
     if (typeof navigator === "undefined" || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -687,7 +862,7 @@ async function toggleVoiceRecording() {
 }
 
 function initPeerConnection() {
-  if (typeof Peer === "undefined") return;
+  if (!state.loggedIn || !state.myUserId || typeof Peer === "undefined") return;
   if (state.peer) {
     try {
       state.peer.destroy();
@@ -730,6 +905,10 @@ function attachCallHandlers(callObj, peerUserId) {
 }
 
 async function startLiveCall(peerId, peerName) {
+  if (!state.loggedIn) {
+    openAuthScreen(false);
+    return;
+  }
   const cleanPeer = sanitizeId(peerId);
   if (!cleanPeer) return;
   state.activePeerId = cleanPeer;
@@ -796,18 +975,7 @@ function finishCallCleanup() {
   if ($("callModal")) $("callModal").classList.add("hidden");
 }
 
-function initApp() {
-  if (typeof document === "undefined") return;
-  loadLocalMessages();
-  updateProfileUI();
-  registerCurrentUser();
-  listenToUsers();
-  initPeerConnection();
-
-  if (!state.loggedIn) {
-    openAuthScreen(false);
-  }
-
+function bindUIEvents() {
   document.querySelectorAll(".top-tab").forEach((tab) => {
     tab.addEventListener("click", () => {
       document.querySelectorAll(".top-tab").forEach((t) => t.classList.remove("active"));
@@ -819,7 +987,7 @@ function initApp() {
   });
 
   if ($("storyAddBtn")) {
-    $("storyAddBtn").addEventListener("click", () => showToast(`Your User ID: @${state.myUserId}`));
+    $("storyAddBtn").addEventListener("click", () => showToast(`Your User ID: @${state.myUserId || "guest"}`));
   }
   document.querySelectorAll(".open-chat-item").forEach((el) => {
     el.addEventListener("click", () => openChatWithUser(el.dataset.user, el.dataset.name));
@@ -827,8 +995,9 @@ function initApp() {
 
   if ($("openMeBtn")) $("openMeBtn").addEventListener("click", () => $("meScreen").classList.remove("hidden"));
   if ($("closeMeBtn")) $("closeMeBtn").addEventListener("click", () => $("meScreen").classList.add("hidden"));
-  if ($("meThemeBtn")) $("meThemeBtn").addEventListener("click", () => showToast("White mode active"));
-  if ($("meQrBtn")) $("meQrBtn").addEventListener("click", () => showToast(`My User ID: @${state.myUserId}`));
+  if ($("meThemeBtn")) $("meThemeBtn").addEventListener("click", toggleThemeMode);
+  if ($("toggleThemeRowBtn")) $("toggleThemeRowBtn").addEventListener("click", toggleThemeMode);
+  if ($("meQrBtn")) $("meQrBtn").addEventListener("click", () => showToast(`My User ID: @${state.myUserId || "guest"}`));
   if ($("openLoginFromMeBtn")) {
     $("openLoginFromMeBtn").addEventListener("click", () => {
       $("meScreen").classList.add("hidden");
@@ -852,11 +1021,12 @@ function initApp() {
   });
   if ($("popAddFriend")) $("popAddFriend").addEventListener("click", () => $("openSearchBtn").click());
   if ($("popNewGroup")) $("popNewGroup").addEventListener("click", () => openAuthScreen(false));
-  if ($("popScanQr")) $("popScanQr").addEventListener("click", () => showToast(`ID: @${state.myUserId}`));
+  if ($("popScanQr")) $("popScanQr").addEventListener("click", () => showToast(`ID: @${state.myUserId || "guest"}`));
   if ($("popMore")) $("popMore").addEventListener("click", () => $("meScreen").classList.remove("hidden"));
 
   if ($("openSearchBtn")) {
     $("openSearchBtn").addEventListener("click", () => {
+      if (!state.loggedIn) return openAuthScreen(false);
       $("searchScreen").classList.remove("hidden");
       $("globalSearchInput").value = "";
       searchUserIdQuery("");
@@ -967,10 +1137,54 @@ function initApp() {
   if ($("cCallHistory")) $("cCallHistory").addEventListener("click", () => $("tabCalls").click());
 }
 
+function initApp() {
+  if (typeof document === "undefined") return;
+  applyThemeMode(state.darkMode);
+  loadLocalMessages();
+  bindUIEvents();
+  setupBackNavigationGuard();
+  updateProfileUI();
+  openAuthScreen(false);
+
+  if (firebaseReady && auth && db) {
+    auth.onAuthStateChanged(async (user) => {
+      if (!user) {
+        state.loggedIn = false;
+        updateProfileUI();
+        openAuthScreen(false);
+        return;
+      }
+
+      try {
+        let profile = null;
+        const byUid = await db.collection("users").where("uid", "==", user.uid).limit(1).get();
+        if (!byUid.empty) {
+          const d = byUid.docs[0].data();
+          profile = { ...d, userId: sanitizeId(d.userId || byUid.docs[0].id) };
+        } else if (user.email) {
+          const byEmail = await db.collection("users").where("email", "==", user.email.toLowerCase()).limit(1).get();
+          if (!byEmail.empty) {
+            const d = byEmail.docs[0].data();
+            profile = { ...d, userId: sanitizeId(d.userId || byEmail.docs[0].id) };
+          }
+        }
+
+        if (profile && profile.userId) {
+          await applyAuthenticatedSession(profile);
+        } else {
+          openAuthScreen(false);
+        }
+      } catch {
+        openAuthScreen(false);
+      }
+    });
+  }
+}
+
 if (typeof document !== "undefined") {
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initApp);
   } else {
     initApp();
   }
-    }
+}
