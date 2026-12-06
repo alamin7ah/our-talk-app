@@ -21,6 +21,31 @@ try {
   console.warn("Firebase init error:", err);
 }
 
+/* Safe Storage Wrapper (works even if localStorage is undefined) */
+const memoryStorage = new Map();
+
+function safeGetStorage(key) {
+  try {
+    if (typeof localStorage !== "undefined" && localStorage) {
+      return localStorage.getItem(key);
+    }
+  } catch {
+    // fallback to memory
+  }
+  return memoryStorage.has(key) ? memoryStorage.get(key) : null;
+}
+
+function safeSetStorage(key, value) {
+  memoryStorage.set(key, String(value));
+  try {
+    if (typeof localStorage !== "undefined" && localStorage) {
+      localStorage.setItem(key, String(value));
+    }
+  } catch {
+    // fallback already saved in memoryStorage
+  }
+}
+
 const STORAGE_KEYS = {
   myId: "kotha_my_user_id_v1",
   myName: "kotha_my_name_v1",
@@ -36,16 +61,16 @@ function sanitizeId(raw) {
 }
 
 function defaultUserId() {
-  const saved = sanitizeId(localStorage.getItem(STORAGE_KEYS.myId));
+  const saved = sanitizeId(safeGetStorage(STORAGE_KEYS.myId));
   if (saved) return saved;
   const generated = "user_" + Math.floor(1000 + Math.random() * 9000);
-  localStorage.setItem(STORAGE_KEYS.myId, generated);
+  safeSetStorage(STORAGE_KEYS.myId, generated);
   return generated;
 }
 
 const state = {
   myUserId: defaultUserId(),
-  myName: localStorage.getItem(STORAGE_KEYS.myName) || "Alamin",
+  myName: safeGetStorage(STORAGE_KEYS.myName) || "Alamin",
   activePeerId: "prity_02",
   activePeerName: "Prity",
   sortByOnline: false,
@@ -67,6 +92,7 @@ const $ = (id) => document.getElementById(id);
 
 function showToast(msg) {
   const el = $("toastBanner");
+  if (!el) return;
   el.textContent = msg;
   el.classList.remove("hidden");
   clearTimeout(showToast._t);
@@ -83,7 +109,7 @@ function getRoomId(uidA, uidB) {
 
 function loadLocalMessages() {
   try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.localMessages) || "{}");
+    const raw = JSON.parse(safeGetStorage(STORAGE_KEYS.localMessages) || "{}");
     Object.entries(raw).forEach(([roomId, list]) => {
       state.messagesByRoom.set(roomId, list);
     });
@@ -95,9 +121,9 @@ function loadLocalMessages() {
 function saveLocalMessages(roomId, list) {
   state.messagesByRoom.set(roomId, list);
   try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.localMessages) || "{}");
+    const raw = JSON.parse(safeGetStorage(STORAGE_KEYS.localMessages) || "{}");
     raw[roomId] = list.slice(-60);
-    localStorage.setItem(STORAGE_KEYS.localMessages, JSON.stringify(raw));
+    safeSetStorage(STORAGE_KEYS.localMessages, JSON.stringify(raw));
   } catch {
     // ignore quota error
   }
@@ -155,28 +181,30 @@ function listenToUsers() {
 }
 
 function updateProfileUI() {
-  $("myUserIdLabel").textContent = state.myUserId;
-  $("meDisplayName").textContent = state.myName;
-  $("meDisplayUserId").textContent = `User ID: ${state.myUserId}`;
-  $("headerMyAvatar").textContent = state.myName.slice(0, 1).toUpperCase() || "U";
-  $("meBigAvatar").textContent = state.myName.slice(0, 1).toUpperCase() || "U";
-  $("mePeerStatus").textContent = firebaseReady
-    ? "Firebase Live Sync: Connected ✔"
-    : "Local Mode (Check firebaseConfig)";
+  if ($("myUserIdLabel")) $("myUserIdLabel").textContent = state.myUserId;
+  if ($("meDisplayName")) $("meDisplayName").textContent = state.myName;
+  if ($("meDisplayUserId")) $("meDisplayUserId").textContent = `User ID: ${state.myUserId}`;
+  if ($("headerMyAvatar")) $("headerMyAvatar").textContent = state.myName.slice(0, 1).toUpperCase() || "U";
+  if ($("meBigAvatar")) $("meBigAvatar").textContent = state.myName.slice(0, 1).toUpperCase() || "U";
+  if ($("mePeerStatus")) {
+    $("mePeerStatus").textContent = firebaseReady
+      ? "Firebase Live Sync: Connected ✔"
+      : "Local Mode (Check firebaseConfig)";
+  }
 }
 
 async function promptProfileUpdate() {
-  const nextName = prompt("আপনার নাম লিখুন:", state.myName);
+  const nextName = typeof prompt === "function" ? prompt("আপনার নাম লিখুন:", state.myName) : null;
   if (nextName && nextName.trim()) {
     state.myName = nextName.trim();
-    localStorage.setItem(STORAGE_KEYS.myName, state.myName);
+    safeSetStorage(STORAGE_KEYS.myName, state.myName);
   }
 
-  const nextIdRaw = prompt("আপনার User ID লিখুন (যেমন: alamin_01):", state.myUserId);
+  const nextIdRaw = typeof prompt === "function" ? prompt("আপনার User ID লিখুন (যেমন: alamin_01):", state.myUserId) : null;
   const nextId = sanitizeId(nextIdRaw);
   if (nextId) {
     state.myUserId = nextId;
-    localStorage.setItem(STORAGE_KEYS.myId, state.myUserId);
+    safeSetStorage(STORAGE_KEYS.myId, state.myUserId);
     initPeerConnection();
   }
 
@@ -198,8 +226,9 @@ function getOtherUsers() {
 
 function renderThreadsList() {
   const box = $("homeThreadList");
+  if (!box) return;
   const users = getOtherUsers();
-  $("chatsBadge").textContent = String(users.length);
+  if ($("chatsBadge")) $("chatsBadge").textContent = String(users.length);
   box.innerHTML = "";
 
   if (!users.length) {
@@ -244,6 +273,7 @@ function renderThreadsList() {
 
 function renderContactsList() {
   const box = $("contactListBox");
+  if (!box) return;
   const users = getOtherUsers();
   box.innerHTML = "";
 
@@ -274,6 +304,7 @@ function renderContactsList() {
 async function searchUserIdQuery(rawQuery) {
   const q = sanitizeId(rawQuery);
   const box = $("searchResultsBox");
+  if (!box) return;
   box.innerHTML = "";
 
   const matches = Array.from(state.usersMap.values()).filter(
@@ -338,10 +369,12 @@ function openChatWithUser(peerId, peerName) {
   const known = state.usersMap.get(state.activePeerId);
   if (known && known.name) state.activePeerName = known.name;
 
-  $("activeChatName").textContent = state.activePeerName;
-  $("activeChatSub").textContent = `@${state.activePeerId} • ${known && known.online ? "Online" : "Ready"}`;
-  $("callHubTargetLabel").textContent = `${state.activePeerName} (@${state.activePeerId})`;
-  $("chatScreen").classList.remove("hidden");
+  if ($("activeChatName")) $("activeChatName").textContent = state.activePeerName;
+  if ($("activeChatSub")) {
+    $("activeChatSub").textContent = `@${state.activePeerId} • ${known && known.online ? "Online" : "Ready"}`;
+  }
+  if ($("callHubTargetLabel")) $("callHubTargetLabel").textContent = `${state.activePeerName} (@${state.activePeerId})`;
+  if ($("chatScreen")) $("chatScreen").classList.remove("hidden");
 
   const roomId = getRoomId(state.myUserId, state.activePeerId);
   renderRoomMessages(roomId, state.messagesByRoom.get(roomId) || []);
@@ -371,6 +404,7 @@ function openChatWithUser(peerId, peerName) {
 
 function renderRoomMessages(roomId, list) {
   const area = $("chatMessagesArea");
+  if (!area) return;
   area.innerHTML = "";
 
   if (!list.length) {
@@ -457,7 +491,7 @@ async function sendTextMessage() {
 async function toggleVoiceRecording() {
   const btn = $("voiceRecordBtn");
   if (!state.isRecording) {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    if (typeof navigator === "undefined" || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       showToast("Microphone unavailable");
       return;
     }
@@ -527,8 +561,10 @@ function attachCallHandlers(callObj, peerUserId) {
 
   callObj.on("stream", (remoteStream) => {
     const audioEl = $("remoteAudio");
-    audioEl.srcObject = remoteStream;
-    audioEl.play().catch(() => {});
+    if (audioEl) {
+      audioEl.srcObject = remoteStream;
+      audioEl.play().catch(() => {});
+    }
   });
 
   callObj.on("close", () => finishCallCleanup());
@@ -541,7 +577,7 @@ async function startLiveCall(peerId, peerName) {
   state.activePeerId = cleanPeer;
   state.activePeerName = peerName || cleanPeer;
 
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+  if (typeof navigator === "undefined" || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     showToast("Microphone not supported");
     return;
   }
@@ -557,4 +593,213 @@ async function startLiveCall(peerId, peerName) {
       if (callObj) {
         attachCallHandlers(callObj, state.activePeerName);
       }
-                  }
+    }
+  } catch {
+    showToast("Microphone permission needed to call");
+  }
+}
+
+function openCallModalUI(labelName, statusText) {
+  $("callModal").classList.remove("hidden");
+  $("callPeerName").textContent = labelName;
+  $("callPeerAvatar").textContent = (labelName || "U").slice(0, 1).toUpperCase();
+  $("callModeLabel").textContent = `Audio Call • ${statusText}`;
+  state.callSeconds = 0;
+  $("callTimerLabel").textContent = "00:00";
+  clearInterval(state.callTimerId);
+  state.callTimerId = setInterval(() => {
+    state.callSeconds += 1;
+    const mm = String(Math.floor(state.callSeconds / 60)).padStart(2, "0");
+    const ss = String(state.callSeconds % 60).padStart(2, "0");
+    $("callTimerLabel").textContent = `${mm}:${ss}`;
+  }, 1000);
+}
+
+function setCallButtonsActive(active) {
+  if ($("chatHangupCallBtn")) $("chatHangupCallBtn").disabled = !active;
+  if ($("hubHangupBtn")) $("hubHangupBtn").disabled = !active;
+}
+
+function finishCallCleanup() {
+  clearInterval(state.callTimerId);
+  if (state.activeCall) {
+    try {
+      state.activeCall.close();
+    } catch {
+      // ignore
+    }
+    state.activeCall = null;
+  }
+  if (state.localStream) {
+    state.localStream.getTracks().forEach((tr) => tr.stop());
+    state.localStream = null;
+  }
+  setCallButtonsActive(false);
+  if ($("callModal")) $("callModal").classList.add("hidden");
+}
+
+/* Events */
+function initApp() {
+  if (typeof document === "undefined") return;
+  loadLocalMessages();
+  updateProfileUI();
+  registerCurrentUser();
+  listenToUsers();
+  initPeerConnection();
+
+  document.querySelectorAll(".top-tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      document.querySelectorAll(".top-tab").forEach((t) => t.classList.remove("active"));
+      tab.classList.add("active");
+      document.querySelectorAll(".page-view").forEach((p) => p.classList.remove("active"));
+      $(tab.dataset.tab).classList.add("active");
+      $("plusPopover").classList.add("hidden");
+    });
+  });
+
+  if ($("storyAddBtn")) {
+    $("storyAddBtn").addEventListener("click", () => showToast(`Your User ID: @${state.myUserId}`));
+  }
+  document.querySelectorAll(".open-chat-item").forEach((el) => {
+    el.addEventListener("click", () => openChatWithUser(el.dataset.user, el.dataset.name));
+  });
+
+  if ($("openMeBtn")) $("openMeBtn").addEventListener("click", () => $("meScreen").classList.remove("hidden"));
+  if ($("closeMeBtn")) $("closeMeBtn").addEventListener("click", () => $("meScreen").classList.add("hidden"));
+  if ($("meThemeBtn")) $("meThemeBtn").addEventListener("click", () => showToast("White mode active"));
+  if ($("meQrBtn")) $("meQrBtn").addEventListener("click", () => showToast(`My User ID: @${state.myUserId}`));
+  if ($("changeProfileBtn")) $("changeProfileBtn").addEventListener("click", promptProfileUpdate);
+  if ($("cEditMyId")) $("cEditMyId").addEventListener("click", promptProfileUpdate);
+  document.querySelectorAll("#meScreen [data-toast]").forEach((btn) => {
+    btn.addEventListener("click", () => showToast(btn.dataset.toast));
+  });
+
+  if ($("plusMenuBtn")) {
+    $("plusMenuBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      $("plusPopover").classList.toggle("hidden");
+    });
+  }
+  document.addEventListener("click", () => {
+    if ($("plusPopover")) $("plusPopover").classList.add("hidden");
+  });
+  if ($("popAddFriend")) $("popAddFriend").addEventListener("click", () => $("openSearchBtn").click());
+  if ($("popNewGroup")) $("popNewGroup").addEventListener("click", promptProfileUpdate);
+  if ($("popScanQr")) $("popScanQr").addEventListener("click", () => showToast(`ID: @${state.myUserId}`));
+  if ($("popMore")) $("popMore").addEventListener("click", () => $("meScreen").classList.remove("hidden"));
+
+  if ($("openSearchBtn")) {
+    $("openSearchBtn").addEventListener("click", () => {
+      $("searchScreen").classList.remove("hidden");
+      $("globalSearchInput").value = "";
+      searchUserIdQuery("");
+      $("globalSearchInput").focus();
+    });
+  }
+  if ($("closeSearchBtn")) $("closeSearchBtn").addEventListener("click", () => $("searchScreen").classList.add("hidden"));
+  if ($("globalSearchInput")) {
+    $("globalSearchInput").addEventListener("input", (e) => searchUserIdQuery(e.target.value));
+  }
+
+  if ($("backFromChatBtn")) $("backFromChatBtn").addEventListener("click", () => $("chatScreen").classList.add("hidden"));
+  if ($("chatTextInput")) {
+    $("chatTextInput").addEventListener("input", updateComposerMode);
+    $("chatTextInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") sendTextMessage();
+    });
+  }
+  if ($("sendTextBtn")) $("sendTextBtn").addEventListener("click", sendTextMessage);
+  if ($("voiceRecordBtn")) $("voiceRecordBtn").addEventListener("click", toggleVoiceRecording);
+  if ($("photoAttachBtn")) {
+    $("photoAttachBtn").addEventListener("click", () => pushMessageToRoom({ text: "📷 [Photo attached]" }));
+  }
+  if ($("moreAttachBtn")) $("moreAttachBtn").addEventListener("click", () => showToast(`Chatting with @${state.activePeerId}`));
+  if ($("emojiToggleBtn")) {
+    $("emojiToggleBtn").addEventListener("click", () => {
+      $("chatTextInput").value += " 😊";
+      updateComposerMode();
+    });
+  }
+  document.querySelectorAll(".q-emoji").forEach((btn) => {
+    btn.addEventListener("click", () => pushMessageToRoom({ text: btn.dataset.emoji }));
+  });
+
+  if ($("chatAudioCallBtn")) {
+    $("chatAudioCallBtn").addEventListener("click", () => startLiveCall(state.activePeerId, state.activePeerName));
+  }
+  if ($("chatHangupCallBtn")) $("chatHangupCallBtn").addEventListener("click", finishCallCleanup);
+  if ($("hubAudioCallBtn")) {
+    $("hubAudioCallBtn").addEventListener("click", () => startLiveCall(state.activePeerId, state.activePeerName));
+  }
+  if ($("hubHangupBtn")) $("hubHangupBtn").addEventListener("click", finishCallCleanup);
+  if ($("endCallBtn")) $("endCallBtn").addEventListener("click", finishCallCleanup);
+  if ($("muteMicBtn")) {
+    $("muteMicBtn").addEventListener("click", () => {
+      state.micMuted = !state.micMuted;
+      if (state.localStream) {
+        state.localStream.getAudioTracks().forEach((t) => {
+          t.enabled = !state.micMuted;
+        });
+      }
+      $("muteMicBtn").textContent = state.micMuted ? "🔇 Muted" : "🎙 Mic On";
+    });
+  }
+
+  if ($("openChatSettingsBtn")) {
+    $("openChatSettingsBtn").addEventListener("click", () => {
+      $("settingsAvatar").textContent = state.activePeerName.slice(0, 1).toUpperCase();
+      $("settingsPeerName").textContent = state.activePeerName;
+      $("settingsPeerPhone").textContent = `User ID: ${state.activePeerId}`;
+      $("chatSettingsScreen").classList.remove("hidden");
+    });
+  }
+  if ($("backFromSettingsBtn")) {
+    $("backFromSettingsBtn").addEventListener("click", () => $("chatSettingsScreen").classList.add("hidden"));
+  }
+  if ($("addMemberBtn")) {
+    $("addMemberBtn").addEventListener("click", () => {
+      $("chatSettingsScreen").classList.add("hidden");
+      $("openSearchBtn").click();
+    });
+  }
+  if ($("csSearchBtn")) {
+    $("csSearchBtn").addEventListener("click", () => {
+      $("chatSettingsScreen").classList.add("hidden");
+      $("openSearchBtn").click();
+    });
+  }
+  if ($("csMediaBtn")) $("csMediaBtn").addEventListener("click", () => showToast("Media gallery opened"));
+  document.querySelectorAll(".m-short").forEach((b) => {
+    b.addEventListener("click", () => showToast(`${b.dataset.type} section opened`));
+  });
+  if ($("wallpaperBtn")) $("wallpaperBtn").addEventListener("click", () => showToast("Chat wallpaper updated"));
+  if ($("viewEncDetails")) {
+    $("viewEncDetails").addEventListener("click", (e) => {
+      e.stopPropagation();
+      showToast("Room synced via Firebase & WebRTC");
+    });
+  }
+  if ($("callPrivacyBtn")) $("callPrivacyBtn").addEventListener("click", () => showToast("Call Privacy settings opened"));
+  if ($("clearHistoryBtn")) {
+    $("clearHistoryBtn").addEventListener("click", () => {
+      const roomId = getRoomId(state.myUserId, state.activePeerId);
+      saveLocalMessages(roomId, []);
+      renderRoomMessages(roomId, []);
+      showToast("Local chat view cleared");
+    });
+  }
+
+  if ($("sortStatusBtn")) {
+    $("sortStatusBtn").addEventListener("click", () => {
+      state.sortByOnline = !state.sortByOnline;
+      renderContactsList();
+      showToast(state.sortByOnline ? "Sorted by online status" : "Default contact order");
+    });
+  }
+  if ($("cNewContact")) $("cNewContact").addEventListener("click", () => $("openSearchBtn").click());
+  if ($("cCallHistory")) $("cCallHistory").addEventListener("click", () => $("tabCalls").click());
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener("DOMContentLoaded", initApp);
+                                                        }
