@@ -1,11 +1,11 @@
 const firebaseConfig = {
-  apiKey: "AIzaSyAQEKQRnBsBWdaQ72dy0o325mMGdfwC",
+  apiKey: "AIzaSyAQEKQRnBsBWdaQ72dy0o325mMGdfwO8t4",
   authDomain: "duo-talks.firebaseapp.com",
   projectId: "duo-talks",
   storageBucket: "duo-talks.firebasestorage.app",
   messagingSenderId: "601502509760",
-  appId: "1:601502509760:web:94373f04c296b99c0dc",
-  measurementId: "G-BRTCT7RTVQ"
+  appId: "1:601502509760:web:abe3062f943e87e60c5b25",
+  measurementId: "G-BBLVMT32KF"
 };
 
 let auth = null;
