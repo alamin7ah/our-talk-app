@@ -86,6 +86,7 @@ const state = {
   audioChunks: [],
   isRecording: false,
   peer: null,
+  peerOpen: false,
   activeCall: null,
   localStream: null,
   callTimerId: null,
@@ -514,6 +515,7 @@ async function handleLogout() {
       // ignore
     }
     state.peer = null;
+    state.peerOpen = false;
   }
 
   state.loggedIn = false;
@@ -742,12 +744,12 @@ function openChatWithUser(peerId, peerName) {
     state.unsubscribeMessages = db
       .collection("messages")
       .where("roomId", "==", roomId)
-      .orderBy("createdAt", "asc")
       .limit(100)
       .onSnapshot(
         (snap) => {
           const list = [];
           snap.forEach((doc) => list.push(doc.data()));
+          list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
           if (list.length) {
             saveLocalMessages(roomId, list);
           }
@@ -756,7 +758,10 @@ function openChatWithUser(peerId, peerName) {
           }
           renderThreadsList();
         },
-        (err) => console.warn("Messages listener warning:", err)
+        (err) => {
+          console.warn("Messages listener warning:", err);
+          showToast("মেসেজ সিঙ্ক এরর—Firestore Rules চেক করুন");
+        }
       );
   }
 }
@@ -905,8 +910,41 @@ function initPeerConnection() {
     }
   }
 
+  state.peerOpen = false;
   const myPeerId = "kotha_peer_" + state.myUserId;
-  state.peer = new Peer(myPeerId);
+  state.peer = new Peer(myPeerId, {
+    config: {
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" }
+      ]
+    }
+  });
+
+  state.peer.on("open", () => {
+    state.peerOpen = true;
+    console.log("Peer connected as:", myPeerId);
+  });
+
+  state.peer.on("disconnected", () => {
+    state.peerOpen = false;
+    if (state.peer && !state.peer.destroyed) {
+      try {
+        state.peer.reconnect();
+      } catch {
+        // ignore
+      }
+    }
+  });
+
+  state.peer.on("error", (err) => {
+    console.warn("Peer error:", err);
+    if (err && err.type === "peer-unavailable") {
+      showToast("অন্য ইউজার এখন কল রিসিভ করার মতো অনলাইনে নেই");
+    } else {
+      showToast("Call server connection issue—আবার চেষ্টা করুন");
+    }
+  });
 
   state.peer.on("call", async (incomingCall) => {
     try {
@@ -959,11 +997,29 @@ async function startLiveCall(peerId, peerName) {
     openCallModalUI(state.activePeerName, "Calling...");
     setCallButtonsActive(true);
 
-    if (state.peer) {
+    if (!state.peer || state.peer.destroyed) {
+      initPeerConnection();
+    }
+
+    const placeCall = () => {
+      if (!state.peer) return;
       const callObj = state.peer.call("kotha_peer_" + cleanPeer, stream);
       if (callObj) {
         attachCallHandlers(callObj, state.activePeerName);
+      } else {
+        showToast("Call connect করা যায়নি—আবার চেষ্টা করুন");
       }
+    };
+
+    if (state.peerOpen) {
+      placeCall();
+    } else if (state.peer) {
+      state.peer.once("open", placeCall);
+      setTimeout(() => {
+        if (!state.activeCall && state.localStream) {
+          placeCall();
+        }
+      }, 1500);
     }
   } catch {
     showToast("Microphone permission needed to call");
@@ -1226,4 +1282,4 @@ if (typeof document !== "undefined") {
   } else {
     initApp();
   }
-  }
+                         }
