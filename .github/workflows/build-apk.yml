@@ -24,6 +24,11 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Setup Python for Icon Generation
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
       - name: Install Capacitor & Prepare Web Assets
         run: |
           npm install
@@ -35,6 +40,43 @@ jobs:
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />|' "$MANIFEST"
           npx cap sync android
+
+      - name: Apply Duo Talk Launcher Icon from icon.png
+        run: |
+          python3 - << 'EOF'
+          from PIL import Image
+          import os
+
+          icon_path = "icon.png"
+          if not os.path.exists(icon_path):
+              raise FileNotFoundError("icon.png not found in repository root")
+
+          img = Image.open(icon_path).convert("RGBA")
+          res_root = "android/app/src/main/res"
+
+          mipmap_sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+
+          for folder, size in mipmap_sizes.items():
+              target_dir = os.path.join(res_root, folder)
+              os.makedirs(target_dir, exist_ok=True)
+              resized = img.resize((size, size), Image.Resampling.LANCZOS)
+              for filename in ("ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"):
+                  resized.save(os.path.join(target_dir, filename), format="PNG")
+
+          # Also update anydpi foreground if present
+          anydpi_dir = os.path.join(res_root, "mipmap-anydpi-v26")
+          if os.path.isdir(anydpi_dir):
+              fg_high = img.resize((432, 432), Image.Resampling.LANCZOS)
+              fg_high.save(os.path.join(res_root, "mipmap-xxxhdpi", "ic_launcher_foreground.png"), format="PNG")
+
+          print("Successfully applied icon.png to Android mipmap folders.")
+          EOF
 
       - name: Build Debug APK
         run: |
