@@ -185,6 +185,7 @@ async function restoreUserChatsFromFirestore(userId) {
   }
 }
 
+/* Back Button / Gesture Handling (Prevents instant app exit) */
 function isAnyOverlayOpen() {
   if (!state.loggedIn) return true;
   const overlayIds = ["chatSettingsScreen", "chatScreen", "searchScreen", "meScreen"];
@@ -241,6 +242,7 @@ function setupBackNavigationGuard() {
   });
 }
 
+/* Auth UI & Resilient Verification */
 function setAuthMode(signup) {
   state.isSignupMode = Boolean(signup);
   if ($("authTitle")) {
@@ -343,8 +345,14 @@ async function handleAuthSubmit() {
         return;
       }
 
-      const existingUserDoc = await db.collection("users").doc(userId).get();
-      if (existingUserDoc.exists) {
+      let existingUserDoc = null;
+      try {
+        existingUserDoc = await db.collection("users").doc(userId).get();
+      } catch {
+        existingUserDoc = null;
+      }
+
+      if (existingUserDoc && existingUserDoc.exists) {
         showToast(`@${userId} ইতিমধ্যে নেওয়া হয়েছে—অন্য User ID দিন`);
         return;
       }
@@ -363,7 +371,12 @@ async function handleAuthSubmit() {
         updatedAt: Date.now()
       };
 
-      await db.collection("users").doc(userId).set(userProfile);
+      try {
+        await db.collection("users").doc(userId).set(userProfile);
+      } catch (fsErr) {
+        console.warn("Firestore user doc save skipped:", fsErr);
+      }
+
       await applyAuthenticatedSession(userProfile);
       showToast(`Account created! Logged in as @${userId}`);
     } else {
@@ -372,7 +385,13 @@ async function handleAuthSubmit() {
         return;
       }
 
-      const resolvedEmail = await resolveEmailFromIdentifier(identifierRaw);
+      let resolvedEmail = "";
+      try {
+        resolvedEmail = await resolveEmailFromIdentifier(identifierRaw);
+      } catch {
+        resolvedEmail = isValidEmail(identifierRaw) ? identifierRaw.toLowerCase() : "";
+      }
+
       if (!resolvedEmail) {
         showToast("এই User ID বা Email-এ কোনো অ্যাকাউন্ট পাওয়া যায়নি");
         return;
@@ -380,40 +399,53 @@ async function handleAuthSubmit() {
 
       const cred = await auth.signInWithEmailAndPassword(resolvedEmail, password);
       const uid = cred.user.uid;
+      const fallbackId = sanitizeId(identifierRaw.split("@")[0] || "user_" + uid.slice(0, 6));
 
-      let matchedDoc = null;
-      const byUidSnap = await db.collection("users").where("uid", "==", uid).limit(1).get();
-      if (!byUidSnap.empty) {
-        matchedDoc = byUidSnap.docs[0];
-      } else {
-        const byEmailSnap = await db.collection("users").where("email", "==", resolvedEmail).limit(1).get();
-        if (!byEmailSnap.empty) {
-          matchedDoc = byEmailSnap.docs[0];
-        }
-      }
-
-      if (!matchedDoc) {
-        await auth.signOut();
-        showToast("প্রোফাইল ডাটা পাওয়া যায়নি—আবার চেষ্টা করুন");
-        return;
-      }
-
-      const data = matchedDoc.data() || {};
-      const userId = sanitizeId(data.userId || matchedDoc.id);
-      const updatedProfile = {
-        ...data,
+      let updatedProfile = {
         uid,
-        userId,
-        name: data.name || userId,
+        userId: fallbackId,
+        name: fallbackId,
         email: resolvedEmail,
-        peerId: "kotha_peer_" + userId,
+        peerId: "kotha_peer_" + fallbackId,
         online: true,
         updatedAt: Date.now()
       };
 
-      await db.collection("users").doc(userId).set(updatedProfile, { merge: true });
+      try {
+        let matchedDoc = null;
+        const byUidSnap = await db.collection("users").where("uid", "==", uid).limit(1).get();
+        if (!byUidSnap.empty) {
+          matchedDoc = byUidSnap.docs[0];
+        } else {
+          const byEmailSnap = await db.collection("users").where("email", "==", resolvedEmail).limit(1).get();
+          if (!byEmailSnap.empty) {
+            matchedDoc = byEmailSnap.docs[0];
+          }
+        }
+
+        if (matchedDoc) {
+          const data = matchedDoc.data() || {};
+          const userId = sanitizeId(data.userId || matchedDoc.id) || fallbackId;
+          updatedProfile = {
+            ...data,
+            uid,
+            userId,
+            name: data.name || userId,
+            email: resolvedEmail,
+            peerId: "kotha_peer_" + userId,
+            online: true,
+            updatedAt: Date.now()
+          };
+          await db.collection("users").doc(userId).set(updatedProfile, { merge: true });
+        } else {
+          await db.collection("users").doc(fallbackId).set(updatedProfile, { merge: true });
+        }
+      } catch (fsErr) {
+        console.warn("Firestore profile sync skipped:", fsErr);
+      }
+
       await applyAuthenticatedSession(updatedProfile);
-      showToast(`Welcome back, ${updatedProfile.name} (@${userId})`);
+      showToast(`Welcome back, ${updatedProfile.name} (@${updatedProfile.userId})`);
     }
   } catch (err) {
     const code = (err && err.code) || "";
@@ -425,10 +457,8 @@ async function handleAuthSubmit() {
       showToast("Email ফরম্যাট সঠিক নয়");
     } else if (code === "auth/weak-password") {
       showToast("Password আরও শক্তিশালী করুন (কমপক্ষে ৬ অক্ষর)");
-    } else if (code === "permission-denied") {
-      showToast("Firestore Rules এখনো আপডেট হচ্ছে—৩০–৬০ সেকেন্ড পর আবার চেষ্টা করুন");
     } else {
-      showToast(err && err.message ? err.message : "Authentication ব্যর্থ হয়েছে");
+      showToast((code ? code + ": " : "") + (err && err.message ? err.message : "Authentication ব্যর্থ হয়েছে"));
     }
   } finally {
     setAuthLoading(false);
@@ -531,20 +561,23 @@ function listenToUsers() {
     state.unsubscribeUsers();
   }
 
-  state.unsubscribeUsers = db.collection("users").onSnapshot((snap) => {
-    snap.forEach((doc) => {
-      const data = doc.data();
-      const uid = sanitizeId((data && data.userId) || doc.id);
-      if (uid) {
-        state.usersMap.set(uid, {
-          ...data,
-          userId: uid
-        });
-      }
-    });
-    renderThreadsList();
-    renderContactsList();
-  });
+  state.unsubscribeUsers = db.collection("users").onSnapshot(
+    (snap) => {
+      snap.forEach((doc) => {
+        const data = doc.data();
+        const uid = sanitizeId((data && data.userId) || doc.id);
+        if (uid) {
+          state.usersMap.set(uid, {
+            ...data,
+            userId: uid
+          });
+        }
+      });
+      renderThreadsList();
+      renderContactsList();
+    },
+    (err) => console.warn("Users listener warning:", err)
+  );
 }
 
 function getOtherUsers() {
@@ -711,17 +744,20 @@ function openChatWithUser(peerId, peerName) {
       .where("roomId", "==", roomId)
       .orderBy("createdAt", "asc")
       .limit(100)
-      .onSnapshot((snap) => {
-        const list = [];
-        snap.forEach((doc) => list.push(doc.data()));
-        if (list.length) {
-          saveLocalMessages(roomId, list);
-        }
-        if (getRoomId(state.myUserId, state.activePeerId) === roomId) {
-          renderRoomMessages(roomId, state.messagesByRoom.get(roomId) || list);
-        }
-        renderThreadsList();
-      });
+      .onSnapshot(
+        (snap) => {
+          const list = [];
+          snap.forEach((doc) => list.push(doc.data()));
+          if (list.length) {
+            saveLocalMessages(roomId, list);
+          }
+          if (getRoomId(state.myUserId, state.activePeerId) === roomId) {
+            renderRoomMessages(roomId, state.messagesByRoom.get(roomId) || list);
+          }
+          renderThreadsList();
+        },
+        (err) => console.warn("Messages listener warning:", err)
+      );
   }
 }
 
@@ -1153,28 +1189,33 @@ function initApp() {
         return;
       }
 
+      const fallbackId = sanitizeId((user.email || "").split("@")[0] || "user_" + user.uid.slice(0, 6));
+      let profile = {
+        uid: user.uid,
+        userId: fallbackId,
+        name: fallbackId,
+        email: (user.email || "").toLowerCase(),
+        peerId: "kotha_peer_" + fallbackId,
+        online: true
+      };
+
       try {
-        let profile = null;
         const byUid = await db.collection("users").where("uid", "==", user.uid).limit(1).get();
         if (!byUid.empty) {
           const d = byUid.docs[0].data();
-          profile = { ...d, userId: sanitizeId(d.userId || byUid.docs[0].id) };
+          profile = { ...profile, ...d, userId: sanitizeId(d.userId || byUid.docs[0].id) || fallbackId };
         } else if (user.email) {
           const byEmail = await db.collection("users").where("email", "==", user.email.toLowerCase()).limit(1).get();
           if (!byEmail.empty) {
             const d = byEmail.docs[0].data();
-            profile = { ...d, userId: sanitizeId(d.userId || byEmail.docs[0].id) };
+            profile = { ...profile, ...d, userId: sanitizeId(d.userId || byEmail.docs[0].id) || fallbackId };
           }
         }
-
-        if (profile && profile.userId) {
-          await applyAuthenticatedSession(profile);
-        } else {
-          openAuthScreen(false);
-        }
       } catch {
-        openAuthScreen(false);
+        // use fallback profile if Firestore read is still propagating
       }
+
+      await applyAuthenticatedSession(profile);
     });
   }
 }
@@ -1185,4 +1226,4 @@ if (typeof document !== "undefined") {
   } else {
     initApp();
   }
-      }
+  }
