@@ -40,13 +40,18 @@ jobs:
         run: |
           if [ -f "icon.png" ]; then
             for dir in android/app/src/main/res/mipmap-*; do
+              case "$dir" in
+                *anydpi*)
+                  continue
+                  ;;
+              esac
               if [ -d "$dir" ]; then
                 cp -f icon.png "$dir/ic_launcher.png"
                 cp -f icon.png "$dir/ic_launcher_round.png"
                 [ -f "$dir/ic_launcher_foreground.png" ] && cp -f icon.png "$dir/ic_launcher_foreground.png"
               fi
             done
-            echo "Copied icon.png to mipmap folders"
+            echo "Copied icon.png to dpi mipmap folders"
           else
             echo "icon.png not found"
             exit 1
