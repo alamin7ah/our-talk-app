@@ -2,389 +2,730 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Duo talk — Live Chat &amp; Call</title>
-  <link rel="stylesheet" href="style.css?v=5" />
-</head>
-<body>
-  <div class="device-frame" id="appRoot">
-    <!-- Top Tabs Bar -->
-    <header class="top-tabs" id="mainTopTabs">
-      <button type="button" class="avatar-trigger" id="openMeBtn" title="Me Profile">
-        <span class="mini-avatar" id="headerMyAvatar">A</span>
-        <i class="mini-online"></i>
-      </button>
-
-      <button type="button" class="top-tab active" data-tab="chatsTab" id="tabChats">
-        <span class="tab-icon-box">💬<em class="tab-badge" id="chatsBadge">0</em></span>
-        <span class="tab-underline"></span>
-      </button>
-
-      <button type="button" class="top-tab" data-tab="callsTab" id="tabCalls">
-        <span class="tab-icon-box">📞</span>
-        <span class="tab-underline"></span>
-      </button>
-
-      <button type="button" class="top-tab" data-tab="contactsTab" id="tabContacts">
-        <span class="tab-icon-box">👤</span>
-        <span class="tab-underline"></span>
-      </button>
-    </header>
-
-    <!-- TAB 1: CHATS HOME -->
-    <section class="page-view active" id="chatsTab">
-      <div class="story-bar">
-        <div class="story-item" id="storyAddBtn">
-          <div class="story-circle story-camera">
-            <span>📷</span>
-            <i class="story-plus">+</i>
-          </div>
-          <span class="story-name">Story</span>
-        </div>
-
-        <div class="story-item open-chat-item" data-user="prity_02" data-name="Prity">
-          <div class="story-circle ring-green">
-            <span>P</span>
-            <i class="story-count">1</i>
-          </div>
-          <span class="story-name">Prity</span>
-        </div>
-
-        <div class="story-item open-chat-item" data-user="alamin_01" data-name="Alamin">
-          <div class="story-circle ring-green">
-            <span>A</span>
-          </div>
-          <span class="story-name">Alamin</span>
-        </div>
-      </div>
-
-      <div class="thread-list" id="homeThreadList"></div>
-    </section>
-
-    <!-- TAB 2: VOICE / CALL ROOMS -->
-    <section class="page-view" id="callsTab">
-      <div class="section-banner">
-        <h2>Voice &amp; Call Hub</h2>
-        <p>Select a user or search a User ID to place a live call</p>
-      </div>
-      <div class="quick-call-card">
-        <div>
-          <strong id="callHubTargetLabel">Prity (@prity_02)</strong>
-          <div class="muted-sub">Live PeerJS Audio Call</div>
-        </div>
-        <div class="action-pair">
-          <button type="button" class="pill-btn blue" id="hubAudioCallBtn">📞 Call</button>
-          <button type="button" class="pill-btn soft" id="hubHangupBtn" disabled>✕ End</button>
-        </div>
-      </div>
-      <div class="thread-list" id="callHistoryList"></div>
-    </section>
-
-    <!-- TAB 3: CONTACTS & USER ID DIRECTORY -->
-    <section class="page-view" id="contactsTab">
-      <div class="contact-top-menu">
-        <button type="button" class="menu-row-btn" id="cNewContact">
-          <span class="round-ico">👤+</span>
-          <span>Find / Add by User ID</span>
-          <span class="chev">›</span>
-        </button>
-        <button type="button" class="menu-row-btn" id="cEditMyId">
-          <span class="round-ico">🪪</span>
-          <span>Account: <strong id="myUserIdLabel">Not logged in</strong></span>
-          <span class="chev">›</span>
-        </button>
-        <button type="button" class="menu-row-btn" id="cCallHistory">
-          <span class="round-ico">📞</span>
-          <span>Call History</span>
-          <span class="chev">›</span>
-        </button>
-      </div>
-
-      <div class="sort-header">
-        <span>Registered Users (Sort by status)</span>
-        <button type="button" class="sort-btn" id="sortStatusBtn" title="Sort">⇅</button>
-      </div>
-
-      <div class="contact-list" id="contactListBox"></div>
-    </section>
-
-    <!-- FLOATING PLUS MENU POPOVER -->
-    <div class="plus-popover hidden" id="plusPopover">
-      <button type="button" class="popover-item" id="popAddFriend">👤+ <span>Search User ID</span></button>
-      <button type="button" class="popover-item" id="popNewGroup">🔐 <span>Switch Account</span></button>
-      <button type="button" class="popover-item" id="popScanQr">⛶ <span>My ID Card</span></button>
-      <button type="button" class="popover-item" id="popMore">☰ <span>Me &amp; Settings</span></button>
-    </div>
-
-    <!-- BOTTOM BAR (+ and Search) -->
-    <footer class="bottom-dock" id="mainBottomDock">
-      <button type="button" class="dock-btn" id="plusMenuBtn" title="More Actions">+</button>
-      <button type="button" class="dock-btn" id="openSearchBtn" title="Search by User ID">🔍</button>
-    </footer>
-
-    <!-- LOCKED REAL LOGIN / SIGN UP SCREEN (No Close / Skip button) -->
-    <div class="overlay-screen" id="authScreen">
-      <div class="subpage-header">
-        <h2 id="authTitle">Duo talk Login</h2>
-        <span class="muted-sub" style="margin-left:auto;font-size:12px;">Required</span>
-      </div>
-
-      <div class="settings-scroll" style="padding: 18px 16px;">
-        <div class="auth-box-card">
-          <p class="muted-sub" id="authSubtitle" style="margin-top: 0;">
-            Sign in with your registered <strong>User ID or Email</strong> and <strong>Password</strong> to restore your chats and files.
-          </p>
-
-          <div id="signupFieldsGroup" class="hidden">
-            <div class="auth-field">
-              <label for="authNameInput">Display Name</label>
-              <input type="text" id="authNameInput" placeholder="e.g. Alamin or Prity" />
-            </div>
-
-            <div class="auth-field">
-              <label for="authEmailSignupInput">Email Address</label>
-              <input type="email" id="authEmailSignupInput" placeholder="e.g. alamin@example.com" />
-            </div>
-          </div>
-
-          <div class="auth-field">
-            <label for="authIdentifierInput" id="authIdentifierLabel">User ID or Email</label>
-            <input type="text" id="authIdentifierInput" placeholder="e.g. alamin_01 or alamin@example.com" />
-          </div>
-
-          <div class="auth-field" style="margin-bottom: 16px;">
-            <label for="authPasswordInput">Password (min 6 chars)</label>
-            <input type="password" id="authPasswordInput" placeholder="Enter password" />
-          </div>
-
-          <button
-            type="button"
-            id="authSubmitBtn"
-            onclick="window.duoHandleAuth && window.duoHandleAuth()"
-            class="pill-btn blue"
-            style="width:100%;padding:12px;font-size:15px;"
-          >
-            Login
-          </button>
-
-          <button
-            type="button"
-            id="toggleAuthModeBtn"
-            onclick="window.duoToggleAuthMode && window.duoToggleAuthMode()"
-            style="width:100%;margin-top:12px;background:transparent;border:none;color:var(--accent);font-weight:700;font-size:14px;cursor:pointer;"
-          >
-            Don't have an account? Create New Account
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- SEARCH BY USER ID OVERLAY -->
-    <div class="overlay-screen hidden" id="searchScreen">
-      <div class="overlay-bar">
-        <button type="button" class="icon-only-btn" id="closeSearchBtn">←</button>
-        <input type="text" id="globalSearchInput" placeholder="Search by User ID or name (e.g. prity_02)..." />
-      </div>
-      <div class="search-results" id="searchResultsBox"></div>
-    </div>
-
-    <!-- CHAT CONVERSATION SCREEN -->
-    <div class="overlay-screen hidden" id="chatScreen">
-      <div class="chat-top-header">
-        <button type="button" class="icon-only-btn" id="backFromChatBtn">←</button>
-        <div class="chat-peer-meta">
-          <div class="chat-peer-name" id="activeChatName">Prity</div>
-          <div class="chat-peer-sub" id="activeChatSub">@prity_02 • Online</div>
-        </div>
-        <div class="chat-header-actions">
-          <button type="button" class="header-ico-btn blue-txt" id="chatAudioCallBtn" title="Live Audio Call">📞</button>
-          <button type="button" class="header-ico-btn blue-txt" id="chatHangupCallBtn" title="End Call" disabled>✕</button>
-          <button type="button" class="header-ico-btn" id="openChatSettingsBtn" title="Chat Settings">⋮</button>
-        </div>
-      </div>
-
-      <div class="chat-messages-area" id="chatMessagesArea"></div>
-
-      <div class="quick-emoji-strip" id="quickEmojiStrip">
-        <button type="button" class="q-emoji" data-emoji="💎">💎</button>
-        <button type="button" class="q-emoji" data-emoji="💋">💋</button>
-        <button type="button" class="q-emoji" data-emoji="😆">😆</button>
-        <button type="button" class="q-emoji" data-emoji="🌹">🌹</button>
-        <button type="button" class="q-emoji" data-emoji="❤️">❤️</button>
-        <button type="button" class="q-emoji" data-emoji="😭">😭</button>
-        <button type="button" class="q-emoji" data-emoji="💞">💞</button>
-        <button type="button" class="q-emoji" data-emoji="😡">😡</button>
-      </div>
-
-      <div class="chat-composer">
-        <button type="button" class="composer-ico" id="emojiToggleBtn" title="Emoji">☺</button>
-        <input type="text" id="chatTextInput" placeholder="Message" />
-        <button type="button" class="composer-ico" id="photoAttachBtn" title="Photo">🖼</button>
-        <button type="button" class="composer-ico" id="moreAttachBtn" title="More">+</button>
-        <button type="button" class="mic-fab" id="voiceRecordBtn" title="Voice Note">🎤</button>
-        <button type="button" class="send-fab hidden" id="sendTextBtn" title="Send">➤</button>
-      </div>
-    </div>
-
-    <!-- CHAT SETTINGS SCREEN -->
-    <div class="overlay-screen hidden" id="chatSettingsScreen">
-      <div class="subpage-header">
-        <button type="button" class="icon-only-btn" id="backFromSettingsBtn">←</button>
-        <h2>Chat Settings</h2>
-      </div>
-
-      <div class="settings-scroll">
-        <div class="settings-card">
-          <div class="settings-user-row">
-            <div class="big-avatar" id="settingsAvatar">P</div>
-            <div class="settings-user-text">
-              <strong id="settingsPeerName">Prity</strong>
-              <span id="settingsPeerPhone">User ID: prity_02</span>
-            </div>
-            <span class="chev">›</span>
-          </div>
-          <div class="add-member-row" id="addMemberBtn">
-            <span class="plus-ring">+</span>
-            <span>Search Another User ID</span>
-          </div>
-        </div>
-
-        <div class="settings-card">
-          <button type="button" class="settings-item" id="csSearchBtn">
-            <span>🔍 Search User ID</span>
-            <span class="chev">›</span>
-          </button>
-          <button type="button" class="settings-item" id="csMediaBtn">
-            <span>🖼 Media</span>
-            <span class="chev">›</span>
-          </button>
-          <div class="media-shortcuts-grid">
-            <button type="button" class="m-short" data-type="Album"><span>🖼</span><small>Album</small></button>
-            <button type="button" class="m-short" data-type="Voice"><span>🎤</span><small>Voice</small></button>
-            <button type="button" class="m-short" data-type="Files"><span>📁</span><small>Files</small></button>
-            <button type="button" class="m-short" data-type="Links"><span>🔗</span><small>Links</small></button>
-          </div>
-        </div>
-
-        <div class="settings-card">
-          <div class="settings-item">
-            <span>🔕 Mute</span>
-            <label class="ios-switch">
-              <input type="checkbox" id="muteToggle" />
-              <span class="ios-slider"></span>
-            </label>
-          </div>
-          <button type="button" class="settings-item" id="wallpaperBtn">
-            <span>🎨 Wallpaper</span>
-            <span class="chev">›</span>
-          </button>
-        </div>
-
-        <div class="settings-card">
-          <div class="settings-item">
-            <div>
-              <div>🔒 Privacy Chat</div>
-              <small class="muted-sub">End-to-End Encryption. <span class="link-blue" id="viewEncDetails">View Details</span></small>
-            </div>
-            <label class="ios-switch">
-              <input type="checkbox" id="privacyChatToggle" />
-              <span class="ios-slider"></span>
-            </label>
-          </div>
-          <button type="button" class="settings-item" id="callPrivacyBtn">
-            <span>📞 Call Privacy</span>
-            <span class="chev">›</span>
-          </button>
-          <div class="settings-item">
-            <span>👤 Invisible Friends</span>
-            <label class="ios-switch">
-              <input type="checkbox" id="invisibleFriendsToggle" />
-              <span class="ios-slider"></span>
-            </label>
-          </div>
-        </div>
-
-        <div class="settings-card">
-          <button type="button" class="settings-item danger-txt" id="clearHistoryBtn">
-            <span>🧹 Clear Chat History</span>
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- ME PROFILE PAGE -->
-    <div class="overlay-screen hidden" id="meScreen">
-      <div class="subpage-header">
-        <button type="button" class="icon-only-btn" id="closeMeBtn">✕</button>
-        <h2>Me</h2>
-        <div class="me-top-icons">
-          <button type="button" class="icon-only-btn" id="meThemeBtn" title="Toggle Light / Dark Mode">🌙</button>
-          <button type="button" class="icon-only-btn" id="meQrBtn" title="My User ID">⊞</button>
-        </div>
-      </div>
-
-      <div class="settings-scroll">
-        <div class="settings-card">
-          <div class="settings-user-row" id="meProfileCard">
-            <div class="big-avatar dark-av" id="meBigAvatar">A</div>
-            <div class="settings-user-text">
-              <strong id="meDisplayName">Alamin</strong>
-              <small id="meDisplayUserId">User ID: not set</small>
-              <small class="verified-phone" id="mePeerStatus">Firebase Auth Locked</small>
-            </div>
-            <span class="chev">›</span>
-          </div>
-        </div>
-
-        <div class="settings-card">
-          <button type="button" class="settings-item" id="toggleThemeRowBtn">
-            <span>🌗 Appearance (Light / Dark Mode)</span>
-            <strong id="themeModeLabel" style="font-size:12px;color:var(--accent);">Light Mode</strong>
-          </button>
-          <button type="button" class="settings-item" id="openLoginFromMeBtn">
-            <span>🔐 Switch Account</span>
-            <span class="chev">›</span>
-          </button>
-          <button type="button" class="settings-item danger-txt" id="logoutBtn">
-            <span>🚪 Logout</span>
-          </button>
-        </div>
-
-        <div class="settings-card">
-          <button type="button" class="settings-item" data-toast="Security & Privacy opened">
-            <span>🛡 Security &amp; Privacy</span>
-            <span class="chev">›</span>
-          </button>
-          <button type="button" class="settings-item" data-toast="Settings opened">
-            <span>⚙ Settings <i class="green-dot-inline"></i></span>
-            <span class="chev">›</span>
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- ACTIVE CALL MODAL -->
-    <div class="call-modal hidden" id="callModal">
-      <div class="call-card">
-        <div class="call-avatar" id="callPeerAvatar">P</div>
-        <h3 id="callPeerName">Prity</h3>
-        <p id="callModeLabel">Audio Call • Connecting...</p>
-        <div id="callTimerLabel" class="call-timer">00:00</div>
-        <div class="call-controls-row">
-          <button type="button" class="call-ctrl-btn" id="muteMicBtn">🎙 Mic On</button>
-          <button type="button" class="call-ctrl-btn end-call-btn" id="endCallBtn">📵 End</button>
-        </div>
-      </div>
-    </div>
-
-    <audio id="remoteAudio" autoplay></audio>
-    <div class="toast-banner hidden" id="toastBanner"></div>
-  </div>
-
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Duo Talk</title>
+  <link rel="stylesheet" href="style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="app.js?v=5"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+  <div id="toastBanner" class="toast-banner hidden"></div>
+
+  <div class="app-shell">
+    <!-- Top App Header -->
+    <header class="app-header">
+      <div class="brand-left">
+        <div class="mini-logo" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="38" height="38">
+            <defs>
+              <linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#19d3ff" />
+                <stop offset="100%" stop-color="#0b67ff" />
+              </linearGradient>
+            </defs>
+            <rect x="4" y="4" width="40" height="40" rx="12" fill="#eef6ff" />
+            <path d="M13 15 L31 33" stroke="url(#logoGrad)" stroke-width="6.5" stroke-linecap="round" />
+            <path d="M31 15 L13 33" stroke="url(#logoGrad)" stroke-width="6.5" stroke-linecap="round" />
+            <circle cx="34" cy="33" r="8" fill="#0d6efd" stroke="#ffffff" stroke-width="2" />
+            <circle cx="31.5" cy="33" r="1.2" fill="#fff" />
+            <circle cx="34" cy="33" r="1.2" fill="#fff" />
+            <circle cx="36.5" cy="33" r="1.2" fill="#fff" />
+          </svg>
+        </div>
+        <div class="brand-title"><span>Duo</span> <em>Talk</em></div>
+      </div>
+
+      <div class="header-actions" id="mainHeaderActions">
+        <button type="button" class="icon-circle-btn" id="headerCallBtn" title="Call">📞</button>
+        <button type="button" class="icon-circle-btn" id="openSearchBtn" title="Add / Search User">👤+</button>
+      </div>
+
+      <div class="header-actions hidden" id="settingsHeaderActions">
+        <button type="button" class="icon-circle-btn" id="headerGearBtn" title="Settings">⚙️</button>
+      </div>
+
+      <div class="header-actions hidden" id="groupsHeaderActions">
+        <button type="button" class="icon-circle-btn" id="groupsAudioBtn" title="Audio Call">📞</button>
+        <button type="button" class="icon-circle-btn" id="groupsVideoBtn" title="Video Call">🎥</button>
+        <button type="button" class="icon-circle-btn" id="groupsMoreBtn" title="More">⋮</button>
+      </div>
+    </header>
+
+    <!-- HOME TAB -->
+    <main id="tabHome" class="page-view active">
+      <section class="story-strip-card">
+        <button type="button" class="story-item" id="storyAddBtn">
+          <div class="story-ring add-story">
+            <span class="story-cam">📷</span>
+            <i class="story-plus">+</i>
+          </div>
+          <span class="story-label">Story</span>
+        </button>
+        <div id="storyUsersRow" class="story-users-row"></div>
+      </section>
+
+      <div class="info-banner-card" id="shareIdBanner">
+        <span class="info-badge">i</span>
+        <p id="shareIdBannerText">No other registered User ID yet. Share your ID: <strong id="myUserIdLabel">@guest</strong> or search a User ID.</p>
+      </div>
+
+      <div id="homeThreadList" class="thread-list"></div>
+
+      <div id="emptyChatsState" class="empty-state-box">
+        <svg viewBox="0 0 180 120" width="160" height="106" class="empty-art">
+          <ellipse cx="95" cy="106" rx="52" ry="8" fill="#dbeafe" />
+          <rect x="28" y="18" width="76" height="54" rx="26" fill="#dbeafe" />
+          <polygon points="44,68 34,84 58,72" fill="#dbeafe" />
+          <rect x="68" y="34" width="84" height="58" rx="28" fill="#1890ff" />
+          <polygon points="130,88 144,104 116,92" fill="#1890ff" />
+          <circle cx="88" cy="63" r="5.5" fill="#fff" />
+          <circle cx="110" cy="63" r="5.5" fill="#fff" />
+          <circle cx="132" cy="63" r="5.5" fill="#fff" />
+          <line x1="142" y1="14" x2="152" y2="8" stroke="#2596ff" stroke-width="4" stroke-linecap="round" />
+          <line x1="152" y1="26" x2="164" y2="24" stroke="#2596ff" stroke-width="4" stroke-linecap="round" />
+        </svg>
+        <h3>No Chats Yet!</h3>
+        <p>Start a conversation with your friends.</p>
+      </div>
+
+      <button type="button" class="fab-compose" id="fabNewChatBtn" title="New Chat">💬+</button>
+    </main>
+
+    <!-- GROUPS / CONTACTS TAB -->
+    <main id="tabGroups" class="page-view">
+      <div class="subtab-indicator-bar">
+        <div class="subtab-active-pill">👤</div>
+      </div>
+
+      <div class="menu-group-card">
+        <button type="button" class="menu-row-btn" id="cNewContact">
+          <span class="row-leading-icon">👤+</span>
+          <span class="row-title-bold">Find / Add by User ID</span>
+          <span class="row-chevron">›</span>
+        </button>
+        <button type="button" class="menu-row-btn" id="cEditMyId">
+          <span class="row-leading-icon">🪪</span>
+          <span class="row-title-bold">Account: <strong id="groupsMyAccountLabel">guest</strong></span>
+          <span class="row-chevron">›</span>
+        </button>
+        <button type="button" class="menu-row-btn" id="cCallHistory">
+          <span class="row-leading-icon">📞</span>
+          <span class="row-title-bold">Call History</span>
+          <span class="row-chevron">›</span>
+        </button>
+      </div>
+
+      <div class="section-header-row">
+        <span class="section-heading">Registered Users (Sort by status)</span>
+        <button type="button" class="sort-btn" id="sortStatusBtn" title="Sort by Online">⇅</button>
+      </div>
+
+      <div id="contactListBox" class="contact-card-list"></div>
+
+      <div class="groups-bottom-actions">
+        <button type="button" class="groups-circle-btn" id="groupsPlusBtn">+</button>
+        <button type="button" class="groups-circle-btn" id="groupsSearchBtn">🔍</button>
+      </div>
+    </main>
+
+    <!-- NOTIFICATIONS TAB -->
+    <main id="tabNotifications" class="page-view">
+      <div class="section-header-row">
+        <span class="section-heading">Notifications & Activity</span>
+        <button type="button" class="link-mini-btn" id="markAllReadBtn">Mark read</button>
+      </div>
+      <div id="notificationsListBox" class="menu-group-card"></div>
+    </main>
+
+    <!-- SETTINGS / ME TAB -->
+    <main id="tabSettings" class="page-view">
+      <div class="profile-summary-card" id="openEditProfileFromCard">
+        <div class="profile-avatar-wrap">
+          <div class="big-avatar-circle" id="meBigAvatar">👤</div>
+          <button type="button" class="avatar-cam-badge" id="meQuickPhotoBtn" title="Change Photo">📷</button>
+        </div>
+        <div class="profile-summary-meta">
+          <div class="profile-name-line">
+            <span id="meDisplayName">Alamin Ahmed</span>
+            <span class="verified-badge">✔</span>
+          </div>
+          <div id="meDisplayUserId" class="profile-handle">@alamin_7ah</div>
+          <div class="status-pill"><i class="dot-green"></i> <span id="meOnlineStatusText">Online</span></div>
+        </div>
+        <span class="row-chevron">›</span>
+
+        <div class="profile-stats-grid">
+          <div class="stat-col">
+            <strong id="statPostsCount">12</strong>
+            <span>Posts</span>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="stat-col">
+            <strong id="statFriendsCount">48</strong>
+            <span>Friends</span>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="stat-col">
+            <strong id="statFollowersCount">156</strong>
+            <span>Followers</span>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="premium-banner-card" data-open-page="premiumPage">
+        <span class="crown-ico">👑</span>
+        <div class="premium-texts">
+          <strong>Upgrade to Premium</strong>
+          <span>Enjoy more features and benefits</span>
+        </div>
+        <span class="row-chevron">›</span>
+      </button>
+
+      <div class="menu-group-card">
+        <button type="button" class="menu-row-btn" data-open-page="editProfilePage">
+          <span class="row-leading-icon">👤</span>
+          <span class="menu-row-texts">
+            <strong>Edit Profile</strong>
+            <small>Update your information</small>
+          </span>
+          <span class="row-chevron">›</span>
+        </button>
+
+        <button type="button" class="menu-row-btn" data-open-page="privacyPage">
+          <span class="row-leading-icon">🛡️</span>
+          <span class="menu-row-texts">
+            <strong>Privacy &amp; Security</strong>
+            <small>Manage your privacy</small>
+          </span>
+          <span class="row-chevron">›</span>
+        </button>
+
+        <button type="button" class="menu-row-btn" data-open-page="notificationsPage">
+          <span class="row-leading-icon">🔔</span>
+          <span class="menu-row-texts">
+            <strong>Notifications</strong>
+            <small>Customize notification settings</small>
+          </span>
+          <span class="row-chevron">›</span>
+        </button>
+
+        <button type="button" class="menu-row-btn" data-open-page="appearancePage">
+          <span class="row-leading-icon">🎨</span>
+          <span class="menu-row-texts">
+            <strong>Appearance</strong>
+            <small id="appearanceSubLabel">Change app theme</small>
+          </span>
+          <span class="row-chevron">›</span>
+        </button>
+
+        <button type="button" class="menu-row-btn" data-open-page="helpPage">
+          <span class="row-leading-icon">❓</span>
+          <span class="menu-row-texts">
+            <strong>Help &amp; Support</strong>
+            <small>Get help or contact us</small>
+          </span>
+          <span class="row-chevron">›</span>
+        </button>
+
+        <button type="button" class="menu-row-btn" data-open-page="aboutPage">
+          <span class="row-leading-icon">ℹ️</span>
+          <span class="menu-row-texts">
+            <strong>About Duo Talk</strong>
+            <small>App version, terms &amp; more</small>
+          </span>
+          <span class="row-chevron">›</span>
+        </button>
+      </div>
+
+      <button type="button" class="logout-outline-btn" id="logoutBtn">
+        <span>↪</span> Log Out
+      </button>
+    </main>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="bottom-nav" id="mainBottomNav">
+      <button type="button" class="nav-item active" data-tab="tabHome">
+        <span class="nav-ico">🏠</span>
+        <span>Home</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="tabGroups">
+        <span class="nav-ico">👥</span>
+        <span>Groups</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="tabNotifications">
+        <span class="nav-ico">🔔</span>
+        <span>Notifications</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="tabSettings">
+        <span class="nav-ico">⚙️</span>
+        <span>Settings</span>
+      </button>
+    </nav>
+
+    <!-- DETAIL SUB-PAGE OVERLAY (Edit Profile, Privacy, Notifications, Appearance, Help, About, Premium) -->
+    <section id="subPageScreen" class="overlay-screen hidden">
+      <div class="subpage-topbar">
+        <button type="button" class="back-circle-btn" id="closeSubPageBtn">←</button>
+        <h2 id="subPageTitle">Edit Profile</h2>
+        <div class="spacer-38"></div>
+      </div>
+
+      <div id="subPageBody" class="subpage-scroll">
+        <!-- EDIT PROFILE FORM -->
+        <div id="page_editProfilePage" class="subpage-panel hidden">
+          <div class="edit-avatar-center">
+            <div class="big-avatar-circle large" id="editProfileAvatarPreview">👤</div>
+            <button type="button" class="avatar-cam-badge" id="editAvatarCamBtn">📷</button>
+            <button type="button" class="change-photo-pill" id="changePhotoBtn">📷 Change Photo</button>
+            <input type="file" id="galleryPhotoInput" accept="image/*" class="hidden" />
+          </div>
+
+          <div class="field-group">
+            <label>Display Name</label>
+            <div class="pill-input-box">
+              <span class="f-icon">👤</span>
+              <input type="text" id="epDisplayName" maxlength="50" placeholder="Alamin Ahmed" />
+              <span class="char-counter" id="epNameCount">0/50</span>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label>User ID</label>
+            <div class="pill-input-box">
+              <span class="f-icon">@</span>
+              <input type="text" id="epUserId" readonly />
+              <span class="check-green">✔</span>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label>Bio (Optional)</label>
+            <div class="pill-input-box textarea-box">
+              <span class="f-icon top-align">🪶</span>
+              <textarea id="epBio" rows="2" maxlength="150" placeholder="Hello! I'm using Duo Talk 😊"></textarea>
+              <span class="char-counter bottom-right" id="epBioCount">0/150</span>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label>Gender</label>
+            <div class="pill-input-box">
+              <span class="f-icon">⚤</span>
+              <select id="epGender">
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label>Date of Birth</label>
+            <div class="pill-input-box">
+              <span class="f-icon">📅</span>
+              <input type="text" id="epDob" placeholder="Jan 1, 2000" />
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label>Location</label>
+            <div class="pill-input-box">
+              <span class="f-icon">📍</span>
+              <input type="text" id="epLocation" placeholder="Bangladesh" />
+            </div>
+          </div>
+
+          <button type="button" class="primary-gradient-btn save-sticky-btn" id="saveAllProfileBtn">
+            💾 Save Changes
+          </button>
+        </div>
+
+        <!-- PRIVACY & SECURITY -->
+        <div id="page_privacyPage" class="subpage-panel hidden">
+          <div class="menu-group-card">
+            <div class="toggle-row">
+              <div>
+                <strong>Show Online Status</strong>
+                <small>Let friends see when you are online</small>
+              </div>
+              <input type="checkbox" id="optShowOnline" class="ios-switch" checked />
+            </div>
+            <div class="toggle-row">
+              <div>
+                <strong>Allow Voice &amp; Video Calls</strong>
+                <small>Receive direct calls from registered IDs</small>
+              </div>
+              <input type="checkbox" id="optAllowCalls" class="ios-switch" checked />
+            </div>
+            <div class="toggle-row">
+              <div>
+                <strong>Read Receipts</strong>
+                <small>Show when messages are seen</small>
+              </div>
+              <input type="checkbox" id="optReadReceipts" class="ios-switch" checked />
+            </div>
+          </div>
+          <button type="button" class="primary-gradient-btn save-sticky-btn" data-save-subpage="privacyPage">
+            💾 Save Changes
+          </button>
+        </div>
+
+        <!-- NOTIFICATIONS SETTINGS -->
+        <div id="page_notificationsPage" class="subpage-panel hidden">
+          <div class="menu-group-card">
+            <div class="toggle-row">
+              <div>
+                <strong>Message Alerts</strong>
+                <small>Alert for incoming chats and voice notes</small>
+              </div>
+              <input type="checkbox" id="optMsgAlerts" class="ios-switch" checked />
+            </div>
+            <div class="toggle-row">
+              <div>
+                <strong>Incoming Call Ringtone</strong>
+                <small>Play alert when someone calls you</small>
+              </div>
+              <input type="checkbox" id="optCallAlerts" class="ios-switch" checked />
+            </div>
+            <div class="toggle-row">
+              <div>
+                <strong>In-App Sound Effects</strong>
+                <small>Play sound on send &amp; button tap</small>
+              </div>
+              <input type="checkbox" id="optSoundEffects" class="ios-switch" checked />
+            </div>
+          </div>
+          <button type="button" class="primary-gradient-btn save-sticky-btn" data-save-subpage="notificationsPage">
+            💾 Save Changes
+          </button>
+        </div>
+
+        <!-- APPEARANCE SETTINGS -->
+        <div id="page_appearancePage" class="subpage-panel hidden">
+          <div class="menu-group-card">
+            <div class="toggle-row">
+              <div>
+                <strong>Dark Mode</strong>
+                <small>Switch between soft sky-white and dark mode</small>
+              </div>
+              <input type="checkbox" id="optDarkMode" class="ios-switch" />
+            </div>
+          </div>
+          <div class="field-group">
+            <label>Accent Theme</label>
+            <div class="pill-input-box">
+              <span class="f-icon">🎨</span>
+              <select id="optAccentTheme">
+                <option value="sky-blue">Sky Blue (Default)</option>
+                <option value="ocean-blue">Deep Ocean Blue</option>
+                <option value="emerald-mint">Mint Blue</option>
+              </select>
+            </div>
+          </div>
+          <button type="button" class="primary-gradient-btn save-sticky-btn" data-save-subpage="appearancePage">
+            💾 Save Changes
+          </button>
+        </div>
+
+        <!-- HELP & SUPPORT -->
+        <div id="page_helpPage" class="subpage-panel hidden">
+          <div class="info-card-block">
+            <h3>Need Help with Duo Talk?</h3>
+            <p>Make sure Microphone permission is enabled for voice notes and live calls, and share your exact User ID so friends can find you.</p>
+            <p><strong>Your User ID:</strong> <span id="helpMyUserId">@alamin_7ah</span></p>
+          </div>
+        </div>
+
+        <!-- ABOUT DUO TALK -->
+        <div id="page_aboutPage" class="subpage-panel hidden">
+          <div class="info-card-block">
+            <h3>Duo Talk</h3>
+            <p>Version 2.0 • Chat • Voice Call • Video Call</p>
+            <p>Real-time messaging and WebRTC voice calling powered by Firebase &amp; PeerJS.</p>
+          </div>
+        </div>
+
+        <!-- UPGRADE TO PREMIUM -->
+        <div id="page_premiumPage" class="subpage-panel hidden">
+          <div class="info-card-block">
+            <h3>👑 Duo Talk Premium</h3>
+            <p>HD voice calling, custom profile badges, priority sync, and early access to new calling features.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAT ROOM SCREEN -->
+    <section id="chatScreen" class="overlay-screen hidden">
+      <div class="chat-top-header">
+        <button type="button" class="back-circle-btn" id="backFromChatBtn">←</button>
+        <div class="chat-peer-avatar" id="chatPeerAvatar">A</div>
+        <div class="chat-peer-meta">
+          <div id="activeChatName">Alamin</div>
+          <small id="activeChatSub">@alamin_01 • Offline</small>
+        </div>
+        <div class="chat-header-btns">
+          <button type="button" class="icon-circle-btn" id="chatAudioCallBtn" title="Audio Call">📞</button>
+          <button type="button" class="icon-circle-btn" id="chatVideoCallBtn" title="Video Call">🎥</button>
+          <button type="button" class="icon-circle-btn" id="openChatSettingsBtn" title="Chat Settings">⋮</button>
+        </div>
+      </div>
+
+      <div id="chatMessagesArea" class="chat-messages-area"></div>
+
+      <div class="chat-composer-bar">
+        <button type="button" class="comp-ico-btn" id="emojiToggleBtn" title="Sticker/Emoji">😊</button>
+        <button type="button" class="comp-ico-btn" id="voiceRecordBtn" title="Voice Message">🎤</button>
+        <button type="button" class="comp-ico-btn" id="photoAttachBtn" title="Photo">🖼️</button>
+        <input type="text" id="chatTextInput" class="chat-text-pill" placeholder="Type a message..." />
+        <button type="button" class="send-circle-btn" id="sendTextBtn" title="Send">➤</button>
+      </div>
+    </section>
+
+    <!-- CHAT SETTINGS SCREEN -->
+    <section id="chatSettingsScreen" class="overlay-screen hidden">
+      <div class="subpage-topbar">
+        <button type="button" class="back-circle-btn" id="backFromSettingsBtn">←</button>
+        <div class="mini-logo-sm">✕💬</div>
+        <h2>Chat Settings</h2>
+        <div class="spacer-38"></div>
+      </div>
+
+      <div class="subpage-scroll">
+        <div class="menu-group-card">
+          <div class="peer-summary-row">
+            <div class="peer-big-av" id="settingsAvatar">R</div>
+            <div>
+              <strong id="settingsPeerName">Ronj</strong>
+              <small id="settingsPeerPhone">User ID: roni_123</small>
+            </div>
+            <span class="row-chevron">›</span>
+          </div>
+        </div>
+
+        <div class="menu-group-card">
+          <button type="button" class="menu-row-btn" id="addMemberBtn">
+            <span class="row-leading-icon">🔍+</span>
+            <span class="row-title-bold">Search Another User ID</span>
+            <span class="row-chevron">›</span>
+          </button>
+          <button type="button" class="menu-row-btn" id="csSearchBtn">
+            <span class="row-leading-icon">🔍</span>
+            <span class="row-title-bold">Search User ID</span>
+            <span class="row-chevron">›</span>
+          </button>
+        </div>
+
+        <div class="menu-group-card">
+          <button type="button" class="menu-row-btn" id="csMediaBtn">
+            <span class="row-leading-icon">🖼️</span>
+            <span class="row-title-bold">Media</span>
+            <span class="row-chevron">›</span>
+          </button>
+          <div class="media-grid-4">
+            <button type="button" class="media-tile" data-type="Album"><span>🖼️</span><small>Album</small></button>
+            <button type="button" class="media-tile" data-type="Voice"><span>🎤</span><small>Voice</small></button>
+            <button type="button" class="media-tile" data-type="Files"><span>📁</span><small>Files</small></button>
+            <button type="button" class="media-tile" data-type="Links"><span>🔗</span><small>Links</small></button>
+          </div>
+        </div>
+
+        <div class="menu-group-card">
+          <div class="toggle-row">
+            <div class="row-with-ico">
+              <span class="row-leading-icon">🔇</span>
+              <strong>Mute</strong>
+            </div>
+            <input type="checkbox" id="csMuteSwitch" class="ios-switch" />
+          </div>
+          <button type="button" class="menu-row-btn" id="wallpaperBtn">
+            <span class="row-leading-icon">🎨</span>
+            <span class="row-title-bold">Wallpaper</span>
+            <span class="row-chevron">›</span>
+          </button>
+        </div>
+
+        <div class="menu-group-card">
+          <div class="toggle-row">
+            <div class="row-with-ico">
+              <span class="row-leading-icon">🔒</span>
+              <div>
+                <strong>Privacy Chat</strong>
+                <small>End-to-End Encryption. <span id="viewEncDetails" class="link-blue">View Details</span></small>
+              </div>
+            </div>
+            <input type="checkbox" id="csPrivacySwitch" class="ios-switch" />
+          </div>
+          <button type="button" class="menu-row-btn" id="callPrivacyBtn">
+            <span class="row-leading-icon">📞</span>
+            <span class="row-title-bold">Call Privacy</span>
+            <span class="row-chevron">›</span>
+          </button>
+          <div class="toggle-row">
+            <div class="row-with-ico">
+              <span class="row-leading-icon">👤</span>
+              <strong>Invisible Friends</strong>
+            </div>
+            <input type="checkbox" id="csInvisibleSwitch" class="ios-switch" />
+          </div>
+        </div>
+
+        <button type="button" class="danger-pill-btn" id="clearHistoryBtn">
+          🧹 Clear Chat History
+        </button>
+      </div>
+    </section>
+
+    <!-- SEARCH USER SCREEN -->
+    <section id="searchScreen" class="overlay-screen hidden">
+      <div class="subpage-topbar">
+        <button type="button" class="back-circle-btn" id="closeSearchBtn">←</button>
+        <input type="text" id="globalSearchInput" class="search-top-input" placeholder="Search User ID or Name..." />
+      </div>
+      <div id="searchResultsBox" class="subpage-scroll"></div>
+    </section>
+
+    <!-- AUDIO CALL SCREEN -->
+    <section id="callModal" class="call-overlay hidden">
+      <div class="call-top-brand">
+        <span class="call-mini-mark">✕💬</span>
+        <strong>Duo</strong> <em>Talk</em>
+      </div>
+
+      <div class="call-badge-pill">📞 Audio Call...</div>
+
+      <div class="call-pulse-ring">
+        <div class="call-avatar-circle" id="callPeerAvatar">R</div>
+        <div class="call-phone-corner">📞</div>
+      </div>
+
+      <h2 id="callPeerName" class="call-peer-title">Ronj</h2>
+      <div id="callPeerHandle" class="call-peer-sub">@roni_123</div>
+
+      <div class="call-timer-pill">
+        <span class="blue-dot">●</span>
+        <span id="callTimerLabel">00:00:24</span>
+      </div>
+
+      <div class="wave-bars" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+
+      <div class="call-controls-row">
+        <button type="button" class="call-action-item" id="muteMicBtn">
+          <span class="call-round-btn">🎙</span>
+          <small id="muteMicLabel">Mute</small>
+        </button>
+        <button type="button" class="call-action-item" id="speakerToggleBtn">
+          <span class="call-round-btn">🔊</span>
+          <small>Speaker</small>
+        </button>
+        <button type="button" class="call-action-item" id="keypadBtn">
+          <span class="call-round-btn">⠿</span>
+          <small>Keypad</small>
+        </button>
+        <button type="button" class="call-action-item" id="callMoreBtn">
+          <span class="call-round-btn">⋮</span>
+          <small>More</small>
+        </button>
+      </div>
+
+      <button type="button" class="hangup-red-btn" id="endCallBtn" title="End Call">📞</button>
+      <audio id="remoteAudio" autoplay playsinline></audio>
+    </section>
+
+    <!-- AUTH SCREEN (Login & Create Account) -->
+    <section id="authScreen" class="auth-overlay">
+      <div class="auth-brand-top">
+        <div class="auth-logo-card">
+          <svg viewBox="0 0 80 80" width="68" height="68">
+            <defs>
+              <linearGradient id="authGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#19d3ff" />
+                <stop offset="100%" stop-color="#0a5cff" />
+              </linearGradient>
+            </defs>
+            <path d="M20 22 L54 56" stroke="url(#authGrad)" stroke-width="11" stroke-linecap="round" />
+            <path d="M54 22 L20 56" stroke="url(#authGrad)" stroke-width="11" stroke-linecap="round" />
+            <circle cx="58" cy="56" r="14" fill="#0d6efd" stroke="#ffffff" stroke-width="3" />
+            <circle cx="53.5" cy="56" r="2" fill="#fff" />
+            <circle cx="58" cy="56" r="2" fill="#fff" />
+            <circle cx="62.5" cy="56" r="2" fill="#fff" />
+          </svg>
+        </div>
+        <h1 class="auth-brand-name"><span>Duo</span> <em>Talk</em></h1>
+        <div class="auth-tagline">Chat • Voice Call • Video Call</div>
+      </div>
+
+      <!-- LOGIN CARD -->
+      <div id="loginCard" class="auth-glass-card">
+        <div class="auth-input-row">
+          <span class="auth-ico">👤</span>
+          <input type="text" id="loginIdentifierInput" placeholder="User ID or Email" autocomplete="username" />
+        </div>
+        <div class="auth-divider"></div>
+        <div class="auth-input-row">
+          <span class="auth-ico">🔒</span>
+          <input type="password" id="loginPasswordInput" placeholder="Password (min 6 chars)" autocomplete="current-password" />
+          <button type="button" class="eye-btn" id="toggleLoginPassBtn" title="Show/Hide Password">👁‍🗨</button>
+        </div>
+        <button type="button" class="primary-gradient-btn" id="loginSubmitBtn">Login</button>
+      </div>
+
+      <button type="button" class="secondary-outline-pill" id="switchToSignupBtn">
+        <span>👤+</span> Create New Account
+      </button>
+
+      <!-- SIGNUP CARD -->
+      <div id="signupCard" class="auth-glass-card hidden">
+        <p class="signup-hint">
+          Choose a unique <strong>User ID</strong>, <strong>Email</strong>, and <strong>Password</strong> (at least 6 characters).
+        </p>
+
+        <label class="auth-field-lbl">Display Name</label>
+        <div class="auth-pill-field">
+          <span class="auth-ico">👤</span>
+          <input type="text" id="signupNameInput" placeholder="Alamin Ahmed" />
+        </div>
+
+        <label class="auth-field-lbl">Email Address</label>
+        <div class="auth-pill-field">
+          <span class="auth-ico">✉️</span>
+          <input type="email" id="signupEmailInput" placeholder="alamin.7ah.aa@gmail.com" />
+        </div>
+
+        <label class="auth-field-lbl">Unique User ID</label>
+        <div class="auth-pill-field">
+          <span class="auth-ico">👤+</span>
+          <input type="text" id="signupUserIdInput" placeholder="e.g. alamin_01" />
+        </div>
+
+        <label class="auth-field-lbl">Password (min 6 chars)</label>
+        <div class="auth-pill-field">
+          <span class="auth-ico">🔒</span>
+          <input type="password" id="signupPasswordInput" placeholder="Enter password" />
+          <button type="button" class="eye-btn" id="toggleSignupPassBtn" title="Show/Hide Password">👁‍🗨</button>
+        </div>
+
+        <button type="button" class="primary-gradient-btn" id="signupSubmitBtn">
+          Create Account <span class="btn-arrow-circle">›</span>
+        </button>
+
+        <div class="switch-auth-text">
+          Already have an account? <button type="button" class="inline-link-btn" id="switchToLoginBtn">Login</button>
+        </div>
+      </div>
+
+      <div class="auth-footer-privacy">
+        <span>🛡️</span> Your privacy is our priority
+      </div>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
 </body>
 </html>
