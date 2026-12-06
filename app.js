@@ -101,7 +101,7 @@ function showToast(msg) {
   el.textContent = msg;
   el.classList.remove("hidden");
   clearTimeout(showToast._t);
-  showToast._t = setTimeout(() => el.classList.add("hidden"), 2600);
+  showToast._t = setTimeout(() => el.classList.add("hidden"), 2800);
 }
 
 function applyThemeMode(isDark) {
@@ -185,7 +185,6 @@ async function restoreUserChatsFromFirestore(userId) {
   }
 }
 
-/* Back Button / Gesture Handling (Prevents instant app exit) */
 function isAnyOverlayOpen() {
   if (!state.loggedIn) return true;
   const overlayIds = ["chatSettingsScreen", "chatScreen", "searchScreen", "meScreen"];
@@ -242,7 +241,6 @@ function setupBackNavigationGuard() {
   });
 }
 
-/* Auth UI & Strict Verification */
 function setAuthMode(signup) {
   state.isSignupMode = Boolean(signup);
   if ($("authTitle")) {
@@ -422,13 +420,13 @@ async function handleAuthSubmit() {
     if (code === "auth/wrong-password" || code === "auth/invalid-credential") {
       showToast("ভুল Password দিয়েছেন—আবার চেষ্টা করুন");
     } else if (code === "auth/email-already-in-use") {
-      showToast("এই Email দিয়ে আগে থেকেই অ্যাকাউন্ট আছে");
+      showToast("এই Email দিয়ে আগে থেকেই অ্যাকাউন্ট আছে—Login করুন বা অন্য Email দিন");
     } else if (code === "auth/invalid-email") {
       showToast("Email ফরম্যাট সঠিক নয়");
     } else if (code === "auth/weak-password") {
       showToast("Password আরও শক্তিশালী করুন (কমপক্ষে ৬ অক্ষর)");
     } else if (code === "permission-denied") {
-      showToast("Firestore Rules ব্লক করছে—Firestore Rules চেক করুন");
+      showToast("Firestore Rules এখনো আপডেট হচ্ছে—৩০–৬০ সেকেন্ড পর আবার চেষ্টা করুন");
     } else {
       showToast(err && err.message ? err.message : "Authentication ব্যর্থ হয়েছে");
     }
@@ -1187,4 +1185,4 @@ if (typeof document !== "undefined") {
   } else {
     initApp();
   }
-}
+      }
