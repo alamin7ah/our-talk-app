@@ -21,7 +21,7 @@ try {
   console.warn("Firebase init error:", err);
 }
 
-/* Safe Storage Wrapper (works even if localStorage is undefined) */
+/* Safe Storage Wrapper */
 const memoryStorage = new Map();
 
 function safeGetStorage(key) {
@@ -30,7 +30,7 @@ function safeGetStorage(key) {
       return localStorage.getItem(key);
     }
   } catch {
-    // fallback to memory
+    // fallback
   }
   return memoryStorage.has(key) ? memoryStorage.get(key) : null;
 }
@@ -42,14 +42,26 @@ function safeSetStorage(key, value) {
       localStorage.setItem(key, String(value));
     }
   } catch {
-    // fallback already saved in memoryStorage
+    // fallback
+  }
+}
+
+function safeRemoveStorage(key) {
+  memoryStorage.delete(key);
+  try {
+    if (typeof localStorage !== "undefined" && localStorage) {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // fallback
   }
 }
 
 const STORAGE_KEYS = {
-  myId: "kotha_my_user_id_v1",
-  myName: "kotha_my_name_v1",
-  localMessages: "kotha_local_msgs_v1"
+  sessionId: "duotalk_session_id_v1",
+  sessionName: "duotalk_session_name_v1",
+  localAccounts: "duotalk_local_accounts_v1",
+  localMessages: "duotalk_local_msgs_v1"
 };
 
 function sanitizeId(raw) {
@@ -60,17 +72,21 @@ function sanitizeId(raw) {
     .replace(/^_+|_+$/g, "");
 }
 
-function defaultUserId() {
-  const saved = sanitizeId(safeGetStorage(STORAGE_KEYS.myId));
-  if (saved) return saved;
-  const generated = "user_" + Math.floor(1000 + Math.random() * 9000);
-  safeSetStorage(STORAGE_KEYS.myId, generated);
-  return generated;
+function hashPassword(pwd) {
+  let h = 2166136261;
+  const s = String(pwd || "");
+  for (let i = 0; i < s.length; i += 1) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16);
 }
 
 const state = {
-  myUserId: defaultUserId(),
-  myName: safeGetStorage(STORAGE_KEYS.myName) || "Alamin",
+  loggedIn: Boolean(sanitizeId(safeGetStorage(STORAGE_KEYS.sessionId))),
+  myUserId: sanitizeId(safeGetStorage(STORAGE_KEYS.sessionId)) || "alamin_01",
+  myName: safeGetStorage(STORAGE_KEYS.sessionName) || "Alamin",
+  isSignupMode: false,
   activePeerId: "prity_02",
   activePeerName: "Prity",
   sortByOnline: false,
@@ -107,6 +123,18 @@ function getRoomId(uidA, uidB) {
   return [sanitizeId(uidA), sanitizeId(uidB)].sort().join("__");
 }
 
+function getLocalAccounts() {
+  try {
+    return JSON.parse(safeGetStorage(STORAGE_KEYS.localAccounts) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function saveLocalAccounts(obj) {
+  safeSetStorage(STORAGE_KEYS.localAccounts, JSON.stringify(obj));
+}
+
 function loadLocalMessages() {
   try {
     const raw = JSON.parse(safeGetStorage(STORAGE_KEYS.localMessages) || "{}");
@@ -114,7 +142,7 @@ function loadLocalMessages() {
       state.messagesByRoom.set(roomId, list);
     });
   } catch {
-    // ignore storage parse error
+    // ignore
   }
 }
 
@@ -125,12 +153,149 @@ function saveLocalMessages(roomId, list) {
     raw[roomId] = list.slice(-60);
     safeSetStorage(STORAGE_KEYS.localMessages, JSON.stringify(raw));
   } catch {
-    // ignore quota error
+    // ignore
   }
 }
 
-/* Register & Listen Users in Firestore */
+/* Auth Screen Controls */
+function setAuthMode(signup) {
+  state.isSignupMode = signup;
+  $("authTitle").textContent = signup ? "Create Account" : "Login to Duo Talk";
+  $("signupNameGroup").classList.toggle("hidden", !signup);
+  $("authSubmitBtn").textContent = signup ? "Create Account" : "Login";
+  $("toggleAuthModeBtn").textContent = signup
+    ? "Already have an account? Login"
+    : "New here? Create Account (Sign Up)";
+}
+
+function openAuthScreen(signup = false) {
+  setAuthMode(signup);
+  $("authUserIdInput").value = state.loggedIn ? state.myUserId : "";
+  $("authPasswordInput").value = "";
+  $("authNameInput").value = state.myName || "";
+  $("authScreen").classList.remove("hidden");
+}
+
+async function handleAuthSubmit() {
+  const uid = sanitizeId($("authUserIdInput").value);
+  const pwd = $("authPasswordInput").value;
+  const displayName = ($("authNameInput").value || "").trim();
+
+  if (!uid || uid.length < 2) {
+    showToast("Valid User ID লিখুন (যেমন: alamin_01)");
+    return;
+  }
+  if (!pwd || pwd.length < 3) {
+    showToast("কমপক্ষে ৩ অক্ষরের Password দিন");
+    return;
+  }
+
+  const passHash = hashPassword(pwd);
+  const localAccs = getLocalAccounts();
+
+  if (firebaseReady && db) {
+    try {
+      const docRef = db.collection("users").doc(uid);
+      const snap = await docRef.get();
+
+      if (state.isSignupMode) {
+        if (snap.exists) {
+          showToast("এই User ID আগে থেকেই আছে, Login করুন");
+          return;
+        }
+        const finalName = displayName || uid;
+        const userDoc = {
+          userId: uid,
+          name: finalName,
+          passHash,
+          peerId: "kotha_peer_" + uid,
+          online: true,
+          updatedAt: Date.now()
+        };
+        await docRef.set(userDoc);
+        localAccs[uid] = userDoc;
+        saveLocalAccounts(localAccs);
+        completeSessionLogin(uid, finalName);
+        return;
+      }
+
+      if (!snap.exists) {
+        showToast("User ID পাওয়া যায়নি—Sign Up করুন");
+        return;
+      }
+      const data = snap.data();
+      if (data.passHash && data.passHash !== passHash) {
+        showToast("Password ভুল হয়েছে");
+        return;
+      }
+      const finalName = data.name || displayName || uid;
+      await docRef.set({ online: true, updatedAt: Date.now() }, { merge: true });
+      localAccs[uid] = { ...data, userId: uid, name: finalName, passHash };
+      saveLocalAccounts(localAccs);
+      completeSessionLogin(uid, finalName);
+      return;
+    } catch (err) {
+      console.warn("Firebase auth error, using local fallback:", err);
+    }
+  }
+
+  // Local fallback if offline or Firestore rules restricted
+  if (state.isSignupMode) {
+    const finalName = displayName || uid;
+    localAccs[uid] = { userId: uid, name: finalName, passHash, online: true };
+    saveLocalAccounts(localAccs);
+    completeSessionLogin(uid, finalName);
+  } else {
+    const existing = localAccs[uid];
+    if (existing && existing.passHash && existing.passHash !== passHash) {
+      showToast("Password ভুল হয়েছে");
+      return;
+    }
+    completeSessionLogin(uid, (existing && existing.name) || displayName || uid);
+  }
+}
+
+function completeSessionLogin(uid, name) {
+  state.loggedIn = true;
+  state.myUserId = uid;
+  state.myName = name;
+  safeSetStorage(STORAGE_KEYS.sessionId, uid);
+  safeSetStorage(STORAGE_KEYS.sessionName, name);
+
+  state.usersMap.set(uid, {
+    userId: uid,
+    name,
+    peerId: "kotha_peer_" + uid,
+    online: true,
+    updatedAt: Date.now()
+  });
+
+  updateProfileUI();
+  initPeerConnection();
+  renderThreadsList();
+  renderContactsList();
+  $("authScreen").classList.add("hidden");
+  showToast(`Logged in as @${uid}`);
+}
+
+async function handleLogout() {
+  if (firebaseReady && db && state.myUserId) {
+    try {
+      await db.collection("users").doc(state.myUserId).set({ online: false, updatedAt: Date.now() }, { merge: true });
+    } catch {
+      // ignore
+    }
+  }
+  state.loggedIn = false;
+  safeRemoveStorage(STORAGE_KEYS.sessionId);
+  $("meScreen").classList.add("hidden");
+  openAuthScreen(false);
+  showToast("Logged out");
+}
+
+/* Register & Listen Users */
 async function registerCurrentUser() {
+  if (!state.loggedIn) return;
   const profile = {
     userId: state.myUserId,
     name: state.myName,
@@ -181,38 +346,17 @@ function listenToUsers() {
 }
 
 function updateProfileUI() {
-  if ($("myUserIdLabel")) $("myUserIdLabel").textContent = state.myUserId;
+  const label = state.loggedIn ? state.myUserId : `${state.myUserId} (Guest)`;
+  if ($("myUserIdLabel")) $("myUserIdLabel").textContent = label;
   if ($("meDisplayName")) $("meDisplayName").textContent = state.myName;
   if ($("meDisplayUserId")) $("meDisplayUserId").textContent = `User ID: ${state.myUserId}`;
   if ($("headerMyAvatar")) $("headerMyAvatar").textContent = state.myName.slice(0, 1).toUpperCase() || "U";
   if ($("meBigAvatar")) $("meBigAvatar").textContent = state.myName.slice(0, 1).toUpperCase() || "U";
   if ($("mePeerStatus")) {
-    $("mePeerStatus").textContent = firebaseReady
-      ? "Firebase Live Sync: Connected ✔"
-      : "Local Mode (Check firebaseConfig)";
+    $("mePeerStatus").textContent = state.loggedIn
+      ? firebaseReady ? "Signed In • Firestore Live ✔" : "Signed In • Local Mode"
+      : "Tap Switch / Login to sign in";
   }
-}
-
-async function promptProfileUpdate() {
-  const nextName = typeof prompt === "function" ? prompt("আপনার নাম লিখুন:", state.myName) : null;
-  if (nextName && nextName.trim()) {
-    state.myName = nextName.trim();
-    safeSetStorage(STORAGE_KEYS.myName, state.myName);
-  }
-
-  const nextIdRaw = typeof prompt === "function" ? prompt("আপনার User ID লিখুন (যেমন: alamin_01):", state.myUserId) : null;
-  const nextId = sanitizeId(nextIdRaw);
-  if (nextId) {
-    state.myUserId = nextId;
-    safeSetStorage(STORAGE_KEYS.myId, state.myUserId);
-    initPeerConnection();
-  }
-
-  updateProfileUI();
-  await registerCurrentUser();
-  renderThreadsList();
-  renderContactsList();
-  showToast(`Profile updated: @${state.myUserId}`);
 }
 
 /* Render Threads & Contacts */
@@ -232,7 +376,7 @@ function renderThreadsList() {
   box.innerHTML = "";
 
   if (!users.length) {
-    box.innerHTML = `<div class="section-banner"><p>No other User ID online yet. Search a User ID or share your ID: <strong>${state.myUserId}</strong></p></div>`;
+    box.innerHTML = `<div class="section-banner"><p>No other User ID online yet. Search a User ID or share yours: <strong>@${state.myUserId}</strong></p></div>`;
     return;
   }
 
@@ -322,7 +466,7 @@ async function searchUserIdQuery(rawQuery) {
         matches.unshift(d);
       }
     } catch {
-      // ignore lookup error
+      // ignore
     }
   }
 
@@ -647,6 +791,25 @@ function initApp() {
   listenToUsers();
   initPeerConnection();
 
+  if (!state.loggedIn) {
+    openAuthScreen(false);
+  }
+
+  if ($("authSubmitBtn")) $("authSubmitBtn").addEventListener("click", handleAuthSubmit);
+  if ($("toggleAuthModeBtn")) {
+    $("toggleAuthModeBtn").addEventListener("click", () => setAuthMode(!state.isSignupMode));
+  }
+  if ($("closeAuthBtn")) {
+    $("closeAuthBtn").addEventListener("click", () => $("authScreen").classList.add("hidden"));
+  }
+  if ($("openLoginFromMeBtn")) {
+    $("openLoginFromMeBtn").addEventListener("click", () => {
+      $("meScreen").classList.add("hidden");
+      openAuthScreen(false);
+    });
+  }
+  if ($("logoutBtn")) $("logoutBtn").addEventListener("click", handleLogout);
+
   document.querySelectorAll(".top-tab").forEach((tab) => {
     tab.addEventListener("click", () => {
       document.querySelectorAll(".top-tab").forEach((t) => t.classList.remove("active"));
@@ -668,8 +831,7 @@ function initApp() {
   if ($("closeMeBtn")) $("closeMeBtn").addEventListener("click", () => $("meScreen").classList.add("hidden"));
   if ($("meThemeBtn")) $("meThemeBtn").addEventListener("click", () => showToast("White mode active"));
   if ($("meQrBtn")) $("meQrBtn").addEventListener("click", () => showToast(`My User ID: @${state.myUserId}`));
-  if ($("changeProfileBtn")) $("changeProfileBtn").addEventListener("click", promptProfileUpdate);
-  if ($("cEditMyId")) $("cEditMyId").addEventListener("click", promptProfileUpdate);
+  if ($("cEditMyId")) $("cEditMyId").addEventListener("click", () => openAuthScreen(false));
   document.querySelectorAll("#meScreen [data-toast]").forEach((btn) => {
     btn.addEventListener("click", () => showToast(btn.dataset.toast));
   });
@@ -684,7 +846,7 @@ function initApp() {
     if ($("plusPopover")) $("plusPopover").classList.add("hidden");
   });
   if ($("popAddFriend")) $("popAddFriend").addEventListener("click", () => $("openSearchBtn").click());
-  if ($("popNewGroup")) $("popNewGroup").addEventListener("click", promptProfileUpdate);
+  if ($("popNewGroup")) $("popNewGroup").addEventListener("click", () => openAuthScreen(false));
   if ($("popScanQr")) $("popScanQr").addEventListener("click", () => showToast(`ID: @${state.myUserId}`));
   if ($("popMore")) $("popMore").addEventListener("click", () => $("meScreen").classList.remove("hidden"));
 
@@ -802,4 +964,4 @@ function initApp() {
 
 if (typeof document !== "undefined") {
   document.addEventListener("DOMContentLoaded", initApp);
-                                                        }
+      }
