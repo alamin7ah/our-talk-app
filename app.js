@@ -13,7 +13,9 @@ let firebaseReady = false;
 
 try {
   if (typeof firebase !== "undefined" && firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("YOUR_")) {
-    firebase.initializeApp(firebaseConfig);
+    if (!firebase.apps || !firebase.apps.length) {
+      firebase.initializeApp(firebaseConfig);
+    }
     db = firebase.firestore();
     firebaseReady = true;
   }
@@ -21,7 +23,6 @@ try {
   console.warn("Firebase init error:", err);
 }
 
-/* Safe Storage Wrapper */
 const memoryStorage = new Map();
 
 function safeGetStorage(key) {
@@ -157,29 +158,44 @@ function saveLocalMessages(roomId, list) {
   }
 }
 
-/* Auth Screen Controls */
 function setAuthMode(signup) {
-  state.isSignupMode = signup;
-  $("authTitle").textContent = signup ? "Create Account" : "Login to Duo Talk";
-  $("signupNameGroup").classList.toggle("hidden", !signup);
-  $("authSubmitBtn").textContent = signup ? "Create Account" : "Login";
-  $("toggleAuthModeBtn").textContent = signup
-    ? "Already have an account? Login"
-    : "New here? Create Account (Sign Up)";
+  state.isSignupMode = Boolean(signup);
+  if ($("authTitle")) {
+    $("authTitle").textContent = state.isSignupMode ? "Create Account" : "Login to Duo Talk";
+  }
+  if ($("signupNameGroup")) {
+    $("signupNameGroup").classList.toggle("hidden", !state.isSignupMode);
+  }
+  if ($("authSubmitBtn")) {
+    $("authSubmitBtn").textContent = state.isSignupMode ? "Create Account" : "Login";
+  }
+  if ($("toggleAuthModeBtn")) {
+    $("toggleAuthModeBtn").textContent = state.isSignupMode
+      ? "Already have an account? Login"
+      : "New here? Create Account (Sign Up)";
+  }
 }
 
 function openAuthScreen(signup = false) {
   setAuthMode(signup);
-  $("authUserIdInput").value = state.loggedIn ? state.myUserId : "";
-  $("authPasswordInput").value = "";
-  $("authNameInput").value = state.myName || "";
-  $("authScreen").classList.remove("hidden");
+  if ($("authUserIdInput")) $("authUserIdInput").value = state.loggedIn ? state.myUserId : "";
+  if ($("authPasswordInput")) $("authPasswordInput").value = "";
+  if ($("authNameInput")) $("authNameInput").value = state.myName || "";
+  if ($("authScreen")) $("authScreen").classList.remove("hidden");
+}
+
+function closeAuthScreen() {
+  if ($("authScreen")) $("authScreen").classList.add("hidden");
 }
 
 async function handleAuthSubmit() {
-  const uid = sanitizeId($("authUserIdInput").value);
-  const pwd = $("authPasswordInput").value;
-  const displayName = ($("authNameInput").value || "").trim();
+  const uidInput = $("authUserIdInput");
+  const pwdInput = $("authPasswordInput");
+  const nameInput = $("authNameInput");
+
+  const uid = sanitizeId(uidInput ? uidInput.value : "");
+  const pwd = pwdInput ? pwdInput.value : "";
+  const displayName = nameInput ? nameInput.value.trim() : "";
 
   if (!uid || uid.length < 2) {
     showToast("Valid User ID লিখুন (যেমন: alamin_01)");
@@ -223,7 +239,7 @@ async function handleAuthSubmit() {
         showToast("User ID পাওয়া যায়নি—Sign Up করুন");
         return;
       }
-      const data = snap.data();
+      const data = snap.data() || {};
       if (data.passHash && data.passHash !== passHash) {
         showToast("Password ভুল হয়েছে");
         return;
@@ -239,7 +255,6 @@ async function handleAuthSubmit() {
     }
   }
 
-  // Local fallback if offline or Firestore rules restricted
   if (state.isSignupMode) {
     const finalName = displayName || uid;
     localAccs[uid] = { userId: uid, name: finalName, passHash, online: true };
@@ -274,7 +289,7 @@ function completeSessionLogin(uid, name) {
   initPeerConnection();
   renderThreadsList();
   renderContactsList();
-  $("authScreen").classList.add("hidden");
+  closeAuthScreen();
   showToast(`Logged in as @${uid}`);
 }
 
@@ -288,12 +303,15 @@ async function handleLogout() {
   }
   state.loggedIn = false;
   safeRemoveStorage(STORAGE_KEYS.sessionId);
-  $("meScreen").classList.add("hidden");
+  if ($("meScreen")) $("meScreen").classList.add("hidden");
   openAuthScreen(false);
   showToast("Logged out");
 }
 
-/* Register & Listen Users */
+window.duoHandleAuth = handleAuthSubmit;
+window.duoToggleAuthMode = () => setAuthMode(!state.isSignupMode);
+window.duoCloseAuth = closeAuthScreen;
+
 async function registerCurrentUser() {
   if (!state.loggedIn) return;
   const profile = {
@@ -359,7 +377,6 @@ function updateProfileUI() {
   }
 }
 
-/* Render Threads & Contacts */
 function getOtherUsers() {
   const arr = Array.from(state.usersMap.values()).filter((u) => u.userId !== state.myUserId);
   if (state.sortByOnline) {
@@ -403,7 +420,7 @@ function renderThreadsList() {
       </div>
       <div class="row-right">
         <span class="row-time-txt">${last ? last.time : ""}</span>
-        <button class="row-call-ico" title="Call">📞</button>
+        <button type="button" class="row-call-ico" title="Call">📞</button>
       </div>
     `;
     row.querySelector(".row-call-ico").addEventListener("click", (e) => {
@@ -433,7 +450,7 @@ function renderContactsList() {
         <div class="row-name">${u.name || u.userId}</div>
         <div class="row-sub">@${u.userId} • ${u.online ? "Online" : "Offline"}</div>
       </div>
-      <button class="row-call-ico" title="Call">📞</button>
+      <button type="button" class="row-call-ico" title="Call">📞</button>
     `;
     row.querySelector(".row-call-ico").addEventListener("click", (e) => {
       e.stopPropagation();
@@ -444,7 +461,6 @@ function renderContactsList() {
   });
 }
 
-/* Search by User ID */
 async function searchUserIdQuery(rawQuery) {
   const q = sanitizeId(rawQuery);
   const box = $("searchResultsBox");
@@ -506,7 +522,6 @@ async function searchUserIdQuery(rawQuery) {
   });
 }
 
-/* Live Chat & Voice Notes */
 function openChatWithUser(peerId, peerName) {
   state.activePeerId = sanitizeId(peerId);
   state.activePeerName = peerName || state.activePeerId;
@@ -671,7 +686,6 @@ async function toggleVoiceRecording() {
   }
 }
 
-/* Live PeerJS Voice Calling */
 function initPeerConnection() {
   if (typeof Peer === "undefined") return;
   if (state.peer) {
@@ -782,7 +796,6 @@ function finishCallCleanup() {
   if ($("callModal")) $("callModal").classList.add("hidden");
 }
 
-/* Events */
 function initApp() {
   if (typeof document === "undefined") return;
   loadLocalMessages();
@@ -795,28 +808,13 @@ function initApp() {
     openAuthScreen(false);
   }
 
-  if ($("authSubmitBtn")) $("authSubmitBtn").addEventListener("click", handleAuthSubmit);
-  if ($("toggleAuthModeBtn")) {
-    $("toggleAuthModeBtn").addEventListener("click", () => setAuthMode(!state.isSignupMode));
-  }
-  if ($("closeAuthBtn")) {
-    $("closeAuthBtn").addEventListener("click", () => $("authScreen").classList.add("hidden"));
-  }
-  if ($("openLoginFromMeBtn")) {
-    $("openLoginFromMeBtn").addEventListener("click", () => {
-      $("meScreen").classList.add("hidden");
-      openAuthScreen(false);
-    });
-  }
-  if ($("logoutBtn")) $("logoutBtn").addEventListener("click", handleLogout);
-
   document.querySelectorAll(".top-tab").forEach((tab) => {
     tab.addEventListener("click", () => {
       document.querySelectorAll(".top-tab").forEach((t) => t.classList.remove("active"));
       tab.classList.add("active");
       document.querySelectorAll(".page-view").forEach((p) => p.classList.remove("active"));
       $(tab.dataset.tab).classList.add("active");
-      $("plusPopover").classList.add("hidden");
+      if ($("plusPopover")) $("plusPopover").classList.add("hidden");
     });
   });
 
@@ -831,6 +829,13 @@ function initApp() {
   if ($("closeMeBtn")) $("closeMeBtn").addEventListener("click", () => $("meScreen").classList.add("hidden"));
   if ($("meThemeBtn")) $("meThemeBtn").addEventListener("click", () => showToast("White mode active"));
   if ($("meQrBtn")) $("meQrBtn").addEventListener("click", () => showToast(`My User ID: @${state.myUserId}`));
+  if ($("openLoginFromMeBtn")) {
+    $("openLoginFromMeBtn").addEventListener("click", () => {
+      $("meScreen").classList.add("hidden");
+      openAuthScreen(false);
+    });
+  }
+  if ($("logoutBtn")) $("logoutBtn").addEventListener("click", handleLogout);
   if ($("cEditMyId")) $("cEditMyId").addEventListener("click", () => openAuthScreen(false));
   document.querySelectorAll("#meScreen [data-toast]").forEach((btn) => {
     btn.addEventListener("click", () => showToast(btn.dataset.toast));
@@ -963,5 +968,9 @@ function initApp() {
 }
 
 if (typeof document !== "undefined") {
-  document.addEventListener("DOMContentLoaded", initApp);
-      }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initApp);
+  } else {
+    initApp();
+  }
+    }
