@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Duo Talk — Live Chat &amp; Call</title>
-  <link rel="stylesheet" href="style.css?v=2" />
+  <title>Duo talk — Live Chat &amp; Call</title>
+  <link rel="stylesheet" href="style.css?v=5" />
 </head>
 <body>
   <div class="device-frame" id="appRoot">
@@ -89,12 +89,12 @@
           <span class="chev">›</span>
         </button>
         <button type="button" class="menu-row-btn" id="cEditMyId">
-          <span class="round-ico blue-ico">🪪</span>
-          <span>Logged in as: <strong id="myUserIdLabel">alamin_01</strong></span>
+          <span class="round-ico">🪪</span>
+          <span>Account: <strong id="myUserIdLabel">Not logged in</strong></span>
           <span class="chev">›</span>
         </button>
         <button type="button" class="menu-row-btn" id="cCallHistory">
-          <span class="round-ico teal-ico">📞</span>
+          <span class="round-ico">📞</span>
           <span>Call History</span>
           <span class="chev">›</span>
         </button>
@@ -111,7 +111,7 @@
     <!-- FLOATING PLUS MENU POPOVER -->
     <div class="plus-popover hidden" id="plusPopover">
       <button type="button" class="popover-item" id="popAddFriend">👤+ <span>Search User ID</span></button>
-      <button type="button" class="popover-item" id="popNewGroup">🔐 <span>Switch / Login</span></button>
+      <button type="button" class="popover-item" id="popNewGroup">🔐 <span>Switch Account</span></button>
       <button type="button" class="popover-item" id="popScanQr">⛶ <span>My ID Card</span></button>
       <button type="button" class="popover-item" id="popMore">☰ <span>Me &amp; Settings</span></button>
     </div>
@@ -122,47 +122,39 @@
       <button type="button" class="dock-btn" id="openSearchBtn" title="Search by User ID">🔍</button>
     </footer>
 
-    <!-- LOGIN / SIGN UP SCREEN -->
+    <!-- LOCKED REAL LOGIN / SIGN UP SCREEN (No Close / Skip button) -->
     <div class="overlay-screen" id="authScreen">
       <div class="subpage-header">
-        <h2 id="authTitle">Login to Duo Talk</h2>
-        <button type="button" class="icon-only-btn" id="closeAuthBtn" onclick="window.duoCloseAuth && window.duoCloseAuth()" title="Close">✕</button>
+        <h2 id="authTitle">Duo talk Login</h2>
+        <span class="muted-sub" style="margin-left:auto;font-size:12px;">Required</span>
       </div>
 
       <div class="settings-scroll" style="padding: 18px 16px;">
-        <div class="settings-card" style="padding: 18px; border-radius: 14px; margin-top: 0;">
-          <p class="muted-sub" style="margin-top: 0;">
-            Enter your unique <strong>User ID</strong> and <strong>Password</strong> so others can find you and message or call you.
+        <div class="auth-box-card">
+          <p class="muted-sub" id="authSubtitle" style="margin-top: 0;">
+            Sign in with your registered <strong>User ID or Email</strong> and <strong>Password</strong> to restore your chats and files.
           </p>
 
-          <div id="signupNameGroup" class="hidden" style="margin-bottom: 12px;">
-            <label for="authNameInput" style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Display Name</label>
-            <input
-              type="text"
-              id="authNameInput"
-              placeholder="e.g. Alamin or Prity"
-              style="width:100%;padding:11px 13px;border:1px solid #d1d5db;border-radius:10px;font-size:14px;"
-            />
+          <div id="signupFieldsGroup" class="hidden">
+            <div class="auth-field">
+              <label for="authNameInput">Display Name</label>
+              <input type="text" id="authNameInput" placeholder="e.g. Alamin or Prity" />
+            </div>
+
+            <div class="auth-field">
+              <label for="authEmailSignupInput">Email Address</label>
+              <input type="email" id="authEmailSignupInput" placeholder="e.g. alamin@example.com" />
+            </div>
           </div>
 
-          <div style="margin-bottom: 12px;">
-            <label for="authUserIdInput" style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">User ID</label>
-            <input
-              type="text"
-              id="authUserIdInput"
-              placeholder="e.g. alamin_01"
-              style="width:100%;padding:11px 13px;border:1px solid #d1d5db;border-radius:10px;font-size:14px;"
-            />
+          <div class="auth-field">
+            <label for="authIdentifierInput" id="authIdentifierLabel">User ID or Email</label>
+            <input type="text" id="authIdentifierInput" placeholder="e.g. alamin_01 or alamin@example.com" />
           </div>
 
-          <div style="margin-bottom: 16px;">
-            <label for="authPasswordInput" style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Password</label>
-            <input
-              type="password"
-              id="authPasswordInput"
-              placeholder="Enter password"
-              style="width:100%;padding:11px 13px;border:1px solid #d1d5db;border-radius:10px;font-size:14px;"
-            />
+          <div class="auth-field" style="margin-bottom: 16px;">
+            <label for="authPasswordInput">Password (min 6 chars)</label>
+            <input type="password" id="authPasswordInput" placeholder="Enter password" />
           </div>
 
           <button
@@ -179,9 +171,9 @@
             type="button"
             id="toggleAuthModeBtn"
             onclick="window.duoToggleAuthMode && window.duoToggleAuthMode()"
-            style="width:100%;margin-top:12px;background:transparent;border:none;color:#1677ff;font-weight:600;font-size:14px;cursor:pointer;"
+            style="width:100%;margin-top:12px;background:transparent;border:none;color:var(--accent);font-weight:700;font-size:14px;cursor:pointer;"
           >
-            New here? Create Account (Sign Up)
+            Don't have an account? Create New Account
           </button>
         </div>
       </div>
@@ -326,7 +318,7 @@
         <button type="button" class="icon-only-btn" id="closeMeBtn">✕</button>
         <h2>Me</h2>
         <div class="me-top-icons">
-          <button type="button" class="icon-only-btn" id="meThemeBtn" title="Theme">🌙</button>
+          <button type="button" class="icon-only-btn" id="meThemeBtn" title="Toggle Light / Dark Mode">🌙</button>
           <button type="button" class="icon-only-btn" id="meQrBtn" title="My User ID">⊞</button>
         </div>
       </div>
@@ -337,16 +329,20 @@
             <div class="big-avatar dark-av" id="meBigAvatar">A</div>
             <div class="settings-user-text">
               <strong id="meDisplayName">Alamin</strong>
-              <small id="meDisplayUserId">User ID: alamin_01</small>
-              <small class="verified-phone" id="mePeerStatus">Live Sync: Ready ✔</small>
+              <small id="meDisplayUserId">User ID: not set</small>
+              <small class="verified-phone" id="mePeerStatus">Firebase Auth Locked</small>
             </div>
             <span class="chev">›</span>
           </div>
         </div>
 
         <div class="settings-card">
+          <button type="button" class="settings-item" id="toggleThemeRowBtn">
+            <span>🌗 Appearance (Light / Dark Mode)</span>
+            <strong id="themeModeLabel" style="font-size:12px;color:var(--accent);">Light Mode</strong>
+          </button>
           <button type="button" class="settings-item" id="openLoginFromMeBtn">
-            <span>🔐 Switch / Login Account</span>
+            <span>🔐 Switch Account</span>
             <span class="chev">›</span>
           </button>
           <button type="button" class="settings-item danger-txt" id="logoutBtn">
@@ -383,12 +379,12 @@
 
     <audio id="remoteAudio" autoplay></audio>
     <div class="toast-banner hidden" id="toastBanner"></div>
-    <div class="gesture-bar"></div>
   </div>
 
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="app.js?v=2"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
