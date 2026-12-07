@@ -1,4 +1,4 @@
-const firebaseConfig = {
+are const firebaseConfig = {
   apiKey: "AIzaSyAQEKQRnBsBWdaQ72dy0o325mMGdfwO8t4",
   authDomain: "duo-talks.firebaseapp.com",
   projectId: "duo-talks",
@@ -27,25 +27,26 @@ try {
 
 const memoryStorage = new Map();
 
-function safeGetStorage(key) {
+function safeGet(key) {
   try {
     if (typeof localStorage !== "undefined" && localStorage) return localStorage.getItem(key);
   } catch {}
   return memoryStorage.has(key) ? memoryStorage.get(key) : null;
 }
 
-function safeSetStorage(key, value) {
-  memoryStorage.set(key, String(value));
+function safeSet(key, val) {
+  memoryStorage.set(key, String(val));
   try {
-    if (typeof localStorage !== "undefined" && localStorage) localStorage.setItem(key, String(value));
+    if (typeof localStorage !== "undefined" && localStorage) localStorage.setItem(key, String(val));
   } catch {}
 }
 
 const STORAGE_KEYS = {
-  messages: "duotalk_msgs_v4",
-  prefs: "duotalk_prefs_v4",
-  callLogs: "duotalk_call_logs_v4",
-  stories: "duotalk_stories_v4"
+  messages: "duotalk_msgs_v5",
+  prefs: "duotalk_prefs_v5",
+  callLogs: "duotalk_calls_v5",
+  stories: "duotalk_stories_v5",
+  groups: "duotalk_groups_v5"
 };
 
 function sanitizeId(raw) {
@@ -62,14 +63,12 @@ function isValidEmail(val) {
 
 const defaultPrefs = {
   bio: "Hello! I'm using Duo Talk",
-  gender: "Male",
-  dob: "Jan 1, 2000",
+  phone: "",
   location: "Bangladesh",
   photoData: "",
   showOnline: true,
-  allowCalls: true,
-  followSystemTheme: true,
-  manualDarkMode: false
+  soundAlerts: true,
+  darkTheme: false
 };
 
 const state = {
@@ -82,36 +81,43 @@ const state = {
   authBusy: false,
   activePeerId: "prity_02",
   activePeerName: "Prity",
+  activeGroupId: "",
   sortByOnline: false,
   usersMap: new Map(),
   messagesByRoom: new Map(),
   callLogs: [],
   storiesMap: new Map(),
+  groupsList: [],
   unsubscribeUsers: null,
   unsubscribeMessages: null,
   unsubscribeStories: null,
   mediaRecorder: null,
   audioChunks: [],
   isRecordingVoice: false,
-  voiceTimerSec: 0,
+  voicePaused: false,
+  voiceSec: 0,
   voiceTimerId: null,
-  pendingAudioDataUrl: "",
+  pendingAudioUrl: "",
   replyingTo: null,
-  editingMsg: null,
-  selectedMsgForAction: null,
+  selectedMsg: null,
   forwardingMsg: null,
-  storyComposeType: "text",
-  pendingStoryMediaData: "",
-  pendingStoryMediaKind: "text",
+  storyTool: "text",
+  storyMediaData: "",
+  storyMediaKind: "text",
+  storyMusicTitle: "",
   peer: null,
   peerOpen: false,
-  pendingIncomingCall: null,
+  pendingCall: null,
   activeCall: null,
+  callDirection: "outgoing",
   localStream: null,
   callTimerId: null,
-  callSeconds: 0,
+  callSec: 0,
   micMuted: false,
-  speakerBoosted: false,
+  speakerOn: false,
+  ringtoneInterval: null,
+  audioCtx: null,
+  alertContext: null,
   homeBackCount: 0,
   handlingPopstate: false
 };
@@ -124,39 +130,188 @@ function showToast(msg) {
   el.textContent = msg;
   el.classList.remove("hidden");
   clearTimeout(showToast._t);
-  showToast._t = setTimeout(() => el.classList.add("hidden"), 2600);
+  showToast._t = setTimeout(() => el.classList.add("hidden"), 2500);
 }
 
-/* System Theme + Status Bar Sync */
-function syncThemeWithSystem() {
-  const prefersDark = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-  const isDark = state.prefs.followSystemTheme ? prefersDark : Boolean(state.prefs.manualDarkMode);
+/* Central Navigation Stack & Back Guard */
+const navStack = [];
 
+function pushScreenToStack(closeFn) {
+  if (typeof closeFn !== "function") return;
+  navStack.push(closeFn);
+  if (typeof window !== "undefined" && window.history && !state.handlingPopstate) {
+    try {
+      window.history.pushState({ duoPageStep: navStack.length, t: Date.now() }, "");
+    } catch {}
+  }
+}
+
+function openOverlayScreen(elId, onCloseExtra) {
+  const el = $(elId);
+  if (!el) return;
+  el.classList.remove("hidden");
+  pushScreenToStack(() => {
+    if (typeof onCloseExtra === "function") {
+      try { onCloseExtra(); } catch {}
+    }
+    el.classList.add("hidden");
+  });
+}
+
+function closeOverlayScreen(elId) {
+  const el = $(elId);
+  if (el) el.classList.add("hidden");
+}
+
+function closeTopScreenFromStack() {
+  while (navStack.length > 0) {
+    const closeFn = navStack.pop();
+    if (typeof closeFn === "function") {
+      closeFn();
+      return true;
+    }
+  }
+
+  const activeTab = document.querySelector(".page-view.active");
+  if (activeTab && activeTab.id !== "tabHome") {
+    switchTab("tabHome");
+    return true;
+  }
+
+  return false;
+}
+
+function setupBackGuard() {
+  if (typeof window === "undefined" || !window.history) return;
+  try {
+    window.history.replaceState({ duoRoot: true }, "");
+    window.history.pushState({ duoGuard: true }, "");
+  } catch {}
+
+  window.addEventListener("popstate", () => {
+    state.handlingPopstate = true;
+    try {
+      const movedBack = closeTopScreenFromStack();
+      try {
+        window.history.pushState({ duoGuard: true, t: Date.now() }, "");
+      } catch {}
+
+      if (!movedBack) {
+        state.homeBackCount += 1;
+        if (state.homeBackCount === 1) {
+          showToast("Press Back again to exit");
+          clearTimeout(setupBackGuard._t);
+          setupBackGuard._t = setTimeout(() => {
+            state.homeBackCount = 0;
+          }, 2200);
+        } else {
+          state.homeBackCount = 0;
+          if (typeof window.history.go === "function") {
+            window.history.go(-2);
+          }
+        }
+      } else {
+        state.homeBackCount = 0;
+      }
+    } finally {
+      setTimeout(() => {
+        state.handlingPopstate = false;
+      }, 60);
+    }
+  });
+}
+
+/* Ringtone & Unique Message Sound */
+function ensureAudioContext() {
+  if (typeof window === "undefined") return null;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  if (!state.audioCtx) state.audioCtx = new Ctx();
+  if (state.audioCtx.state === "suspended") state.audioCtx.resume().catch(() => {});
+  return state.audioCtx;
+}
+
+function playUniqueMessageSound() {
+  if (!state.prefs.soundAlerts) return;
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  [660, 880].forEach((freq, i) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, now + i * 0.09);
+    gain.gain.setValueAtTime(0.08, now + i * 0.09);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.16);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now + i * 0.09);
+    osc.stop(now + i * 0.09 + 0.17);
+  });
+}
+
+function startCallRingtoneLoop() {
+  stopCallRingtoneLoop();
+  if (!state.prefs.soundAlerts) return;
+  const playChime = () => {
+    const ctx = ensureAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(587.33, now);
+    osc.frequency.setValueAtTime(783.99, now + 0.18);
+    gain.gain.setValueAtTime(0.1, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.46);
+  };
+  playChime();
+  state.ringtoneInterval = setInterval(playChime, 1800);
+}
+
+function stopCallRingtoneLoop() {
+  clearInterval(state.ringtoneInterval);
+  state.ringtoneInterval = null;
+}
+
+function triggerRichAlert({ title, body, peerId, peerName, kind }) {
+  state.alertContext = { peerId, peerName, kind };
+  if ($("alertBannerTitle")) $("alertBannerTitle").textContent = title || "Duo Talk Alert";
+  if ($("alertBannerBody")) $("alertBannerBody").textContent = body || "";
+  if ($("alertBanner")) $("alertBanner").classList.remove("hidden");
+
+  if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+    try {
+      new Notification(title || "Duo Talk", { body: body || "" });
+    } catch {}
+  }
+}
+
+/* Theme */
+function applyTheme() {
+  const isDark = Boolean(state.prefs.darkTheme);
   if (typeof document !== "undefined" && document.body) {
     document.body.classList.toggle("dark-mode", isDark);
-    document.documentElement.classList.toggle("force-light", !state.prefs.followSystemTheme && !isDark);
   }
-  const metaTheme = $("metaThemeColor");
-  if (metaTheme) {
-    metaTheme.setAttribute("content", isDark ? "#0e1b33" : "#f5faff");
-  }
-  if ($("themeSyncStatusLabel")) {
-    $("themeSyncStatusLabel").textContent = state.prefs.followSystemTheme
-      ? `System sync (${isDark ? "Dark" : "Light"})`
-      : isDark ? "Manual Dark Mode" : "Manual Light Mode";
-  }
+  if ($("darkThemeSwitch")) $("darkThemeSwitch").checked = isDark;
+  if ($("themeModeHint")) $("themeModeHint").textContent = isDark ? "Dark theme active" : "Light theme by default";
+  if ($("metaThemeColor")) $("metaThemeColor").setAttribute("content", isDark ? "#0e1b33" : "#f3f9ff");
 }
 
 function loadPrefs() {
   try {
-    state.prefs = { ...defaultPrefs, ...JSON.parse(safeGetStorage(STORAGE_KEYS.prefs) || "{}") };
+    state.prefs = { ...defaultPrefs, ...JSON.parse(safeGet(STORAGE_KEYS.prefs) || "{}") };
   } catch {
     state.prefs = { ...defaultPrefs };
   }
 }
 
-function savePrefsLocal() {
-  safeSetStorage(STORAGE_KEYS.prefs, JSON.stringify(state.prefs));
+function savePrefs() {
+  safeSet(STORAGE_KEYS.prefs, JSON.stringify(state.prefs));
 }
 
 function nowTimeLabel() {
@@ -169,223 +324,47 @@ function getRoomId(uidA, uidB) {
 
 function loadLocalData() {
   try {
-    const rawMsgs = JSON.parse(safeGetStorage(STORAGE_KEYS.messages) || "{}");
-    Object.entries(rawMsgs).forEach(([rid, list]) => {
-      if (Array.isArray(list)) state.messagesByRoom.set(rid, list);
+    const m = JSON.parse(safeGet(STORAGE_KEYS.messages) || "{}");
+    Object.entries(m).forEach(([rid, arr]) => {
+      if (Array.isArray(arr)) state.messagesByRoom.set(rid, arr);
     });
   } catch {}
-
+  try { state.callLogs = JSON.parse(safeGet(STORAGE_KEYS.callLogs) || "[]") || []; } catch { state.callLogs = []; }
   try {
-    state.callLogs = JSON.parse(safeGetStorage(STORAGE_KEYS.callLogs) || "[]") || [];
-  } catch {
-    state.callLogs = [];
-  }
-
-  try {
-    const rawStories = JSON.parse(safeGetStorage(STORAGE_KEYS.stories) || "{}");
-    Object.entries(rawStories).forEach(([uid, st]) => {
-      if (st) state.storiesMap.set(sanitizeId(uid), st);
-    });
+    const s = JSON.parse(safeGet(STORAGE_KEYS.stories) || "{}");
+    Object.entries(s).forEach(([uid, obj]) => { if (obj) state.storiesMap.set(sanitizeId(uid), obj); });
   } catch {}
+  try { state.groupsList = JSON.parse(safeGet(STORAGE_KEYS.groups) || "[]") || []; } catch { state.groupsList = []; }
 }
 
 function saveLocalMessages(roomId, list) {
   state.messagesByRoom.set(roomId, list);
   try {
-    const raw = JSON.parse(safeGetStorage(STORAGE_KEYS.messages) || "{}");
+    const raw = JSON.parse(safeGet(STORAGE_KEYS.messages) || "{}");
     raw[roomId] = list.slice(-150);
-    safeSetStorage(STORAGE_KEYS.messages, JSON.stringify(raw));
+    safeSet(STORAGE_KEYS.messages, JSON.stringify(raw));
   } catch {}
 }
 
-function recordCallEvent(peerId, peerName, direction, durationSec = 0) {
-  const cleanPeer = sanitizeId(peerId);
-  const mm = String(Math.floor(durationSec / 60)).padStart(2, "0");
-  const ss = String(durationSec % 60).padStart(2, "0");
-  const entry = {
-    id: String(Date.now()) + "_" + Math.random().toString(36).slice(2, 6),
-    peerId: cleanPeer,
-    peerName: peerName || cleanPeer,
-    direction,
-    durationText: durationSec > 0 ? `${mm}:${ss}` : "Missed / Unanswered",
-    time: nowTimeLabel(),
-    createdAt: Date.now()
-  };
-
-  state.callLogs.unshift(entry);
-  state.callLogs = state.callLogs.slice(0, 60);
-  safeSetStorage(STORAGE_KEYS.callLogs, JSON.stringify(state.callLogs));
-
-  // Also log call event in inbox thread if chatted before
-  if (state.myUserId && cleanPeer) {
-    const roomId = getRoomId(state.myUserId, cleanPeer);
-    const label = direction === "incoming"
-      ? `Incoming call • ${entry.durationText} (${entry.time})`
-      : `Outgoing call • ${entry.durationText} (${entry.time})`;
-    const current = state.messagesByRoom.get(roomId) || [];
-    if (current.length > 0) {
-      const msg = {
-        id: "call_" + entry.id,
-        roomId,
-        senderId: direction === "outgoing" ? state.myUserId : cleanPeer,
-        senderName: direction === "outgoing" ? state.myName : entry.peerName,
-        receiverId: direction === "outgoing" ? cleanPeer : state.myUserId,
-        kind: "call_log",
-        text: label,
-        time: entry.time,
-        createdAt: entry.createdAt
-      };
-      saveLocalMessages(roomId, [...current, msg]);
-      if (state.activePeerId === cleanPeer && !$("chatScreen").classList.contains("hidden")) {
-        renderRoomMessages(roomId, state.messagesByRoom.get(roomId) || []);
-      }
-      renderThreadsList();
-    }
-  }
-  renderCallHistoryList();
-}
-
-function renderCallHistoryList() {
-  const box = $("callHistoryListBox");
-  if (!box) return;
-  box.innerHTML = "";
-  if (!state.callLogs.length) {
-    box.innerHTML = `<div class="toggle-row"><div><strong>No call history yet</strong><small>Incoming and outgoing calls appear here</small></div></div>`;
-    return;
-  }
-  state.callLogs.forEach((c) => {
-    const row = document.createElement("div");
-    row.className = "toggle-row";
-    const dirLabel = c.direction === "incoming" ? "Incoming Call" : "Outgoing Call";
-    row.innerHTML = `
-      <div>
-        <strong>${c.peerName} <small>(@${c.peerId})</small></strong>
-        <small>${dirLabel} • ${c.durationText} • ${c.time}</small>
-      </div>
-      <button type="button" class="call-mini-circle" title="Call back">📞</button>
-    `;
-    row.querySelector(".call-mini-circle").addEventListener("click", () => startLiveCall(c.peerId, c.peerName));
-    box.appendChild(row);
-  });
-}
-
-/* Back Navigation Guard: Back goes to previous page; on Home requires 2 presses */
-function pushNavState(tag) {
-  if (typeof window === "undefined" || !window.history || state.handlingPopstate) return;
-  try {
-    window.history.pushState({ duoApp: true, tag }, "");
-  } catch {}
-}
-
-function getTopOpenScreenId() {
-  const order = [
-    "msgActionSheet",
-    "forwardPickerSheet",
-    "callModal",
-    "chatSettingsScreen",
-    "chatScreen",
-    "storyScreen",
-    "subPageScreen",
-    "settingsMainScreen",
-    "searchScreen"
-  ];
-  for (const id of order) {
-    const el = $(id);
-    if (el && !el.classList.contains("hidden")) return id;
-  }
-  return null;
-}
-
-function handleBackButtonAction() {
-  const topId = getTopOpenScreenId();
-  if (topId) {
-    state.homeBackCount = 0;
-    if (topId === "callModal") {
-      finishCallCleanup();
-    } else if (topId === "chatScreen") {
-      if (state.unsubscribeMessages) {
-        state.unsubscribeMessages();
-        state.unsubscribeMessages = null;
-      }
-      $(topId).classList.add("hidden");
-    } else {
-      $(topId).classList.add("hidden");
-    }
-    return;
-  }
-
-  const activeTab = document.querySelector(".page-view.active");
-  if (activeTab && activeTab.id !== "tabHome") {
-    state.homeBackCount = 0;
-    switchMainTab("tabHome");
-    return;
-  }
-
-  // On Home screen: require 2 back presses
-  state.homeBackCount += 1;
-  if (state.homeBackCount === 1) {
-    showToast("Press Back again to exit Duo Talk");
-    clearTimeout(handleBackButtonAction._reset);
-    handleBackButtonAction._reset = setTimeout(() => {
-      state.homeBackCount = 0;
-    }, 2200);
-  } else {
-    state.homeBackCount = 0;
-    if (typeof window.history.go === "function") {
-      window.history.go(-2);
-    }
-  }
-}
-
-function setupBackGuard() {
-  if (typeof window === "undefined" || !window.history) return;
-  try {
-    window.history.replaceState({ duoApp: true, root: true }, "");
-    window.history.pushState({ duoApp: true, guard: true }, "");
-  } catch {}
-
-  window.addEventListener("popstate", () => {
-    state.handlingPopstate = true;
-    try {
-      handleBackButtonAction();
-      try {
-        window.history.pushState({ duoApp: true, guard: true }, "");
-      } catch {}
-    } finally {
-      setTimeout(() => {
-        state.handlingPopstate = false;
-      }, 60);
-    }
-  });
-}
-
-/* Avatars */
+/* Avatars & Profile */
 function renderAvatarInto(el, photoData, fallbackName) {
   if (!el) return;
   const letter = (fallbackName || "U").slice(0, 1).toUpperCase();
-  if (photoData) {
-    el.innerHTML = `<img src="${photoData}" alt="${fallbackName || "Avatar"}" />`;
-  } else {
-    el.textContent = letter;
-  }
+  if (photoData) el.innerHTML = `<img src="${photoData}" alt="${fallbackName || "Avatar"}" />`;
+  else el.textContent = letter;
 }
 
 function updateProfileUI() {
   const name = state.myName || "Alamin Ahmed";
   const handle = state.myUserId ? `@${state.myUserId}` : "@guest";
-
-  if ($("groupsMyAccountLabel")) $("groupsMyAccountLabel").textContent = state.myUserId || "guest";
   if ($("meDisplayName")) $("meDisplayName").textContent = name;
   if ($("meDisplayUserId")) $("meDisplayUserId").textContent = handle;
   if ($("meOnlineStatusText")) $("meOnlineStatusText").textContent = state.prefs.showOnline ? "Online" : "Offline";
-
-  renderAvatarInto($("headerProfileAvatar"), state.prefs.photoData, name);
   renderAvatarInto($("meBigAvatar"), state.prefs.photoData, name);
   renderAvatarInto($("editProfileAvatarPreview"), state.prefs.photoData, name);
 }
 
-/* Gallery Photo Selector */
-function handleGalleryAvatarFile(file) {
+function handleGalleryAvatar(file) {
   if (!file) return;
   const reader = new FileReader();
   reader.onload = (ev) => {
@@ -393,84 +372,36 @@ function handleGalleryAvatarFile(file) {
     img.onload = () => {
       const maxDim = 360;
       let { width, height } = img;
-      if (width > height && width > maxDim) {
-        height = Math.round((height * maxDim) / width);
-        width = maxDim;
-      } else if (height >= width && height > maxDim) {
-        width = Math.round((width * maxDim) / height);
-        height = maxDim;
-      }
+      if (width > height && width > maxDim) { height = Math.round((height * maxDim) / width); width = maxDim; }
+      else if (height >= width && height > maxDim) { width = Math.round((width * maxDim) / height); height = maxDim; }
       const canvas = document.createElement("canvas");
       canvas.width = width;
       canvas.height = height;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(img, 0, 0, width, height);
+      canvas.getContext("2d").drawImage(img, 0, 0, width, height);
       state.prefs.photoData = canvas.toDataURL("image/jpeg", 0.78);
-      savePrefsLocal();
+      savePrefs();
       updateProfileUI();
-      showToast("Gallery photo selected—tap Save Changes to apply everywhere");
+      showToast("Photo selected");
     };
     img.src = ev.target.result;
   };
   reader.readAsDataURL(file);
 }
 
-/* Subpages & Unified Save */
-const subPageNames = {
-  editProfilePage: "Edit Profile",
-  privacyPage: "Privacy & Security",
-  appearancePage: "Appearance & Theme",
-  chatDataPage: "Chat History & Storage",
-  aboutPage: "About Duo Talk"
-};
-
-function openSubPage(pageId) {
-  if (!subPageNames[pageId]) return;
-  $("subPageTitle").textContent = subPageNames[pageId];
-  document.querySelectorAll(".subpage-panel").forEach((p) => p.classList.add("hidden"));
-  const panel = $("page_" + pageId);
-  if (panel) panel.classList.remove("hidden");
-
-  if (pageId === "editProfilePage") {
-    const nm = state.myName || "Alamin Ahmed";
-    const bio = state.prefs.bio || "";
-    $("epDisplayName").value = nm;
-    $("epUserId").value = `@${state.myUserId || "alamin_7ah"}`;
-    $("epBio").value = bio;
-    $("epGender").value = state.prefs.gender || "Male";
-    $("epDob").value = state.prefs.dob || "Jan 1, 2000";
-    $("epLocation").value = state.prefs.location || "Bangladesh";
-    $("epNameCount").textContent = `${nm.length}/50`;
-    $("epBioCount").textContent = `${bio.length}/150`;
-  } else if (pageId === "privacyPage") {
-    $("optShowOnline").checked = Boolean(state.prefs.showOnline);
-    $("optAllowCalls").checked = Boolean(state.prefs.allowCalls);
-  } else if (pageId === "appearancePage") {
-    $("optFollowSystemTheme").checked = Boolean(state.prefs.followSystemTheme);
-    $("optManualDarkMode").checked = Boolean(state.prefs.manualDarkMode);
-  }
-
-  $("subPageScreen").classList.remove("hidden");
-  pushNavState(pageId);
-}
-
-async function saveAllSettingsTogether() {
+async function saveAllSettings() {
   if ($("epDisplayName")) {
     const nextName = $("epDisplayName").value.trim();
     if (nextName.length >= 2) state.myName = nextName;
   }
+  if ($("epPhone")) state.prefs.phone = $("epPhone").value.trim();
   if ($("epBio")) state.prefs.bio = $("epBio").value.trim();
-  if ($("epGender")) state.prefs.gender = $("epGender").value;
-  if ($("epDob")) state.prefs.dob = $("epDob").value.trim();
   if ($("epLocation")) state.prefs.location = $("epLocation").value.trim();
-
   if ($("optShowOnline")) state.prefs.showOnline = $("optShowOnline").checked;
-  if ($("optAllowCalls")) state.prefs.allowCalls = $("optAllowCalls").checked;
-  if ($("optFollowSystemTheme")) state.prefs.followSystemTheme = $("optFollowSystemTheme").checked;
-  if ($("optManualDarkMode")) state.prefs.manualDarkMode = $("optManualDarkMode").checked;
+  if ($("optSoundAlerts")) state.prefs.soundAlerts = $("optSoundAlerts").checked;
+  if ($("darkThemeSwitch")) state.prefs.darkTheme = $("darkThemeSwitch").checked;
 
-  savePrefsLocal();
-  syncThemeWithSystem();
+  savePrefs();
+  applyTheme();
   updateProfileUI();
 
   if (state.myUserId) {
@@ -478,6 +409,7 @@ async function saveAllSettingsTogether() {
       ...(state.usersMap.get(state.myUserId) || {}),
       userId: state.myUserId,
       name: state.myName,
+      phone: state.prefs.phone || "",
       photoData: state.prefs.photoData || "",
       bio: state.prefs.bio || "",
       online: Boolean(state.prefs.showOnline),
@@ -487,263 +419,382 @@ async function saveAllSettingsTogether() {
 
   if (firebaseReady && db && state.myUserId) {
     try {
-      await db.collection("users").doc(state.myUserId).set(
-        {
-          name: state.myName,
-          photoData: state.prefs.photoData || "",
-          bio: state.prefs.bio || "",
-          gender: state.prefs.gender || "Male",
-          dob: state.prefs.dob || "",
-          location: state.prefs.location || "",
-          online: Boolean(state.prefs.showOnline),
-          updatedAt: Date.now()
-        },
-        { merge: true }
-      );
-    } catch (e) {
-      console.warn("Firestore profile save warning:", e);
-    }
+      await db.collection("users").doc(state.myUserId).set({
+        name: state.myName,
+        phone: state.prefs.phone || "",
+        photoData: state.prefs.photoData || "",
+        bio: state.prefs.bio || "",
+        location: state.prefs.location || "",
+        online: Boolean(state.prefs.showOnline),
+        updatedAt: Date.now()
+      }, { merge: true });
+    } catch {}
   }
 
   renderThreadsList();
-  renderContactsList();
-  renderEveryoneList();
-  renderStoriesBar();
-  $("subPageScreen").classList.add("hidden");
-  showToast("All changes saved!");
+  renderGroupsAndContacts();
+  renderFindPeopleList();
+  renderStoriesRow();
+  closeOverlayScreen("subPageScreen");
+  showToast("Saved");
 }
 
-/* Stories (Only chat peers shown in strip; supports Text/Picture/Video from Gallery) */
-function setStoryComposeType(kind) {
-  state.storyComposeType = kind;
-  document.querySelectorAll(".story-type-btn").forEach((b) => b.classList.toggle("active", b.dataset.stype === kind));
-  $("pickStoryGalleryBtn").classList.toggle("hidden", kind === "text");
-  $("storyMediaFileInput").accept = kind === "video" ? "video/*" : "image/*";
+function openSubPage(pageId) {
+  const titles = {
+    editProfilePage: "Edit Profile",
+    privacyPage: "Privacy & Security",
+    aboutPage: "About Duo Talk"
+  };
+  if (!titles[pageId]) return;
+  $("subPageTitle").textContent = titles[pageId];
+  document.querySelectorAll(".subpage-panel").forEach((p) => p.classList.add("hidden"));
+  $(`page_${pageId}`).classList.remove("hidden");
+
+  if (pageId === "editProfilePage") {
+    const nm = state.myName || "Alamin Ahmed";
+    const bio = state.prefs.bio || "";
+    $("epDisplayName").value = nm;
+    $("epUserId").value = `@${state.myUserId || "alamin_7ah"}`;
+    $("epPhone").value = state.prefs.phone || "";
+    $("epBio").value = bio;
+    $("epLocation").value = state.prefs.location || "Bangladesh";
+    $("epNameCount").textContent = `${nm.length}/50`;
+    $("epBioCount").textContent = `${bio.length}/150`;
+  } else if (pageId === "privacyPage") {
+    $("optShowOnline").checked = Boolean(state.prefs.showOnline);
+    $("optSoundAlerts").checked = Boolean(state.prefs.soundAlerts);
+  }
+
+  openOverlayScreen("subPageScreen");
 }
 
-function openStoryCreator() {
-  $("storyScreenTitle").textContent = "Create Story";
-  $("storyComposerBox").classList.remove("hidden");
-  $("storyViewerCard").classList.add("hidden");
-  state.pendingStoryMediaData = "";
-  state.pendingStoryMediaKind = "text";
-  $("storyPreviewImg").classList.add("hidden");
+/* Story Studio */
+function renderStoryToolOptions(tool) {
+  state.storyTool = tool;
+  document.querySelectorAll(".story-tool-card").forEach((b) => b.classList.toggle("active", b.dataset.stool === tool));
+  const box = $("storyActiveOptionsBox");
+  if (!box) return;
+
+  if (tool === "text") {
+    box.innerHTML = `<input type="text" id="storyTextInput" class="story-opt-input" placeholder="Type story text..." value="${$("storyTextOverlay").textContent}" />`;
+    $("storyTextInput").addEventListener("input", (e) => {
+      $("storyTextOverlay").textContent = e.target.value || "Your story text";
+    });
+  } else if (tool === "music") {
+    box.innerHTML = `
+      <div style="font-size:13px;font-weight:700;margin-bottom:6px;">Select Music Track</div>
+      <div class="story-presets-row">
+        <button type="button" class="preset-chip-btn" data-track="♪ Calm Breeze">Calm Breeze</button>
+        <button type="button" class="preset-chip-btn" data-track="♪ Night Vibe">Night Vibe</button>
+        <button type="button" class="preset-chip-btn" data-track="♪ Acoustic Beat">Acoustic Beat</button>
+      </div>
+    `;
+    box.querySelectorAll("[data-track]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.storyMusicTitle = btn.dataset.track;
+        $("storyMusicBadge").textContent = state.storyMusicTitle;
+        $("storyMusicBadge").classList.remove("hidden");
+      });
+    });
+  } else if (tool === "collage") {
+    box.innerHTML = `
+      <div style="font-size:13px;font-weight:700;margin-bottom:6px;">Collage Frame Style</div>
+      <div class="story-presets-row">
+        <button type="button" class="preset-chip-btn" data-bg="linear-gradient(135deg,#dbeafe,#eff6ff)">Sky Classic</button>
+        <button type="button" class="preset-chip-btn" data-bg="linear-gradient(135deg,#bfdbfe,#60a5fa)">Ocean Mist</button>
+        <button type="button" class="preset-chip-btn" data-bg="linear-gradient(135deg,#e0f2fe,#bae6fd)">Soft Cyan</button>
+      </div>
+    `;
+    box.querySelectorAll("[data-bg]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        $("storyCanvasPreview").style.background = btn.dataset.bg;
+      });
+    });
+  } else {
+    box.innerHTML = `
+      <div style="font-size:13px;font-weight:700;margin-bottom:6px;">Story Templates</div>
+      <div class="story-presets-row">
+        <button type="button" class="preset-chip-btn" data-tpl="Good vibes today">Good vibes today</button>
+        <button type="button" class="preset-chip-btn" data-tpl="Online & ready to chat">Online &amp; ready to chat</button>
+        <button type="button" class="preset-chip-btn" data-tpl="Catch me on Duo Talk">Catch me on Duo Talk</button>
+      </div>
+    `;
+    box.querySelectorAll("[data-tpl]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        $("storyTextOverlay").textContent = btn.dataset.tpl;
+      });
+    });
+  }
+}
+
+function openStoryStudio() {
+  state.storyMediaData = "";
+  state.storyMediaKind = "text";
+  state.storyMusicTitle = "";
+  $("storyPreviewImage").classList.add("hidden");
   $("storyPreviewVideo").classList.add("hidden");
-  $("storyCaptionInput").value = "";
-  setStoryComposeType("text");
-  $("storyScreen").classList.remove("hidden");
-  pushNavState("storyCreator");
+  $("storyMusicBadge").classList.add("hidden");
+  $("storyTextOverlay").textContent = "Your story text";
+  renderStoryToolOptions("text");
+  openOverlayScreen("storyStudioScreen");
 }
 
-function openStoryViewerForUser(uid) {
-  const st = state.storiesMap.get(sanitizeId(uid));
-  if (!st) {
-    openStoryCreator();
-    return;
-  }
-  const u = state.usersMap.get(uid) || {};
-  $("storyScreenTitle").textContent = `${u.name || uid}'s Story`;
-  $("storyComposerBox").classList.add("hidden");
-  $("storyViewerCard").classList.remove("hidden");
-  $("storyViewerAuthor").textContent = `${u.name || uid} (@${uid})`;
-  $("storyViewerTime").textContent = st.time || "Recently";
-
-  let html = "";
-  if (st.mediaKind === "image" && st.mediaData) {
-    html += `<img src="${st.mediaData}" alt="Story photo" />`;
-  } else if (st.mediaKind === "video" && st.mediaData) {
-    html += `<video src="${st.mediaData}" controls autoplay playsinline></video>`;
-  }
-  if (st.text) html += `<p>${st.text}</p>`;
-  $("storyViewerContent").innerHTML = html || "<p>Story shared</p>";
-  $("storyScreen").classList.remove("hidden");
-  pushNavState("storyViewer");
-}
-
-function publishCurrentStory() {
-  if (!state.myUserId) return showToast("Login first to post a story");
-  const text = ($("storyCaptionInput").value || "").trim();
-  if (!text && !state.pendingStoryMediaData) {
-    return showToast("Add text or select a picture/video first");
-  }
-
-  const storyObj = {
+function applyStoryToFeed() {
+  if (!state.myUserId) return showToast("Login first");
+  const obj = {
     userId: state.myUserId,
-    text,
-    mediaKind: state.pendingStoryMediaData ? state.pendingStoryMediaKind : "text",
-    mediaData: state.pendingStoryMediaData || "",
+    text: $("storyTextOverlay").textContent || "",
+    music: state.storyMusicTitle || "",
+    mediaKind: state.storyMediaKind,
+    mediaData: state.storyMediaData || "",
     time: nowTimeLabel(),
     createdAt: Date.now()
   };
-
-  state.storiesMap.set(state.myUserId, storyObj);
+  state.storiesMap.set(state.myUserId, obj);
   try {
-    const raw = JSON.parse(safeGetStorage(STORAGE_KEYS.stories) || "{}");
-    raw[state.myUserId] = storyObj;
-    safeSetStorage(STORAGE_KEYS.stories, JSON.stringify(raw));
+    const raw = JSON.parse(safeGet(STORAGE_KEYS.stories) || "{}");
+    raw[state.myUserId] = obj;
+    safeSet(STORAGE_KEYS.stories, JSON.stringify(raw));
   } catch {}
-
-  if (firebaseReady && db) {
-    db.collection("stories").doc(state.myUserId).set(storyObj).catch(() => {});
-  }
-
-  renderStoriesBar();
-  $("storyScreen").classList.add("hidden");
-  showToast("Story posted!");
+  if (firebaseReady && db) db.collection("stories").doc(state.myUserId).set(obj).catch(() => {});
+  renderStoriesRow();
+  closeOverlayScreen("storyStudioScreen");
+  showToast("Story shared");
 }
 
-function getChattedUserIds() {
-  const ids = new Set();
-  if (!state.myUserId) return ids;
+function openStoryViewer(uid) {
+  const st = state.storiesMap.get(sanitizeId(uid));
+  if (!st) return;
+  const u = state.usersMap.get(uid) || {};
+  $("storyViewHeaderTitle").textContent = `${u.name || uid}'s Story`;
+  let html = `<div class="story-options-card"><strong>@${uid}</strong> • <small>${st.time || ""}</small>`;
+  if (st.mediaKind === "video" && st.mediaData) {
+    html += `<video src="${st.mediaData}" controls autoplay playsinline style="width:100%;max-height:320px;border-radius:14px;margin-top:10px;"></video>`;
+  } else if (st.mediaKind === "image" && st.mediaData) {
+    html += `<img src="${st.mediaData}" style="width:100%;max-height:320px;border-radius:14px;margin-top:10px;object-fit:cover;" />`;
+  }
+  if (st.text) html += `<p style="margin-top:10px;font-size:16px;font-weight:700;">${st.text}</p>`;
+  if (st.music) html += `<div style="margin-top:8px;font-size:12.5px;color:#0b74ff;font-weight:700;">${st.music}</div>`;
+  html += `</div>`;
+  $("storyViewBody").innerHTML = html;
+  openOverlayScreen("storyViewScreen");
+}
+
+/* Home Stories & Chat Threads */
+function getChattedPeers() {
+  const setIds = new Set();
+  if (!state.myUserId) return [];
   state.messagesByRoom.forEach((msgs, roomId) => {
     if (!Array.isArray(msgs) || !msgs.length) return;
     const parts = roomId.split("__");
     if (parts.length === 2) {
-      if (parts[0] === state.myUserId) ids.add(parts[1]);
-      else if (parts[1] === state.myUserId) ids.add(parts[0]);
+      if (parts[0] === state.myUserId) setIds.add(parts[1]);
+      else if (parts[1] === state.myUserId) setIds.add(parts[0]);
     }
   });
-  return ids;
+  return Array.from(setIds);
 }
 
-function renderStoriesBar() {
+function renderStoriesRow() {
   const row = $("storyUsersRow");
   if (!row) return;
   row.innerHTML = "";
-
-  // Only show users who are in the chat list
-  const chattedIds = Array.from(getChattedUserIds());
-  chattedIds.forEach((uid) => {
+  getChattedPeers().forEach((uid) => {
     const u = state.usersMap.get(uid) || { userId: uid, name: uid };
     const st = state.storiesMap.get(uid);
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "story-item";
-    const name = u.name || uid;
-    const avHtml = u.photoData ? `<img src="${u.photoData}" alt="${name}" />` : name.slice(0, 1).toUpperCase();
+    const nm = u.name || uid;
     btn.innerHTML = `
-      <div class="story-ring ${st ? "has-story" : ""}">${avHtml}</div>
-      <span class="story-label">${name}</span>
+      <div class="story-ring">${u.photoData ? `<img src="${u.photoData}" />` : nm.slice(0, 1).toUpperCase()}</div>
+      <span class="story-label">${nm}</span>
     `;
     btn.addEventListener("click", () => {
-      if (st) openStoryViewerForUser(uid);
-      else openChatWithUser(uid, name);
+      if (st) openStoryViewer(uid);
+      else openChatWithUser(uid, nm);
     });
     row.appendChild(btn);
   });
 }
 
-/* Inbox Threads & Everyone (Find Friend) */
 function renderThreadsList() {
   const box = $("homeThreadList");
   const emptyBox = $("emptyChatsState");
   if (!box) return;
   box.innerHTML = "";
+  const peers = getChattedPeers();
+  if (emptyBox) emptyBox.classList.toggle("hidden", peers.length > 0);
 
-  const chattedIds = Array.from(getChattedUserIds());
-  if (emptyBox) emptyBox.classList.toggle("hidden", chattedIds.length > 0);
-
-  chattedIds.forEach((uid) => {
+  peers.forEach((uid) => {
     const u = state.usersMap.get(uid) || { userId: uid, name: uid };
     const msgs = state.messagesByRoom.get(getRoomId(state.myUserId, uid)) || [];
-    const visibleMsgs = msgs.filter((m) => !(m.deletedFor && m.deletedFor.includes(state.myUserId)));
-    const last = visibleMsgs[visibleMsgs.length - 1];
+    const visible = msgs.filter((m) => !(m.deletedFor && m.deletedFor.includes(state.myUserId)));
+    const last = visible[visible.length - 1];
     if (!last) return;
-
-    const name = u.name || uid;
-    let previewText = last.text || "";
-    if (last.deletedForEveryone) previewText = "Message deleted";
-    else if (last.kind === "voice") previewText = "Voice message";
-    else if (last.kind === "photo") previewText = "Photo";
+    const nm = u.name || uid;
+    let sub = last.text || "";
+    if (last.deletedForEveryone) sub = "Message deleted";
+    else if (last.kind === "voice") sub = "Voice message";
+    else if (last.kind === "photo") sub = "Photo";
 
     const row = document.createElement("div");
     row.className = "thread-row";
     row.innerHTML = `
-      <div class="thread-av">${u.photoData ? `<img src="${u.photoData}" alt="${name}" />` : name.slice(0, 2).toUpperCase()}</div>
-      <div class="thread-meta">
-        <div class="thread-name">${name}</div>
-        <div class="thread-sub">${previewText}</div>
-      </div>
+      <div class="thread-av">${u.photoData ? `<img src="${u.photoData}" />` : nm.slice(0, 2).toUpperCase()}</div>
+      <div class="thread-meta"><div class="thread-name">${nm}</div><div class="thread-sub">${sub}</div></div>
       <small>${last.time || ""}</small>
     `;
-    row.addEventListener("click", () => openChatWithUser(uid, name));
+    row.addEventListener("click", () => openChatWithUser(uid, nm));
     box.appendChild(row);
   });
 }
 
-function getAllOtherUsers() {
-  const arr = Array.from(state.usersMap.values()).filter((u) => u.userId && u.userId !== state.myUserId);
-  if (state.sortByOnline) {
-    arr.sort((a, b) => Number(Boolean(b.online)) - Number(Boolean(a.online)));
-  }
-  return arr;
+/* Groups & Contacts */
+function saveGroups() {
+  safeSet(STORAGE_KEYS.groups, JSON.stringify(state.groupsList));
 }
 
-function renderContactsList() {
-  const box = $("contactListBox");
-  if (!box) return;
-  box.innerHTML = "";
-  getAllOtherUsers().forEach((u) => {
-    const name = u.name || u.userId;
-    const isOnline = Boolean(u.online);
+function renderGroupsAndContacts() {
+  const gBox = $("groupsListBox");
+  if (gBox) {
+    gBox.innerHTML = "";
+    state.groupsList.forEach((g) => {
+      const card = document.createElement("div");
+      card.className = "contact-item-card";
+      card.innerHTML = `
+        <div class="contact-av">👥</div>
+        <div class="contact-info">
+          <div class="contact-name">${g.name}</div>
+          <div class="contact-sub">Members: ${(g.members || []).map((x) => "@" + x).join(", ")}</div>
+        </div>
+      `;
+      card.addEventListener("click", () => openGroupChat(g));
+      gBox.appendChild(card);
+    });
+  }
+
+  const cBox = $("contactListBox");
+  if (!cBox) return;
+  cBox.innerHTML = "";
+  const others = Array.from(state.usersMap.values()).filter((u) => u.userId && u.userId !== state.myUserId);
+  if (state.sortByOnline) others.sort((a, b) => Number(Boolean(b.online)) - Number(Boolean(a.online)));
+
+  others.forEach((u) => {
+    const nm = u.name || u.userId;
     const row = document.createElement("div");
     row.className = "contact-item-card";
     row.innerHTML = `
-      <div class="contact-av ${isOnline ? "is-online" : ""}">
-        ${u.photoData ? `<img src="${u.photoData}" alt="${name}" />` : name.slice(0, 2).toUpperCase()}
-      </div>
-      <div class="contact-info">
-        <div class="contact-name">${name}</div>
-        <div class="contact-sub">@${u.userId} • ${isOnline ? "Online" : "Offline"}</div>
-      </div>
+      <div class="contact-av">${u.photoData ? `<img src="${u.photoData}" />` : nm.slice(0, 2).toUpperCase()}</div>
+      <div class="contact-info"><div class="contact-name">${nm}</div><div class="contact-sub">@${u.userId} • ${u.online ? "Online" : "Offline"}</div></div>
       <button type="button" class="call-mini-circle">📞</button>
     `;
     row.querySelector(".call-mini-circle").addEventListener("click", (e) => {
       e.stopPropagation();
-      startLiveCall(u.userId, name);
+      startOutgoingCall(u.userId, nm);
     });
-    row.addEventListener("click", () => openChatWithUser(u.userId, name));
-    box.appendChild(row);
+    row.addEventListener("click", () => openChatWithUser(u.userId, nm));
+    cBox.appendChild(row);
   });
 }
 
-/* Find Friend: Shows ALL registered accounts with their uploaded profile pictures */
-function renderEveryoneList() {
-  const box = $("everyoneAccountsListBox");
+function openGroupChat(groupObj) {
+  state.activeGroupId = groupObj.id;
+  state.activePeerId = groupObj.id;
+  state.activePeerName = groupObj.name;
+  $("activeChatName").textContent = groupObj.name;
+  $("activeChatSub").textContent = `Group • ${(groupObj.members || []).length} members`;
+  $("chatPeerAvatar").textContent = "👥";
+  openOverlayScreen("chatScreen", () => {
+    if (state.unsubscribeMessages) {
+      state.unsubscribeMessages();
+      state.unsubscribeMessages = null;
+    }
+  });
+  renderRoomMessages(groupObj.id, state.messagesByRoom.get(groupObj.id) || []);
+}
+
+/* Find People by User ID or Phone Number */
+function renderFindPeopleList() {
+  const box = $("findPeopleListBox");
   if (!box) return;
-  const query = ($("findFriendFilterInput") ? $("findFriendFilterInput").value : "").trim().toLowerCase();
+  const q = ($("findPeopleInput") ? $("findPeopleInput").value : "").trim().toLowerCase();
   box.innerHTML = "";
 
-  const list = getAllOtherUsers().filter(
-    (u) => !query || u.userId.toLowerCase().includes(query) || (u.name || "").toLowerCase().includes(query)
-  );
+  const matches = Array.from(state.usersMap.values()).filter((u) => {
+    if (!u.userId || u.userId === state.myUserId) return false;
+    if (!q) return true;
+    const idMatch = u.userId.toLowerCase().includes(q);
+    const nameMatch = (u.name || "").toLowerCase().includes(q);
+    const phoneMatch = String(u.phone || "").toLowerCase().includes(q);
+    return idMatch || nameMatch || phoneMatch;
+  });
 
-  if (!list.length) {
-    box.innerHTML = `<div class="box-menu-card"><div class="toggle-row"><div><strong>No accounts found</strong><small>Registered accounts appear here</small></div></div></div>`;
+  if (!matches.length) {
+    box.innerHTML = `<div class="premium-menu-card"><div class="toggle-row"><div><strong>No matching people</strong><small>Search by User ID or phone number</small></div></div></div>`;
     return;
   }
 
-  list.forEach((u) => {
-    const name = u.name || u.userId;
+  matches.forEach((u) => {
+    const nm = u.name || u.userId;
     const row = document.createElement("div");
     row.className = "contact-item-card";
     row.innerHTML = `
-      <div class="contact-av ${u.online ? "is-online" : ""}">
-        ${u.photoData ? `<img src="${u.photoData}" alt="${name}" />` : name.slice(0, 2).toUpperCase()}
-      </div>
+      <div class="contact-av">${u.photoData ? `<img src="${u.photoData}" />` : nm.slice(0, 2).toUpperCase()}</div>
       <div class="contact-info">
-        <div class="contact-name">${name}</div>
-        <div class="contact-sub">@${u.userId}${u.bio ? " • " + u.bio : ""}</div>
+        <div class="contact-name">${nm}</div>
+        <div class="contact-sub">@${u.userId}${u.phone ? " • " + u.phone : ""}</div>
       </div>
     `;
-    row.addEventListener("click", () => openChatWithUser(u.userId, name));
+    row.addEventListener("click", () => openChatWithUser(u.userId, nm));
     box.appendChild(row);
   });
 }
 
-/* Chat Room: Swipe-to-Reply, Messenger Voice Note, Edit (<15m), Delete for Me/Everyone, Forward */
+/* Call History */
+function logCallRecord(peerId, peerName, direction, durationSec = 0) {
+  const mm = String(Math.floor(durationSec / 60)).padStart(2, "0");
+  const ss = String(durationSec % 60).padStart(2, "0");
+  state.callLogs.unshift({
+    id: String(Date.now()),
+    peerId: sanitizeId(peerId),
+    peerName: peerName || peerId,
+    direction,
+    duration: durationSec > 0 ? `${mm}:${ss}` : "Missed",
+    time: nowTimeLabel()
+  });
+  state.callLogs = state.callLogs.slice(0, 60);
+  safeSet(STORAGE_KEYS.callLogs, JSON.stringify(state.callLogs));
+  renderCallHistory();
+}
+
+function renderCallHistory() {
+  const box = $("callHistoryListBox");
+  if (!box) return;
+  box.innerHTML = "";
+  if (!state.callLogs.length) {
+    box.innerHTML = `<div class="toggle-row"><div><strong>No calls yet</strong><small>Call logs will show here</small></div></div>`;
+    return;
+  }
+  state.callLogs.forEach((c) => {
+    const row = document.createElement("div");
+    row.className = "toggle-row";
+    row.innerHTML = `
+      <div>
+        <strong>${c.peerName} <small>(@${c.peerId})</small></strong>
+        <small>${c.direction === "incoming" ? "Incoming" : "Outgoing"} • ${c.duration} • ${c.time}</small>
+      </div>
+      <button type="button" class="call-mini-circle">📞</button>
+    `;
+    row.querySelector(".call-mini-circle").addEventListener("click", () => startOutgoingCall(c.peerId, c.peerName));
+    box.appendChild(row);
+  });
+}
+
+/* Chat Room */
 function openChatWithUser(peerId, peerName) {
   if (!state.loggedIn) return showLoginCard();
+  state.activeGroupId = "";
   state.activePeerId = sanitizeId(peerId);
   const known = state.usersMap.get(state.activePeerId) || {};
   state.activePeerName = known.name || peerName || state.activePeerId;
@@ -753,36 +804,45 @@ function openChatWithUser(peerId, peerName) {
   renderAvatarInto($("chatPeerAvatar"), known.photoData, state.activePeerName);
 
   state.replyingTo = null;
-  state.editingMsg = null;
-  $("replyPreviewBar").classList.add("hidden");
-  $("editMsgBar").classList.add("hidden");
+  $("replyBar").classList.add("hidden");
 
-  $("chatScreen").classList.remove("hidden");
-  pushNavState("chatScreen");
+  openOverlayScreen("chatScreen", () => {
+    if (state.unsubscribeMessages) {
+      state.unsubscribeMessages();
+      state.unsubscribeMessages = null;
+    }
+  });
 
   const roomId = getRoomId(state.myUserId, state.activePeerId);
   renderRoomMessages(roomId, state.messagesByRoom.get(roomId) || []);
 
   if (state.unsubscribeMessages) state.unsubscribeMessages();
   if (firebaseReady && db) {
-    state.unsubscribeMessages = db
-      .collection("messages")
-      .where("roomId", "==", roomId)
-      .limit(120)
-      .onSnapshot((snap) => {
-        const list = [];
-        snap.forEach((doc) => {
-          const d = doc.data();
-          list.push({ ...d, docId: doc.id });
-        });
-        list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-        if (list.length) saveLocalMessages(roomId, list);
-        if (getRoomId(state.myUserId, state.activePeerId) === roomId) {
-          renderRoomMessages(roomId, state.messagesByRoom.get(roomId) || list);
+    state.unsubscribeMessages = db.collection("messages").where("roomId", "==", roomId).limit(120).onSnapshot((snap) => {
+      const prevLen = (state.messagesByRoom.get(roomId) || []).length;
+      const list = [];
+      snap.forEach((doc) => list.push({ ...doc.data(), docId: doc.id }));
+      list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      if (list.length) {
+        saveLocalMessages(roomId, list);
+        const newest = list[list.length - 1];
+        if (list.length > prevLen && newest && newest.senderId !== state.myUserId) {
+          playUniqueMessageSound();
+          triggerRichAlert({
+            title: newest.senderName || newest.senderId,
+            body: newest.text || (newest.kind === "voice" ? "Sent a voice message" : "Sent a photo"),
+            peerId: newest.senderId,
+            peerName: newest.senderName || newest.senderId,
+            kind: "message"
+          });
         }
-        renderThreadsList();
-        renderStoriesBar();
-      });
+      }
+      if (getRoomId(state.myUserId, state.activePeerId) === roomId) {
+        renderRoomMessages(roomId, state.messagesByRoom.get(roomId) || list);
+      }
+      renderThreadsList();
+      renderStoriesRow();
+    });
   }
 }
 
@@ -790,30 +850,17 @@ function renderRoomMessages(roomId, list) {
   const area = $("chatMessagesArea");
   if (!area) return;
   area.innerHTML = "";
-
   const visible = (list || []).filter((m) => !(m.deletedFor && m.deletedFor.includes(state.myUserId)));
-  if (!visible.length) {
-    area.innerHTML = `<div class="chat-empty-hint"><h4>No messages yet</h4><p>Say hi to ${state.activePeerName}</p></div>`;
-    return;
-  }
 
   visible.forEach((m) => {
-    if (m.kind === "call_log") {
-      const chip = document.createElement("div");
-      chip.className = "call-log-chip";
-      chip.textContent = m.text;
-      area.appendChild(chip);
-      return;
-    }
-
     const isMine = m.senderId === state.myUserId;
     const row = document.createElement("div");
     row.className = `msg-row ${isMine ? "out" : "in"}`;
 
-    if (m.replyToText) {
+    if (m.replyText) {
       const q = document.createElement("div");
-      q.className = "msg-reply-quote";
-      q.textContent = `Reply: ${m.replyToText}`;
+      q.className = "msg-quote-tag";
+      q.textContent = `Reply: ${m.replyText}`;
       row.appendChild(q);
     }
 
@@ -821,372 +868,271 @@ function renderRoomMessages(roomId, list) {
     bubble.className = "msg-bubble";
 
     if (m.deletedForEveryone) {
-      bubble.innerHTML = `<em>This message was deleted</em><span class="msg-stamp">${m.time || ""}</span>`;
+      bubble.innerHTML = `<em>Message deleted</em><span class="msg-stamp">${m.time || ""}</span>`;
     } else if (m.kind === "voice" && m.audioData) {
       bubble.innerHTML = `
-        <div class="msg-voice-box">
-          <button type="button" class="msg-voice-play-btn">▶</button>
-          <div class="msg-voice-bars"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
-          <span class="msg-stamp">${m.durationLabel || "0:01"} • ${m.time || ""}</span>
+        <div class="msg-voice-row">
+          <button type="button" class="msg-voice-play">▶</button>
+          <div class="msg-voice-wave"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          <span class="msg-stamp">${m.duration || "0:01"} • ${m.time || ""}</span>
         </div>
       `;
-      bubble.querySelector(".msg-voice-play-btn").addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        const audio = new Audio(m.audioData);
-        audio.play().catch(() => {});
+      bubble.querySelector(".msg-voice-play").addEventListener("click", (e) => {
+        e.stopPropagation();
+        new Audio(m.audioData).play().catch(() => {});
       });
     } else if (m.kind === "photo" && m.photoData) {
-      bubble.innerHTML = `
-        <img src="${m.photoData}" class="msg-photo-img" alt="Sent photo" />
-        ${m.text ? `<div>${m.text}</div>` : ""}
-        <span class="msg-stamp">${m.time || ""}</span>
-      `;
+      bubble.innerHTML = `<img src="${m.photoData}" class="msg-photo-img" />${m.text ? `<div>${m.text}</div>` : ""}<span class="msg-stamp">${m.time || ""}</span>`;
     } else {
-      const editedTag = m.editedAt ? "Edited • " : "";
-      bubble.innerHTML = `${m.text || ""}<span class="msg-stamp">${editedTag}${m.time || ""}</span>`;
+      bubble.innerHTML = `${m.text || ""}<span class="msg-stamp">${m.time || ""}</span>`;
     }
 
-    // One-way swipe to reply (swipe right on incoming, swipe left on outgoing)
-    let touchStartX = 0;
-    let deltaX = 0;
+    let startX = 0;
+    let dx = 0;
+    let holdTimer = null;
+    let openedSheet = false;
+
     bubble.addEventListener("touchstart", (e) => {
-      touchStartX = e.touches[0].clientX;
-      deltaX = 0;
+      startX = e.touches[0].clientX;
+      dx = 0;
+      openedSheet = false;
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(() => {
+        if (!m.deletedForEveryone) {
+          openedSheet = true;
+          state.selectedMsg = m;
+          openOverlayScreen("msgLongPressSheet");
+        }
+      }, 1000);
     }, { passive: true });
 
     bubble.addEventListener("touchmove", (e) => {
-      const curX = e.touches[0].clientX;
-      const diff = curX - touchStartX;
-      // Only allow swipe in single direction per side
-      if (!isMine && diff > 0 && diff < 90) {
-        deltaX = diff;
-        row.style.transform = `translateX(${diff * 0.5}px)`;
-      } else if (isMine && diff < 0 && diff > -90) {
-        deltaX = diff;
-        row.style.transform = `translateX(${diff * 0.5}px)`;
+      dx = e.touches[0].clientX - startX;
+      if (Math.abs(dx) > 10) clearTimeout(holdTimer);
+      if (Math.abs(dx) < 85) {
+        row.style.transform = `translateX(${dx * 0.45}px)`;
       }
     }, { passive: true });
 
     bubble.addEventListener("touchend", () => {
+      clearTimeout(holdTimer);
       row.style.transform = "";
-      if (Math.abs(deltaX) > 42 && !m.deletedForEveryone) {
-        setReplyTarget(m);
+      if (!openedSheet && Math.abs(dx) > 40 && !m.deletedForEveryone) {
+        state.replyingTo = m;
+        $("replySenderLabel").textContent = `Replying to ${m.senderName || m.senderId}`;
+        $("replyTextLabel").textContent = m.text || (m.kind === "voice" ? "Voice message" : "Photo");
+        $("replyBar").classList.remove("hidden");
       }
-      deltaX = 0;
+      dx = 0;
     });
 
-    bubble.addEventListener("click", () => {
-      if (!m.deletedForEveryone) openMessageActionSheet(m);
+    bubble.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      if (!m.deletedForEveryone) {
+        state.selectedMsg = m;
+        openOverlayScreen("msgLongPressSheet");
+      }
     });
 
     row.appendChild(bubble);
     area.appendChild(row);
   });
-
   area.scrollTop = area.scrollHeight;
 }
 
-function setReplyTarget(msg) {
-  state.replyingTo = msg;
-  $("replyTargetSender").textContent = msg.senderId === state.myUserId ? "Replying to yourself" : `Replying to ${msg.senderName || msg.senderId}`;
-  $("replyTargetText").textContent = msg.text || (msg.kind === "voice" ? "Voice message" : "Photo");
-  $("replyPreviewBar").classList.remove("hidden");
-}
-
-function openMessageActionSheet(msg) {
-  state.selectedMsgForAction = msg;
-  const isMine = msg.senderId === state.myUserId;
-  const within15Min = isMine && msg.kind !== "voice" && msg.kind !== "photo" && (Date.now() - (msg.createdAt || 0) <= 15 * 60 * 1000);
-  $("actEditMsgBtn").classList.toggle("hidden", !within15Min);
-  $("actDeleteForEveryoneBtn").classList.toggle("hidden", !isMine);
-  $("msgActionSheet").classList.remove("hidden");
-  pushNavState("msgActionSheet");
-}
-
-async function syncUpdatedMessage(roomId, msgId, updater) {
-  const list = [...(state.messagesByRoom.get(roomId) || [])];
-  const idx = list.findIndex((item) => item.id === msgId || (item.docId && item.docId === msgId));
-  if (idx === -1) return null;
-  const updated = { ...list[idx], ...updater(list[idx]) };
-  list[idx] = updated;
-  saveLocalMessages(roomId, list);
-  renderRoomMessages(roomId, list);
-
-  if (firebaseReady && db && updated.docId) {
-    try {
-      await db.collection("messages").doc(updated.docId).set(updated, { merge: true });
-    } catch {}
-  }
-  return updated;
-}
-
-async function sendMessagePayload({ text = "", kind = "text", audioData = "", photoData = "", durationLabel = "" }) {
+async function sendChatMsg({ text = "", kind = "text", audioData = "", photoData = "", duration = "" }) {
   if (!state.loggedIn) return showLoginCard();
-  const roomId = getRoomId(state.myUserId, state.activePeerId);
-  const msgId = "m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
-
+  const roomId = state.activeGroupId || getRoomId(state.myUserId, state.activePeerId);
   const payload = {
-    id: msgId,
+    id: "msg_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
     roomId,
     senderId: state.myUserId,
     senderName: state.myName,
-    receiverId: state.activePeerId,
+    receiverId: state.activeGroupId ? "" : state.activePeerId,
     kind,
     text,
     audioData,
     photoData,
-    durationLabel,
-    replyToText: state.replyingTo ? (state.replyingTo.text || (state.replyingTo.kind === "voice" ? "Voice message" : "Photo")) : "",
+    duration,
+    replyText: state.replyingTo ? (state.replyingTo.text || (state.replyingTo.kind === "voice" ? "Voice message" : "Photo")) : "",
     deletedFor: [],
     deletedForEveryone: false,
-    editedAt: 0,
     time: nowTimeLabel(),
     createdAt: Date.now()
   };
 
   state.replyingTo = null;
-  $("replyPreviewBar").classList.add("hidden");
+  $("replyBar").classList.add("hidden");
 
   const next = [...(state.messagesByRoom.get(roomId) || []), payload];
   saveLocalMessages(roomId, next);
   renderRoomMessages(roomId, next);
   renderThreadsList();
-  renderStoriesBar();
+  renderStoriesRow();
 
   if (firebaseReady && db) {
     try {
       const ref = await db.collection("messages").add(payload);
       payload.docId = ref.id;
       saveLocalMessages(roomId, next);
-    } catch (e) {
-      console.warn("Firestore send warning:", e);
-    }
+    } catch {}
   }
 }
 
-/* Messenger-Style Voice Recording Controls */
-async function startMessengerVoiceRecorder() {
+/* Messenger Voice Recording */
+async function startMessengerVoice() {
   if (!state.loggedIn) return showLoginCard();
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     state.audioChunks = [];
-    state.pendingAudioDataUrl = "";
+    state.pendingAudioUrl = "";
     state.mediaRecorder = new MediaRecorder(stream);
     state.mediaRecorder.ondataavailable = (e) => state.audioChunks.push(e.data);
     state.mediaRecorder.onstop = () => {
       const blob = new Blob(state.audioChunks, { type: "audio/webm" });
       const reader = new FileReader();
-      reader.onloadend = () => {
-        if (typeof reader.result === "string") state.pendingAudioDataUrl = reader.result;
-      };
+      reader.onloadend = () => { if (typeof reader.result === "string") state.pendingAudioUrl = reader.result; };
       reader.readAsDataURL(blob);
       stream.getTracks().forEach((t) => t.stop());
     };
     state.mediaRecorder.start();
     state.isRecordingVoice = true;
-    state.voiceTimerSec = 0;
+    state.voicePaused = false;
+    state.voiceSec = 0;
     $("mvTimerLabel").textContent = "0:00";
     $("standardComposerBar").classList.add("hidden");
     $("messengerVoiceBar").classList.remove("hidden");
 
     clearInterval(state.voiceTimerId);
     state.voiceTimerId = setInterval(() => {
-      state.voiceTimerSec += 1;
-      const m = Math.floor(state.voiceTimerSec / 60);
-      const s = String(state.voiceTimerSec % 60).padStart(2, "0");
-      $("mvTimerLabel").textContent = `${m}:${s}`;
+      if (state.voicePaused) return;
+      state.voiceSec += 1;
+      $("mvTimerLabel").textContent = `${Math.floor(state.voiceSec / 60)}:${String(state.voiceSec % 60).padStart(2, "0")}`;
     }, 1000);
   } catch {
     showToast("Microphone permission required");
   }
 }
 
-function stopVoiceRecorderOnly() {
-  clearInterval(state.voiceTimerId);
-  if (state.mediaRecorder && state.isRecordingVoice) {
-    try { state.mediaRecorder.stop(); } catch {}
-    state.isRecordingVoice = false;
-  }
-}
-
-function discardMessengerVoice() {
-  stopVoiceRecorderOnly();
-  state.pendingAudioDataUrl = "";
-  $("messengerVoiceBar").classList.add("hidden");
-  $("standardComposerBar").classList.remove("hidden");
-}
-
-function sendMessengerVoiceNow() {
-  const dur = $("mvTimerLabel").textContent || "0:01";
-  stopVoiceRecorderOnly();
-  setTimeout(async () => {
-    if (state.pendingAudioDataUrl) {
-      await sendMessagePayload({ kind: "voice", audioData: state.pendingAudioDataUrl, durationLabel: dur });
-      state.pendingAudioDataUrl = "";
-    }
-    $("messengerVoiceBar").classList.add("hidden");
-    $("standardComposerBar").classList.remove("hidden");
-  }, 180);
-}
-
-/* PeerJS Calling with Speaker Highlight & Mute/Unmute Icon Switch */
-function setMuteUI(muted) {
+/* Calling */
+function setMuteState(muted) {
   state.micMuted = Boolean(muted);
-  if (state.localStream) {
-    state.localStream.getAudioTracks().forEach((t) => (t.enabled = !state.micMuted));
-  }
-  $("micOnSvg").classList.toggle("hidden", state.micMuted);
-  $("micOffSvg").classList.toggle("hidden", !state.micMuted);
-  $("muteIconWrap").classList.toggle("muted-active", state.micMuted);
-  $("muteMicLabel").textContent = state.micMuted ? "Unmute" : "Mute";
+  if (state.localStream) state.localStream.getAudioTracks().forEach((t) => (t.enabled = !state.micMuted));
+  $("svgMicActive").classList.toggle("hidden", state.micMuted);
+  $("svgMicMuted").classList.toggle("hidden", !state.micMuted);
+  $("muteBtnCircle").classList.toggle("muted-on", state.micMuted);
+  $("muteLabel").textContent = state.micMuted ? "Unmute" : "Mute";
 }
 
-function setSpeakerUI(boosted) {
-  state.speakerBoosted = Boolean(boosted);
-  $("speakerRoundBtn").classList.toggle("speaker-active", state.speakerBoosted);
-  $("speakerStateLabel").textContent = state.speakerBoosted ? "Speaker On" : "Speaker";
-  const audioEl = $("remoteAudio");
-  if (audioEl) {
-    audioEl.volume = state.speakerBoosted ? 1.0 : 0.7;
-  }
+function setSpeakerState(on) {
+  state.speakerOn = Boolean(on);
+  $("speakerBtnCircle").classList.toggle("speaker-on", state.speakerOn);
+  $("speakerLabel").textContent = state.speakerOn ? "Speaker On" : "Speaker";
+  const audio = $("remoteAudio");
+  if (audio) audio.volume = state.speakerOn ? 1.0 : 0.7;
 }
 
-function initPeerConnection() {
+function startCallClock() {
+  $("callTimerWrap").classList.remove("hidden");
+  state.callSec = 0;
+  $("callTimerLabel").textContent = "00:00";
+  clearInterval(state.callTimerId);
+  state.callTimerId = setInterval(() => {
+    state.callSec += 1;
+    $("callTimerLabel").textContent = `${String(Math.floor(state.callSec / 60)).padStart(2, "0")}:${String(state.callSec % 60).padStart(2, "0")}`;
+  }, 1000);
+}
+
+function initPeer() {
   if (!state.loggedIn || !state.myUserId || typeof Peer === "undefined") return;
-  if (state.peer) {
-    try { state.peer.destroy(); } catch {}
-  }
+  if (state.peer) { try { state.peer.destroy(); } catch {} }
   state.peerOpen = false;
-  const myPeerId = "kotha_peer_" + state.myUserId;
-  state.peer = new Peer(myPeerId, {
-    config: {
-      iceServers: [
-        { urls: "stun:stun.l.google.com:19302" },
-        { urls: "stun:stun1.l.google.com:19302" }
-      ]
-    }
+  state.peer = new Peer("kotha_peer_" + state.myUserId, {
+    config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }] }
   });
 
-  state.peer.on("open", () => {
-    state.peerOpen = true;
-  });
+  state.peer.on("open", () => { state.peerOpen = true; });
 
-  state.peer.on("call", (incomingCall) => {
-    const callerId = incomingCall.peer.replace("kotha_peer_", "");
+  state.peer.on("call", (incoming) => {
+    const callerId = incoming.peer.replace("kotha_peer_", "");
     const known = state.usersMap.get(callerId) || {};
-    state.pendingIncomingCall = incomingCall;
-    openCallScreenUI(known.name || callerId, callerId, "Incoming Call...", known.photoData || "", true);
+    state.pendingCall = incoming;
+    state.callDirection = "incoming";
+    startCallRingtoneLoop();
+    triggerRichAlert({
+      title: "Incoming Call",
+      body: `${known.name || callerId} (@${callerId}) is calling...`,
+      peerId: callerId,
+      peerName: known.name || callerId,
+      kind: "call"
+    });
+    $("callPhaseBadge").textContent = "Incoming Call...";
+    $("callPeerName").textContent = known.name || callerId;
+    $("callPeerHandle").textContent = `@${callerId}`;
+    $("callTimerWrap").classList.add("hidden");
+    $("incomingCallControls").classList.remove("hidden");
+    renderAvatarInto($("callPeerAvatar"), known.photoData, known.name || callerId);
+    openOverlayScreen("callModal", finishCall);
   });
 }
 
-async function acceptIncomingCall() {
-  if (!state.pendingIncomingCall) return;
+async function startOutgoingCall(peerId, peerName) {
+  if (!state.loggedIn) return showLoginCard();
+  const cleanPeer = sanitizeId(peerId);
+  if (!cleanPeer) return showToast("Select someone to call");
+  const known = state.usersMap.get(cleanPeer) || {};
+  const label = known.name || peerName || cleanPeer;
+  const isOnline = Boolean(known.online);
+
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     state.localStream = stream;
-    const callObj = state.pendingIncomingCall;
-    state.pendingIncomingCall = null;
-    $("incomingCallPromptRow").classList.add("hidden");
-    $("callStatusBadge").textContent = "Connected";
-    callObj.answer(stream);
-    attachActiveCall(callObj, callObj.peer.replace("kotha_peer_", ""), "incoming");
+    state.callDirection = "outgoing";
+    setMuteState(false);
+    setSpeakerState(false);
+    startCallRingtoneLoop();
+
+    $("callPhaseBadge").textContent = isOnline ? "Ringing..." : "Calling...";
+    $("callPeerName").textContent = label;
+    $("callPeerHandle").textContent = `@${cleanPeer}`;
+    $("callTimerWrap").classList.add("hidden");
+    $("incomingCallControls").classList.add("hidden");
+    renderAvatarInto($("callPeerAvatar"), known.photoData, label);
+    openOverlayScreen("callModal", finishCall);
+
+    if (!state.peer || state.peer.destroyed) initPeer();
+    const place = () => {
+      if (!state.peer) return;
+      const callObj = state.peer.call("kotha_peer_" + cleanPeer, stream);
+      if (callObj) {
+        state.activeCall = callObj;
+        callObj.on("stream", (remoteStream) => {
+          stopCallRingtoneLoop();
+          $("callPhaseBadge").textContent = "Connected";
+          startCallClock();
+          const audio = $("remoteAudio");
+          if (audio) { audio.srcObject = remoteStream; audio.play().catch(() => {}); }
+        });
+        callObj.on("close", () => closeOverlayScreen("callModal"));
+      }
+    };
+    if (state.peerOpen) place();
+    else if (state.peer) state.peer.once("open", place);
   } catch {
     showToast("Microphone permission required");
   }
 }
 
-function declineIncomingCall() {
-  if (state.pendingIncomingCall) {
-    const callerId = state.pendingIncomingCall.peer.replace("kotha_peer_", "");
-    try { state.pendingIncomingCall.close(); } catch {}
-    state.pendingIncomingCall = null;
-    recordCallEvent(callerId, callerId, "incoming", 0);
-  }
-  finishCallCleanup();
-}
-
-function attachActiveCall(callObj, peerId, direction) {
-  state.activeCall = callObj;
-  state.callDirection = direction;
-  callObj.on("stream", (remoteStream) => {
-    const audioEl = $("remoteAudio");
-    if (audioEl) {
-      audioEl.srcObject = remoteStream;
-      audioEl.play().catch(() => {});
-    }
-  });
-  callObj.on("close", () => {
-    recordCallEvent(peerId, peerId, direction, state.callSeconds);
-    finishCallCleanup();
-  });
-  callObj.on("error", () => finishCallCleanup());
-}
-
-async function startLiveCall(peerId, peerName) {
-  if (!state.loggedIn) return showLoginCard();
-  const cleanPeer = sanitizeId(peerId);
-  if (!cleanPeer) return showToast("Select a user to call");
-  const known = state.usersMap.get(cleanPeer) || {};
-  const label = known.name || peerName || cleanPeer;
-
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    state.localStream = stream;
-    openCallScreenUI(label, cleanPeer, "Calling...", known.photoData || "", false);
-    if (!state.peer || state.peer.destroyed) initPeerConnection();
-
-    const place = () => {
-      if (!state.peer) return;
-      const callObj = state.peer.call("kotha_peer_" + cleanPeer, stream);
-      if (callObj) {
-        $("callStatusBadge").textContent = "Connected";
-        attachActiveCall(callObj, cleanPeer, "outgoing");
-      }
-    };
-
-    if (state.peerOpen) place();
-    else if (state.peer) state.peer.once("open", place);
-  } catch {
-    showToast("Microphone permission needed for call");
-  }
-}
-
-function openCallScreenUI(labelName, handleId, statusText, photoData, isIncoming) {
-  $("callModal").classList.remove("hidden");
-  $("callPeerName").textContent = labelName;
-  $("callPeerHandle").textContent = `@${handleId}`;
-  $("callStatusBadge").textContent = statusText;
-  $("incomingCallPromptRow").classList.toggle("hidden", !isIncoming);
-  renderAvatarInto($("callPeerAvatar"), photoData, labelName);
-  setMuteUI(false);
-  setSpeakerUI(false);
-
-  state.callSeconds = 0;
-  $("callTimerLabel").textContent = "00:00";
+function finishCall() {
+  stopCallRingtoneLoop();
   clearInterval(state.callTimerId);
-  state.callTimerId = setInterval(() => {
-    state.callSeconds += 1;
-    const mm = String(Math.floor(state.callSeconds / 60)).padStart(2, "0");
-    const ss = String(state.callSeconds % 60).padStart(2, "0");
-    $("callTimerLabel").textContent = `${mm}:${ss}`;
-  }, 1000);
-  pushNavState("callModal");
+  if (state.activeCall) { try { state.activeCall.close(); } catch {} state.activeCall = null; }
+  if (state.pendingCall) { try { state.pendingCall.close(); } catch {} state.pendingCall = null; }
+  if (state.localStream) { state.localStream.getTracks().forEach((t) => t.stop()); state.localStream = null; }
+  if ($("callModal")) $("callModal").classList.add("hidden");
 }
 
-function finishCallCleanup() {
-  clearInterval(state.callTimerId);
-  if (state.activeCall) {
-    try { state.activeCall.close(); } catch {}
-    state.activeCall = null;
-  }
-  if (state.localStream) {
-    state.localStream.getTracks().forEach((t) => t.stop());
-    state.localStream = null;
-  }
-  $("callModal").classList.add("hidden");
-}
-
-/* Auth */
+/* Auth & Session */
 function showLoginCard() {
   $("loginCard").classList.remove("hidden");
   $("switchToSignupBtn").classList.remove("hidden");
@@ -1288,7 +1234,7 @@ async function handleSignup() {
   }
 }
 
-async function restoreChatsForUser(userId) {
+async function restoreChats(userId) {
   if (!firebaseReady || !db || !userId) return;
   try {
     const [sent, recv] = await Promise.all([
@@ -1296,14 +1242,14 @@ async function restoreChatsForUser(userId) {
       db.collection("messages").where("receiverId", "==", userId).limit(120).get()
     ]);
     const grouped = new Map();
-    const put = (doc) => {
+    const ingest = (doc) => {
       const m = doc.data();
       if (!m || !m.roomId) return;
       if (!grouped.has(m.roomId)) grouped.set(m.roomId, []);
       grouped.get(m.roomId).push({ ...m, docId: doc.id });
     };
-    sent.forEach(put);
-    recv.forEach(put);
+    sent.forEach(ingest);
+    recv.forEach(ingest);
     grouped.forEach((arr, rid) => {
       arr.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
       saveLocalMessages(rid, arr);
@@ -1311,7 +1257,7 @@ async function restoreChatsForUser(userId) {
   } catch {}
 }
 
-function listenToCollections() {
+function listenListeners() {
   if (!firebaseReady || !db) return;
   if (state.unsubscribeUsers) state.unsubscribeUsers();
   state.unsubscribeUsers = db.collection("users").onSnapshot((snap) => {
@@ -1320,9 +1266,9 @@ function listenToCollections() {
       const uid = sanitizeId(d.userId || doc.id);
       if (uid) state.usersMap.set(uid, { ...d, userId: uid });
     });
-    renderContactsList();
-    renderEveryoneList();
-    renderStoriesBar();
+    renderGroupsAndContacts();
+    renderFindPeopleList();
+    renderStoriesRow();
     renderThreadsList();
   });
 
@@ -1333,7 +1279,7 @@ function listenToCollections() {
       const uid = sanitizeId(doc.id);
       if (uid && st) state.storiesMap.set(uid, st);
     });
-    renderStoriesBar();
+    renderStoriesRow();
   });
 }
 
@@ -1345,7 +1291,7 @@ async function applySession(profile) {
   state.myEmail = profile.email || "";
   if (profile.photoData) state.prefs.photoData = profile.photoData;
   if (profile.bio) state.prefs.bio = profile.bio;
-  savePrefsLocal();
+  savePrefs();
 
   state.usersMap.set(state.myUserId, {
     ...profile,
@@ -1357,14 +1303,14 @@ async function applySession(profile) {
 
   $("authScreen").classList.add("hidden");
   updateProfileUI();
-  await restoreChatsForUser(state.myUserId);
-  listenToCollections();
-  initPeerConnection();
-  renderStoriesBar();
+  await restoreChats(state.myUserId);
+  listenListeners();
+  initPeer();
+  renderStoriesRow();
   renderThreadsList();
-  renderContactsList();
-  renderEveryoneList();
-  renderCallHistoryList();
+  renderGroupsAndContacts();
+  renderFindPeopleList();
+  renderCallHistory();
 }
 
 async function handleLogout() {
@@ -1375,29 +1321,36 @@ async function handleLogout() {
     if (firebaseReady && auth) await auth.signOut();
   } catch {}
   state.loggedIn = false;
-  $("settingsMainScreen").classList.add("hidden");
+  closeOverlayScreen("settingsScreen");
   showLoginCard();
 }
 
-function switchMainTab(tabId) {
+function switchTab(tabId) {
   document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.tab === tabId));
   document.querySelectorAll(".page-view").forEach((p) => p.classList.toggle("active", p.id === tabId));
-  if (tabId === "tabFindFriend") renderEveryoneList();
-  if (tabId === "tabCallHistory") renderCallHistoryList();
+  if (tabId === "tabFindPeople") renderFindPeopleList();
+  if (tabId === "tabCallHistory") renderCallHistory();
+  if (tabId === "tabGroups") renderGroupsAndContacts();
 }
 
-function bindUIEvents() {
+function bindEvents() {
   document.querySelectorAll(".nav-item").forEach((btn) => {
-    btn.addEventListener("click", () => switchMainTab(btn.dataset.tab));
+    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
 
-  // Top Profile/Me button -> Settings screen
-  $("openProfileSettingsBtn").addEventListener("click", () => {
+  $("brandHomeBtn").addEventListener("click", () => switchTab("tabHome"));
+  $("openSettingsModalBtn").addEventListener("click", () => {
     updateProfileUI();
-    $("settingsMainScreen").classList.remove("hidden");
-    pushNavState("settingsMainScreen");
+    openOverlayScreen("settingsScreen");
   });
-  $("closeSettingsMainBtn").addEventListener("click", () => $("settingsMainScreen").classList.add("hidden"));
+  $("closeSettingsScreenBtn").addEventListener("click", () => closeOverlayScreen("settingsScreen"));
+
+  $("darkThemeSwitch").addEventListener("change", (e) => {
+    state.prefs.darkTheme = e.target.checked;
+    savePrefs();
+    applyTheme();
+  });
+
   $("openEditProfileCard").addEventListener("click", (e) => {
     if (e.target.closest("#meQuickPhotoBtn")) return;
     openSubPage("editProfilePage");
@@ -1406,126 +1359,169 @@ function bindUIEvents() {
   document.querySelectorAll("[data-open-subpage]").forEach((btn) => {
     btn.addEventListener("click", () => openSubPage(btn.dataset.openSubpage));
   });
-  $("closeSubPageBtn").addEventListener("click", () => $("subPageScreen").classList.add("hidden"));
-  $("saveAllProfileBtn").addEventListener("click", saveAllSettingsTogether);
-  $("savePrivacyBtn").addEventListener("click", saveAllSettingsTogether);
-  $("saveAppearanceBtn").addEventListener("click", saveAllSettingsTogether);
+  $("closeSubPageBtn").addEventListener("click", () => closeOverlayScreen("subPageScreen"));
+  $("saveAllProfileBtn").addEventListener("click", saveAllSettings);
+  $("savePrivacyBtn").addEventListener("click", saveAllSettings);
 
-  // Gallery photo picker
-  const openGallery = () => $("galleryPhotoInput").click();
-  $("changePhotoBtn").addEventListener("click", openGallery);
+  const openPhotoPicker = () => $("galleryPhotoInput").click();
+  $("changePhotoBtn").addEventListener("click", openPhotoPicker);
   $("meQuickPhotoBtn").addEventListener("click", (e) => {
     e.stopPropagation();
     openSubPage("editProfilePage");
-    setTimeout(openGallery, 100);
+    setTimeout(openPhotoPicker, 100);
   });
   $("galleryPhotoInput").addEventListener("change", (e) => {
-    if (e.target.files && e.target.files[0]) handleGalleryAvatarFile(e.target.files[0]);
+    if (e.target.files && e.target.files[0]) handleGalleryAvatar(e.target.files[0]);
   });
 
   $("epDisplayName").addEventListener("input", (e) => ($("epNameCount").textContent = `${e.target.value.length}/50`));
   $("epBio").addEventListener("input", (e) => ($("epBioCount").textContent = `${e.target.value.length}/150`));
 
-  // Delete chat history actions
-  $("deleteActiveChatHistoryBtn").addEventListener("click", () => {
-    const rid = getRoomId(state.myUserId, state.activePeerId);
-    saveLocalMessages(rid, []);
-    renderRoomMessages(rid, []);
-    renderThreadsList();
-    showToast("Active chat history deleted");
+  // Story Studio
+  $("openStoryStudioBtn").addEventListener("click", openStoryStudio);
+  $("closeStoryStudioBtn").addEventListener("click", () => closeOverlayScreen("storyStudioScreen"));
+  $("closeStoryViewBtn").addEventListener("click", () => closeOverlayScreen("storyViewScreen"));
+  document.querySelectorAll(".story-tool-card").forEach((b) => b.addEventListener("click", () => renderStoryToolOptions(b.dataset.stool)));
+  $("openStoryGalleryBtn").addEventListener("click", () => $("storyGalleryInput").click());
+  $("toggleMultiSelectStoryBtn").addEventListener("click", () => {
+    $("storyGalleryInput").multiple = !$("storyGalleryInput").multiple;
+    $("storyGalleryInput").click();
   });
-  $("deleteAllChatHistoryBtn").addEventListener("click", () => {
-    state.messagesByRoom.clear();
-    safeSetStorage(STORAGE_KEYS.messages, "{}");
-    renderThreadsList();
-    showToast("All chat history deleted");
-  });
-
-  // Stories
-  $("openStoryCreatorBtn").addEventListener("click", openStoryCreator);
-  $("closeStoryScreenBtn").addEventListener("click", () => $("storyScreen").classList.add("hidden"));
-  document.querySelectorAll(".story-type-btn").forEach((btn) => {
-    btn.addEventListener("click", () => setStoryComposeType(btn.dataset.stype));
-  });
-  $("pickStoryGalleryBtn").addEventListener("click", () => $("storyMediaFileInput").click());
-  $("storyMediaFileInput").addEventListener("change", (e) => {
+  $("storyGalleryInput").addEventListener("change", (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = (ev) => {
-      state.pendingStoryMediaData = ev.target.result;
-      state.pendingStoryMediaKind = file.type.startsWith("video/") ? "video" : "image";
-      $("storyMediaPreviewWrap").classList.remove("hidden");
-      if (state.pendingStoryMediaKind === "video") {
-        $("storyPreviewImg").classList.add("hidden");
+      state.storyMediaData = ev.target.result;
+      state.storyMediaKind = file.type.startsWith("video/") ? "video" : "image";
+      if (state.storyMediaKind === "video") {
+        $("storyPreviewImage").classList.add("hidden");
         $("storyPreviewVideo").classList.remove("hidden");
-        $("storyPreviewVideo").src = state.pendingStoryMediaData;
+        $("storyPreviewVideo").src = state.storyMediaData;
       } else {
         $("storyPreviewVideo").classList.add("hidden");
-        $("storyPreviewImg").classList.remove("hidden");
-        $("storyPreviewImg").src = state.pendingStoryMediaData;
+        $("storyPreviewImage").classList.remove("hidden");
+        $("storyPreviewImage").src = state.storyMediaData;
       }
     };
     reader.readAsDataURL(file);
   });
-  $("publishStoryBtn").addEventListener("click", publishCurrentStory);
+  $("storyApplyBtn").addEventListener("click", applyStoryToFeed);
+  $("applyAndShareStoryBtn").addEventListener("click", applyStoryToFeed);
 
-  // Search & Find Friend
-  $("openSearchBtn").addEventListener("click", () => {
-    $("searchScreen").classList.remove("hidden");
-    $("globalSearchInput").value = "";
-    $("globalSearchInput").focus();
-    pushNavState("searchScreen");
+  // Groups
+  $("openCreateGroupModalBtn").addEventListener("click", () => {
+    $("newGroupNameInput").value = "";
+    $("newGroupMembersInput").value = "";
+    openOverlayScreen("createGroupModal");
   });
-  $("fabNewChatBtn").addEventListener("click", () => switchMainTab("tabFindFriend"));
-  $("closeSearchBtn").addEventListener("click", () => $("searchScreen").classList.add("hidden"));
+  $("cancelCreateGroupBtn").addEventListener("click", () => closeOverlayScreen("createGroupModal"));
+  $("confirmCreateGroupBtn").addEventListener("click", () => {
+    const gName = ($("newGroupNameInput").value || "").trim();
+    const rawMembers = ($("newGroupMembersInput").value || "").split(",").map(sanitizeId).filter(Boolean);
+    if (!gName) return showToast("Enter group name");
+    const members = Array.from(new Set([state.myUserId, ...rawMembers].filter(Boolean)));
+    const grp = { id: "grp_" + Date.now(), name: gName, members };
+    state.groupsList.unshift(grp);
+    saveGroups();
+    renderGroupsAndContacts();
+    closeOverlayScreen("createGroupModal");
+    openGroupChat(grp);
+  });
+
+  // Search & Find People
+  $("openSearchBtn").addEventListener("click", () => {
+    $("globalSearchInput").value = "";
+    openOverlayScreen("searchScreen");
+    $("globalSearchInput").focus();
+  });
+  $("fabNewChatBtn").addEventListener("click", () => switchTab("tabFindPeople"));
+  $("closeSearchBtn").addEventListener("click", () => closeOverlayScreen("searchScreen"));
   $("globalSearchInput").addEventListener("input", (e) => {
     const q = (e.target.value || "").trim().toLowerCase();
     const box = $("searchResultsBox");
     box.innerHTML = "";
-    getAllOtherUsers()
-      .filter((u) => !q || u.userId.includes(q) || (u.name || "").toLowerCase().includes(q))
+    Array.from(state.usersMap.values())
+      .filter((u) => u.userId && u.userId !== state.myUserId && (!q || u.userId.includes(q) || (u.name || "").toLowerCase().includes(q) || String(u.phone || "").includes(q)))
       .forEach((u) => {
         const row = document.createElement("div");
         row.className = "contact-item-card";
-        row.innerHTML = `<div class="contact-av">${u.photoData ? `<img src="${u.photoData}" />` : (u.name || u.userId).slice(0, 2).toUpperCase()}</div><div class="contact-info"><div class="contact-name">${u.name || u.userId}</div><div class="contact-sub">@${u.userId}</div></div>`;
+        row.innerHTML = `<div class="contact-av">${u.photoData ? `<img src="${u.photoData}" />` : (u.name || u.userId).slice(0, 2).toUpperCase()}</div><div class="contact-info"><div class="contact-name">${u.name || u.userId}</div><div class="contact-sub">@${u.userId}${u.phone ? " • " + u.phone : ""}</div></div>`;
         row.addEventListener("click", () => {
-          $("searchScreen").classList.add("hidden");
+          closeOverlayScreen("searchScreen");
           openChatWithUser(u.userId, u.name || u.userId);
         });
         box.appendChild(row);
       });
   });
-  $("findFriendFilterInput").addEventListener("input", renderEveryoneList);
 
-  $("cNewContact").addEventListener("click", () => $("openSearchBtn").click());
-  $("cEditMyId").addEventListener("click", () => openSubPage("editProfilePage"));
+  $("findPeopleInput").addEventListener("input", renderFindPeopleList);
   $("sortStatusBtn").addEventListener("click", () => {
     state.sortByOnline = !state.sortByOnline;
-    renderContactsList();
+    renderGroupsAndContacts();
   });
   $("clearCallHistoryBtn").addEventListener("click", () => {
     state.callLogs = [];
-    safeSetStorage(STORAGE_KEYS.callLogs, "[]");
-    renderCallHistoryList();
+    safeSet(STORAGE_KEYS.callLogs, "[]");
+    renderCallHistory();
   });
 
-  // Chat composer & voice
-  $("backFromChatBtn").addEventListener("click", () => $("chatScreen").classList.add("hidden"));
+  // Chat Room & Chat Settings
+  const openChatSettings = () => {
+    $("csAvatar").textContent = (state.activePeerName || "U").slice(0, 1).toUpperCase();
+    $("csPeerName").textContent = state.activePeerName;
+    $("csPeerHandle").textContent = `@${state.activePeerId}`;
+    openOverlayScreen("chatSettingsScreen");
+  };
+  $("chatPeerHeaderClickable").addEventListener("click", openChatSettings);
+  $("openChatSettingsBtn").addEventListener("click", openChatSettings);
+  $("backFromChatSettingsBtn").addEventListener("click", () => closeOverlayScreen("chatSettingsScreen"));
+  $("csClearHistoryBtn").addEventListener("click", () => {
+    const rid = state.activeGroupId || getRoomId(state.myUserId, state.activePeerId);
+    saveLocalMessages(rid, []);
+    renderRoomMessages(rid, []);
+    renderThreadsList();
+    closeOverlayScreen("chatSettingsScreen");
+    showToast("Chat history cleared");
+  });
+
+  $("backFromChatBtn").addEventListener("click", () => closeOverlayScreen("chatScreen"));
   $("sendTextBtn").addEventListener("click", async () => {
     const txt = ($("chatTextInput").value || "").trim();
     if (!txt) return;
     $("chatTextInput").value = "";
-    await sendMessagePayload({ text: txt, kind: "text" });
+    await sendChatMsg({ text: txt, kind: "text" });
   });
   $("chatTextInput").addEventListener("keydown", (e) => {
     if (e.key === "Enter") $("sendTextBtn").click();
   });
-  $("stickerQuickBtn").addEventListener("click", () => sendMessagePayload({ text: "👍", kind: "text" }));
-  $("voiceRecordBtn").addEventListener("click", startMessengerVoiceRecorder);
-  $("mvDiscardBtn").addEventListener("click", discardMessengerVoice);
-  $("mvStopRecordBtn").addEventListener("click", stopVoiceRecorderOnly);
-  $("mvSendBtn").addEventListener("click", sendMessengerVoiceNow);
+
+  $("stickerBtn").addEventListener("click", () => sendChatMsg({ text: "👍", kind: "text" }));
+  $("voiceRecordBtn").addEventListener("click", startMessengerVoice);
+  $("mvDiscardBtn").addEventListener("click", () => {
+    clearInterval(state.voiceTimerId);
+    if (state.mediaRecorder && state.isRecordingVoice) { try { state.mediaRecorder.stop(); } catch {} state.isRecordingVoice = false; }
+    state.pendingAudioUrl = "";
+    $("messengerVoiceBar").classList.add("hidden");
+    $("standardComposerBar").classList.remove("hidden");
+  });
+  $("mvPauseBtn").addEventListener("click", () => {
+    state.voicePaused = !state.voicePaused;
+    $("mvPauseBtn").textContent = state.voicePaused ? "▶" : "❚❚";
+  });
+  $("mvSendBtn").addEventListener("click", () => {
+    const dur = $("mvTimerLabel").textContent || "0:01";
+    clearInterval(state.voiceTimerId);
+    if (state.mediaRecorder && state.isRecordingVoice) { try { state.mediaRecorder.stop(); } catch {} state.isRecordingVoice = false; }
+    setTimeout(async () => {
+      if (state.pendingAudioUrl) {
+        await sendChatMsg({ kind: "voice", audioData: state.pendingAudioUrl, duration: dur });
+        state.pendingAudioUrl = "";
+      }
+      $("messengerVoiceBar").classList.add("hidden");
+      $("standardComposerBar").classList.remove("hidden");
+    }, 180);
+  });
 
   $("photoAttachBtn").addEventListener("click", () => $("chatPhotoInput").click());
   $("chatPhotoInput").addEventListener("change", (e) => {
@@ -1533,135 +1529,145 @@ function bindUIEvents() {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = (ev) => {
-      if (typeof ev.target.result === "string") {
-        sendMessagePayload({ kind: "photo", photoData: ev.target.result });
-      }
+      if (typeof ev.target.result === "string") sendChatMsg({ kind: "photo", photoData: ev.target.result });
     };
     reader.readAsDataURL(file);
   });
 
   $("cancelReplyBtn").addEventListener("click", () => {
     state.replyingTo = null;
-    $("replyPreviewBar").classList.add("hidden");
+    $("replyBar").classList.add("hidden");
   });
 
-  // Message actions: Edit (<15m), Delete for me, Delete for everyone, Forward
-  $("closeMsgActionSheetBtn").addEventListener("click", () => $("msgActionSheet").classList.add("hidden"));
-  $("actReplyMsgBtn").addEventListener("click", () => {
-    $("msgActionSheet").classList.add("hidden");
-    if (state.selectedMsgForAction) setReplyTarget(state.selectedMsgForAction);
-  });
-
-  $("actEditMsgBtn").addEventListener("click", () => {
-    const m = state.selectedMsgForAction;
-    $("msgActionSheet").classList.add("hidden");
+  // Long press actions
+  $("lpCancelBtn").addEventListener("click", () => closeOverlayScreen("msgLongPressSheet"));
+  $("lpDeleteForMeBtn").addEventListener("click", () => {
+    const m = state.selectedMsg;
+    closeOverlayScreen("msgLongPressSheet");
     if (!m) return;
-    state.editingMsg = m;
-    $("editMsgInput").value = m.text || "";
-    $("editMsgBar").classList.remove("hidden");
+    const rid = m.roomId;
+    const list = (state.messagesByRoom.get(rid) || []).map((item) =>
+      item.id === m.id ? { ...item, deletedFor: Array.from(new Set([...(item.deletedFor || []), state.myUserId])) } : item
+    );
+    saveLocalMessages(rid, list);
+    renderRoomMessages(rid, list);
   });
 
-  $("confirmEditMsgBtn").addEventListener("click", async () => {
-    if (!state.editingMsg) return;
-    const nextTxt = ($("editMsgInput").value || "").trim();
-    if (!nextTxt) return;
-    const rid = getRoomId(state.myUserId, state.activePeerId);
-    await syncUpdatedMessage(rid, state.editingMsg.id, () => ({ text: nextTxt, editedAt: Date.now() }));
-    state.editingMsg = null;
-    $("editMsgBar").classList.add("hidden");
-  });
-
-  $("cancelEditMsgBtn").addEventListener("click", () => {
-    state.editingMsg = null;
-    $("editMsgBar").classList.add("hidden");
-  });
-
-  $("actDeleteForMeBtn").addEventListener("click", async () => {
-    const m = state.selectedMsgForAction;
-    $("msgActionSheet").classList.add("hidden");
+  $("lpDeleteForEveryoneBtn").addEventListener("click", async () => {
+    const m = state.selectedMsg;
+    closeOverlayScreen("msgLongPressSheet");
     if (!m) return;
-    const rid = getRoomId(state.myUserId, state.activePeerId);
-    await syncUpdatedMessage(rid, m.id, (cur) => ({
-      deletedFor: Array.from(new Set([...(cur.deletedFor || []), state.myUserId]))
-    }));
+    const rid = m.roomId;
+    const list = (state.messagesByRoom.get(rid) || []).map((item) =>
+      item.id === m.id ? { ...item, deletedForEveryone: true, text: "", audioData: "", photoData: "" } : item
+    );
+    saveLocalMessages(rid, list);
+    renderRoomMessages(rid, list);
+    if (firebaseReady && db && m.docId) {
+      await db.collection("messages").doc(m.docId).set({ deletedForEveryone: true, text: "", audioData: "", photoData: "" }, { merge: true }).catch(() => {});
+    }
   });
 
-  $("actDeleteForEveryoneBtn").addEventListener("click", async () => {
-    const m = state.selectedMsgForAction;
-    $("msgActionSheet").classList.add("hidden");
-    if (!m) return;
-    const rid = getRoomId(state.myUserId, state.activePeerId);
-    await syncUpdatedMessage(rid, m.id, () => ({
-      deletedForEveryone: true,
-      text: "",
-      audioData: "",
-      photoData: ""
-    }));
-  });
-
-  $("actForwardMsgBtn").addEventListener("click", () => {
-    state.forwardingMsg = state.selectedMsgForAction;
-    $("msgActionSheet").classList.add("hidden");
-    const listBox = $("forwardUserList");
-    listBox.innerHTML = "";
-    getAllOtherUsers().forEach((u) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "sheet-btn";
-      b.textContent = `${u.name || u.userId} (@${u.userId})`;
-      b.addEventListener("click", async () => {
-        $("forwardPickerSheet").classList.add("hidden");
-        const targetRoom = getRoomId(state.myUserId, u.userId);
-        const fwd = {
-          id: "fwd_" + Date.now(),
-          roomId: targetRoom,
-          senderId: state.myUserId,
-          senderName: state.myName,
-          receiverId: u.userId,
-          kind: state.forwardingMsg.kind || "text",
-          text: state.forwardingMsg.text || "",
-          audioData: state.forwardingMsg.audioData || "",
-          photoData: state.forwardingMsg.photoData || "",
-          time: nowTimeLabel(),
-          createdAt: Date.now()
-        };
-        const arr = [...(state.messagesByRoom.get(targetRoom) || []), fwd];
-        saveLocalMessages(targetRoom, arr);
-        if (firebaseReady && db) await db.collection("messages").add(fwd).catch(() => {});
-        showToast(`Forwarded to @${u.userId}`);
+  $("lpForwardBtn").addEventListener("click", () => {
+    state.forwardingMsg = state.selectedMsg;
+    closeOverlayScreen("msgLongPressSheet");
+    const box = $("forwardTargetsBox");
+    box.innerHTML = "";
+    Array.from(state.usersMap.values())
+      .filter((u) => u.userId && u.userId !== state.myUserId)
+      .forEach((u) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "sheet-btn";
+        b.textContent = `${u.name || u.userId} (@${u.userId})`;
+        b.addEventListener("click", async () => {
+          closeOverlayScreen("forwardModal");
+          const targetRid = getRoomId(state.myUserId, u.userId);
+          const fwd = {
+            id: "fwd_" + Date.now(),
+            roomId: targetRid,
+            senderId: state.myUserId,
+            senderName: state.myName,
+            receiverId: u.userId,
+            kind: state.forwardingMsg.kind || "text",
+            text: state.forwardingMsg.text || "",
+            audioData: state.forwardingMsg.audioData || "",
+            photoData: state.forwardingMsg.photoData || "",
+            time: nowTimeLabel(),
+            createdAt: Date.now()
+          };
+          saveLocalMessages(targetRid, [...(state.messagesByRoom.get(targetRid) || []), fwd]);
+          if (firebaseReady && db) await db.collection("messages").add(fwd).catch(() => {});
+          showToast(`Forwarded to @${u.userId}`);
+        });
+        box.appendChild(b);
       });
-      listBox.appendChild(b);
-    });
-    $("forwardPickerSheet").classList.remove("hidden");
+    openOverlayScreen("forwardModal");
   });
+  $("closeForwardModalBtn").addEventListener("click", () => closeOverlayScreen("forwardModal"));
 
-  $("closeForwardSheetBtn").addEventListener("click", () => $("forwardPickerSheet").classList.add("hidden"));
-
-  // Chat Settings
-  $("openChatSettingsBtn").addEventListener("click", () => {
-    const known = state.usersMap.get(state.activePeerId) || {};
-    $("settingsAvatar").textContent = (known.name || state.activePeerName || "U").slice(0, 1).toUpperCase();
-    $("settingsPeerName").textContent = known.name || state.activePeerName;
-    $("settingsPeerHandle").textContent = `@${state.activePeerId}`;
-    $("chatSettingsScreen").classList.remove("hidden");
-    pushNavState("chatSettingsScreen");
+  // Alert Banner Actions
+  $("alertDismissBtn").addEventListener("click", () => $("alertBanner").classList.add("hidden"));
+  $("alertViewBtn").addEventListener("click", () => {
+    $("alertBanner").classList.add("hidden");
+    if (state.alertContext && state.alertContext.peerId) {
+      openChatWithUser(state.alertContext.peerId, state.alertContext.peerName);
+    }
   });
-  $("backFromSettingsBtn").addEventListener("click", () => $("chatSettingsScreen").classList.add("hidden"));
-  $("clearHistoryBtn").addEventListener("click", () => $("deleteActiveChatHistoryBtn").click());
+  $("alertReplyBtn").addEventListener("click", () => {
+    $("alertBanner").classList.add("hidden");
+    if (state.alertContext && state.alertContext.peerId) {
+      openChatWithUser(state.alertContext.peerId, state.alertContext.peerName);
+      setTimeout(() => $("chatTextInput").focus(), 120);
+    }
+  });
+  $("alertCallBtn").addEventListener("click", () => {
+    $("alertBanner").classList.add("hidden");
+    if (state.alertContext && state.alertContext.peerId) {
+      startOutgoingCall(state.alertContext.peerId, state.alertContext.peerName);
+    }
+  });
 
   // Calls
-  $("chatAudioCallBtn").addEventListener("click", () => startLiveCall(state.activePeerId, state.activePeerName));
-  $("headerCallBtn").addEventListener("click", () => startLiveCall(state.activePeerId, state.activePeerName));
-  $("acceptIncomingCallBtn").addEventListener("click", acceptIncomingCall);
-  $("declineIncomingCallBtn").addEventListener("click", declineIncomingCall);
-  $("endCallBtn").addEventListener("click", () => {
-    if (state.activeCall) {
-      recordCallEvent(state.activePeerId, state.activePeerName, state.callDirection || "outgoing", state.callSeconds);
+  $("chatAudioCallBtn").addEventListener("click", () => startOutgoingCall(state.activePeerId, state.activePeerName));
+  $("headerCallBtn").addEventListener("click", () => startOutgoingCall(state.activePeerId, state.activePeerName));
+  $("acceptCallBtn").addEventListener("click", async () => {
+    if (!state.pendingCall) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      state.localStream = stream;
+      const c = state.pendingCall;
+      state.pendingCall = null;
+      stopCallRingtoneLoop();
+      $("incomingCallControls").classList.add("hidden");
+      $("callPhaseBadge").textContent = "Connected";
+      startCallClock();
+      c.answer(stream);
+      state.activeCall = c;
+      c.on("stream", (rs) => {
+        const audio = $("remoteAudio");
+        if (audio) { audio.srcObject = rs; audio.play().catch(() => {}); }
+      });
+      c.on("close", () => closeOverlayScreen("callModal"));
+    } catch {
+      showToast("Microphone permission required");
     }
-    finishCallCleanup();
   });
-  $("muteMicBtn").addEventListener("click", () => setMuteUI(!state.micMuted));
-  $("speakerToggleBtn").addEventListener("click", () => setSpeakerUI(!state.speakerBoosted));
+  $("declineCallBtn").addEventListener("click", () => {
+    if (state.pendingCall) {
+      const caller = state.pendingCall.peer.replace("kotha_peer_", "");
+      logCallRecord(caller, caller, "incoming", 0);
+    }
+    closeOverlayScreen("callModal");
+  });
+  $("endCallBtn").addEventListener("click", () => {
+    if (state.activeCall || state.callSec > 0) {
+      logCallRecord(state.activePeerId, state.activePeerName, state.callDirection, state.callSec);
+    }
+    closeOverlayScreen("callModal");
+  });
+  $("muteMicBtn").addEventListener("click", () => setMuteState(!state.micMuted));
+  $("speakerBtn").addEventListener("click", () => setSpeakerState(!state.speakerOn));
 
   // Auth
   $("switchToSignupBtn").addEventListener("click", showSignupCard);
@@ -1683,21 +1689,20 @@ function initApp() {
   if (typeof document === "undefined") return;
   loadPrefs();
   loadLocalData();
-  syncThemeWithSystem();
-
-  if (typeof window !== "undefined" && window.matchMedia) {
-    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", syncThemeWithSystem);
-  }
-
-  bindUIEvents();
+  applyTheme();
+  bindEvents();
   setupBackGuard();
   updateProfileUI();
-  renderStoriesBar();
+  renderStoriesRow();
   renderThreadsList();
-  renderContactsList();
-  renderEveryoneList();
-  renderCallHistoryList();
+  renderGroupsAndContacts();
+  renderFindPeopleList();
+  renderCallHistory();
   showLoginCard();
+
+  if (typeof Notification !== "undefined" && Notification.permission === "default") {
+    Notification.requestPermission().catch(() => {});
+  }
 
   if (firebaseReady && auth && db) {
     auth.onAuthStateChanged(async (user) => {
@@ -1721,9 +1726,6 @@ function initApp() {
 }
 
 if (typeof document !== "undefined") {
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initApp);
-  } else {
-    initApp();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initApp);
+  else initApp();
   }
-                                                                     }
