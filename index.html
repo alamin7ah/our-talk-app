@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#f5faff" id="metaThemeColor" />
+  <meta name="theme-color" content="#f3f9ff" id="metaThemeColor" />
   <title>Duo Talk</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -14,22 +14,55 @@
 <body>
   <div id="toastBanner" class="toast-banner hidden"></div>
 
+  <!-- Alert Notification Banner with Reply / Call / View -->
+  <div id="alertBanner" class="alert-banner hidden">
+    <div class="alert-banner-top">
+      <strong id="alertBannerTitle">Duo Talk Alert</strong>
+      <small id="alertBannerBody">Incoming message</small>
+    </div>
+    <div class="alert-banner-actions">
+      <button type="button" class="alert-act-btn" id="alertReplyBtn">Reply</button>
+      <button type="button" class="alert-act-btn" id="alertCallBtn">Call</button>
+      <button type="button" class="alert-act-btn primary" id="alertViewBtn">View</button>
+      <button type="button" class="alert-dismiss-btn" id="alertDismissBtn">✕</button>
+    </div>
+  </div>
+
   <div class="app-shell">
-    <!-- Top Bar: Profile/Me Avatar on Left + Action Buttons -->
+    <!-- Top Header -->
     <header class="app-header">
-      <div class="header-left-group">
-        <button type="button" class="header-profile-btn" id="openProfileSettingsBtn" title="Profile & Settings">
-          <span class="header-av-circle" id="headerProfileAvatar">A</span>
-          <span class="header-brand-mini"><strong>Duo</strong><em>Talk</em></span>
-        </button>
+      <div class="brand-left" id="brandHomeBtn">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="38" height="38">
+            <defs>
+              <linearGradient id="dtGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#19d3ff" />
+                <stop offset="100%" stop-color="#0b67ff" />
+              </linearGradient>
+            </defs>
+            <path d="M12 14 L32 34" stroke="url(#dtGrad)" stroke-width="6.5" stroke-linecap="round" />
+            <path d="M32 14 L12 34" stroke="url(#dtGrad)" stroke-width="6.5" stroke-linecap="round" />
+            <circle cx="35" cy="34" r="8" fill="#0d6efd" stroke="#ffffff" stroke-width="2" />
+            <circle cx="32.5" cy="34" r="1.2" fill="#fff" />
+            <circle cx="35" cy="34" r="1.2" fill="#fff" />
+            <circle cx="37.5" cy="34" r="1.2" fill="#fff" />
+          </svg>
+        </div>
+        <div class="brand-title"><span>Duo</span> <em>Talk</em></div>
       </div>
 
       <div class="header-actions" id="mainHeaderActions">
         <button type="button" class="icon-circle-btn" id="headerCallBtn" title="Call">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 006.6 6.6l2.2-2.2a1 1 0 011-.24c1.12.37 2.33.57 3.57.57a1 1 0 011 1V20a1 1 0 01-1 1C10.85 21 3 13.15 3 3a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.45.57 3.57a1 1 0 01-.25 1L6.6 10.8z"/></svg>
         </button>
-        <button type="button" class="icon-circle-btn" id="openSearchBtn" title="Search User">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <button type="button" class="icon-circle-btn" id="openSearchBtn" title="Find People">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+        </button>
+      </div>
+
+      <div class="header-actions hidden" id="settingsHeaderActions">
+        <button type="button" class="icon-circle-btn" id="openSettingsModalBtn" title="Settings">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l-.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
         </button>
       </div>
     </header>
@@ -37,9 +70,9 @@
     <!-- HOME TAB -->
     <main id="tabHome" class="page-view active">
       <section class="story-strip-card">
-        <button type="button" class="story-item" id="openStoryCreatorBtn">
-          <div class="story-ring add-story" id="myStoryRing">
-            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        <button type="button" class="story-item" id="openStoryStudioBtn">
+          <div class="story-ring add-story">
+            <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
             <i class="story-plus">+</i>
           </div>
           <span class="story-label">Story</span>
@@ -50,7 +83,7 @@
       <div id="homeThreadList" class="thread-list"></div>
 
       <div id="emptyChatsState" class="empty-state-box">
-        <svg viewBox="0 0 180 120" width="150" height="100" class="empty-art">
+        <svg viewBox="0 0 180 120" width="156" height="104" class="empty-art">
           <ellipse cx="95" cy="106" rx="52" ry="8" fill="#dbeafe" />
           <rect x="28" y="18" width="76" height="54" rx="26" fill="#dbeafe" />
           <polygon points="44,68 34,84 58,72" fill="#dbeafe" />
@@ -64,80 +97,72 @@
         <p>Start a conversation with your friends.</p>
       </div>
 
-      <button type="button" class="fab-compose" id="fabNewChatBtn" title="Find Friend / New Chat">
-        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/><path d="M12 7v6M9 10h6"/></svg>
+      <button type="button" class="fab-compose" id="fabNewChatBtn" title="New Chat">
+        <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/><path d="M12 7v6M9 10h6"/></svg>
       </button>
     </main>
 
-    <!-- GROUPS / CONTACTS TAB -->
+    <!-- GROUPS TAB (Create group + open group chat with User IDs) -->
     <main id="tabGroups" class="page-view">
-      <div class="box-menu-card">
-        <button type="button" class="box-menu-row" id="cNewContact">
-          <span class="box-menu-ico">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
-          </span>
-          <span class="box-menu-label">Find / Add by User ID</span>
-          <span class="box-chevron">›</span>
-        </button>
-        <button type="button" class="box-menu-row" id="cEditMyId">
-          <span class="box-menu-ico">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M15 9h3M15 13h3M7 16c.8-1 2.2-1.5 3.5-1.5s2.7.5 3.5 1.5"/></svg>
-          </span>
-          <span class="box-menu-label">Account: <strong id="groupsMyAccountLabel">guest</strong></span>
-          <span class="box-chevron">›</span>
-        </button>
+      <div class="group-create-box">
+        <div class="group-create-head">
+          <strong>Create Group</strong>
+          <button type="button" class="mini-primary-btn" id="openCreateGroupModalBtn">+ New Group</button>
+        </div>
+        <p class="group-helper-txt">Create a group and add members by User ID to chat together.</p>
       </div>
 
-      <div class="section-header-row">
-        <span class="section-heading">Registered Users</span>
+      <div id="groupsListBox" class="contact-card-list"></div>
+
+      <div class="section-header-row" style="margin-top:14px;">
+        <span class="section-heading">Direct Contacts</span>
         <button type="button" class="sort-btn" id="sortStatusBtn" title="Sort by Online">⇅</button>
       </div>
       <div id="contactListBox" class="contact-card-list"></div>
     </main>
 
-    <!-- CALL HISTORY TAB (replaces Notifications) -->
+    <!-- CALL HISTORY TAB -->
     <main id="tabCallHistory" class="page-view">
       <div class="section-header-row">
         <span class="section-heading">Call History</span>
         <button type="button" class="link-mini-btn" id="clearCallHistoryBtn">Clear</button>
       </div>
-      <div id="callHistoryListBox" class="box-menu-card"></div>
+      <div id="callHistoryListBox" class="premium-menu-card"></div>
     </main>
 
-    <!-- FIND FRIEND TAB (replaces Settings in bottom bar; everyone with profile pic shows here) -->
-    <main id="tabFindFriend" class="page-view">
-      <div class="section-header-row">
-        <span class="section-heading">Find Friend • Everyone</span>
-        <input type="text" id="findFriendFilterInput" class="mini-search-pill" placeholder="Search name or @id..." />
+    <!-- FIND PEOPLE TAB (Search by User ID or Phone/Number) -->
+    <main id="tabFindPeople" class="page-view">
+      <div class="find-search-bar-wrap">
+        <input type="text" id="findPeopleInput" class="find-people-input" placeholder="Search by User ID or phone number..." />
       </div>
-      <div id="everyoneAccountsListBox" class="contact-card-list"></div>
+      <div id="findPeopleListBox" class="contact-card-list"></div>
     </main>
 
-    <!-- BOTTOM NAVIGATION BAR (Real crisp icons, straight top/bottom with soft side radius, no Settings here) -->
+    <!-- BOTTOM NAVIGATION: Home | Groups | Call History | Find People -->
     <nav class="bottom-nav" id="mainBottomNav">
       <button type="button" class="nav-item active" data-tab="tabHome">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9.5z"/></svg>
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9.5z"/></svg>
         <span>Home</span>
       </button>
       <button type="button" class="nav-item" data-tab="tabGroups">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
         <span>Groups</span>
       </button>
       <button type="button" class="nav-item" data-tab="tabCallHistory">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72 12.84 12.84 0 00.7 2.81 2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45 12.84 12.84 0 002.81.7A2 2 0 0122 16.92z"/></svg>
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72 12.84 12.84 0 00.7 2.81 2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45 12.84 12.84 0 002.81.7A2 2 0 0122 16.92z"/></svg>
         <span>Call History</span>
       </button>
-      <button type="button" class="nav-item" data-tab="tabFindFriend">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
-        <span>Find Friend</span>
+      <button type="button" class="nav-item" data-tab="tabFindPeople">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+        <span>Find People</span>
       </button>
     </nav>
 
-    <!-- FULL SETTINGS & SUBPAGES SCREEN (Opened from top Profile/Me button) -->
-    <section id="settingsMainScreen" class="overlay-screen hidden">
+    <!-- PROFILE & SETTINGS SCREEN -->
+    <section id="settingsScreen" class="overlay-screen hidden">
       <div class="subpage-topbar">
-        <button type="button" class="back-circle-btn" id="closeSettingsMainBtn">←</button>
-        <h2>Profile &amp; Settings</h2>
+        <button type="button" class="back-circle-btn" id="closeSettingsScreenBtn">←</button>
+        <h2>Settings</h2>
         <div class="spacer-38"></div>
       </div>
 
@@ -145,7 +170,9 @@
         <div class="profile-summary-card" id="openEditProfileCard">
           <div class="profile-avatar-wrap">
             <div class="big-avatar-circle" id="meBigAvatar">A</div>
-            <button type="button" class="avatar-cam-badge" id="meQuickPhotoBtn" title="Change Photo">📷</button>
+            <button type="button" class="avatar-cam-badge" id="meQuickPhotoBtn" title="Change Photo">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            </button>
           </div>
           <div class="profile-summary-meta">
             <div class="profile-name-line">
@@ -158,30 +185,38 @@
           <span class="box-chevron">›</span>
         </div>
 
-        <div class="box-menu-card">
-          <button type="button" class="box-menu-row" data-open-subpage="editProfilePage">
-            <span class="box-menu-ico">👤</span>
-            <span class="box-menu-texts"><strong>Edit Profile</strong><small>Update name, bio, photo &amp; info</small></span>
+        <div class="premium-menu-card">
+          <button type="button" class="premium-menu-row" data-open-subpage="editProfilePage">
+            <span class="prem-ico-box">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            </span>
+            <span class="prem-menu-texts"><strong>Edit Profile</strong><small>Update your information &amp; photo</small></span>
             <span class="box-chevron">›</span>
           </button>
-          <button type="button" class="box-menu-row" data-open-subpage="privacyPage">
-            <span class="box-menu-ico">🛡️</span>
-            <span class="box-menu-texts"><strong>Privacy &amp; Security</strong><small>Online status &amp; call controls</small></span>
+
+          <button type="button" class="premium-menu-row" data-open-subpage="privacyPage">
+            <span class="prem-ico-box">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </span>
+            <span class="prem-menu-texts"><strong>Privacy &amp; Security</strong><small>Manage your privacy &amp; calls</small></span>
             <span class="box-chevron">›</span>
           </button>
-          <button type="button" class="box-menu-row" data-open-subpage="appearancePage">
-            <span class="box-menu-ico">🎨</span>
-            <span class="box-menu-texts"><strong>Appearance &amp; Theme</strong><small id="themeSyncStatusLabel">Follows system theme automatically</small></span>
-            <span class="box-chevron">›</span>
-          </button>
-          <button type="button" class="box-menu-row" data-open-subpage="chatDataPage">
-            <span class="box-menu-ico">🗑️</span>
-            <span class="box-menu-texts"><strong>Chat History &amp; Storage</strong><small>Delete chat history anytime</small></span>
-            <span class="box-chevron">›</span>
-          </button>
-          <button type="button" class="box-menu-row" data-open-subpage="aboutPage">
-            <span class="box-menu-ico">ℹ️</span>
-            <span class="box-menu-texts"><strong>About Duo Talk</strong><small>App icon, version &amp; details</small></span>
+
+          <div class="toggle-row">
+            <div class="row-with-ico">
+              <span class="prem-ico-box">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+              </span>
+              <div><strong>Dark Theme</strong><small id="themeModeHint">Light theme by default</small></div>
+            </div>
+            <input type="checkbox" id="darkThemeSwitch" class="ios-switch" />
+          </div>
+
+          <button type="button" class="premium-menu-row" data-open-subpage="aboutPage">
+            <span class="prem-ico-box">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            </span>
+            <span class="prem-menu-texts"><strong>About Duo Talk</strong><small>App version, ringtone &amp; info</small></span>
             <span class="box-chevron">›</span>
           </button>
         </div>
@@ -190,7 +225,7 @@
       </div>
     </section>
 
-    <!-- SUBPAGE DETAIL SCREEN -->
+    <!-- SUBPAGE OVERLAY -->
     <section id="subPageScreen" class="overlay-screen hidden">
       <div class="subpage-topbar">
         <button type="button" class="back-circle-btn" id="closeSubPageBtn">←</button>
@@ -198,11 +233,11 @@
         <div class="spacer-38"></div>
       </div>
 
-      <div id="subPageBody" class="subpage-scroll">
+      <div class="subpage-scroll">
         <div id="page_editProfilePage" class="subpage-panel hidden">
           <div class="edit-avatar-center">
             <div class="big-avatar-circle large" id="editProfileAvatarPreview">A</div>
-            <button type="button" class="change-photo-pill" id="changePhotoBtn">Choose from Gallery</button>
+            <button type="button" class="change-photo-pill" id="changePhotoBtn">Change Photo</button>
             <input type="file" id="galleryPhotoInput" accept="image/*" class="hidden" />
           </div>
 
@@ -223,28 +258,17 @@
           </div>
 
           <div class="field-group">
+            <label>Phone Number (for Find People search)</label>
+            <div class="pill-input-box">
+              <input type="tel" id="epPhone" placeholder="+8801XXXXXXXXX" />
+            </div>
+          </div>
+
+          <div class="field-group">
             <label>Bio</label>
             <div class="pill-input-box textarea-box">
               <textarea id="epBio" rows="2" maxlength="150" placeholder="Hello! I'm using Duo Talk"></textarea>
               <span class="char-counter bottom-right" id="epBioCount">0/150</span>
-            </div>
-          </div>
-
-          <div class="field-group">
-            <label>Gender</label>
-            <div class="pill-input-box">
-              <select id="epGender">
-                <option value="Male">Male</option>
-                <option value="Female">Female</option>
-                <option value="Other">Other</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="field-group">
-            <label>Date of Birth</label>
-            <div class="pill-input-box">
-              <input type="text" id="epDob" placeholder="Jan 1, 2000" />
             </div>
           </div>
 
@@ -259,114 +283,97 @@
         </div>
 
         <div id="page_privacyPage" class="subpage-panel hidden">
-          <div class="box-menu-card">
+          <div class="premium-menu-card">
             <div class="toggle-row">
-              <div><strong>Show Online Status</strong><small>Let other users see your online dot</small></div>
+              <div><strong>Online Status</strong><small>Show when you are online</small></div>
               <input type="checkbox" id="optShowOnline" class="ios-switch" checked />
             </div>
             <div class="toggle-row">
-              <div><strong>Allow Voice Calls</strong><small>Receive live voice calls</small></div>
-              <input type="checkbox" id="optAllowCalls" class="ios-switch" checked />
+              <div><strong>Ringtone &amp; Message Sound</strong><small>Play sound on incoming call and message</small></div>
+              <input type="checkbox" id="optSoundAlerts" class="ios-switch" checked />
             </div>
           </div>
           <button type="button" class="primary-gradient-btn save-sticky-btn" id="savePrivacyBtn">Save Changes</button>
         </div>
 
-        <div id="page_appearancePage" class="subpage-panel hidden">
-          <div class="box-menu-card">
-            <div class="toggle-row">
-              <div><strong>Follow Device / System Theme</strong><small>Auto dark/light mode with phone &amp; status bar</small></div>
-              <input type="checkbox" id="optFollowSystemTheme" class="ios-switch" checked />
-            </div>
-            <div class="toggle-row">
-              <div><strong>Manual Dark Mode</strong><small>Used when system sync is off</small></div>
-              <input type="checkbox" id="optManualDarkMode" class="ios-switch" />
-            </div>
-          </div>
-          <button type="button" class="primary-gradient-btn save-sticky-btn" id="saveAppearanceBtn">Save Changes</button>
-        </div>
-
-        <div id="page_chatDataPage" class="subpage-panel hidden">
-          <div class="box-menu-card">
-            <div class="toggle-row">
-              <div><strong>Delete Active Chat History</strong><small>Clears messages in current room</small></div>
-              <button type="button" class="danger-mini-btn" id="deleteActiveChatHistoryBtn">Delete</button>
-            </div>
-            <div class="toggle-row">
-              <div><strong>Delete All Chat History</strong><small>Clears all local chats</small></div>
-              <button type="button" class="danger-mini-btn" id="deleteAllChatHistoryBtn">Delete All</button>
-            </div>
-          </div>
-        </div>
-
         <div id="page_aboutPage" class="subpage-panel hidden">
           <div class="info-card-block">
-            <div class="about-brand-row">
-              <img src="icon.png" alt="Duo Talk Icon" class="about-app-icon" onerror="this.style.display='none'" />
-              <div>
-                <h3>Duo Talk</h3>
-                <p>Chat • Voice Call • Stories</p>
-              </div>
-            </div>
-            <p style="margin-top:10px;">Built with Firebase &amp; PeerJS. Profile photos uploaded here appear across Find Friend and chats.</p>
+            <h3>Duo Talk</h3>
+            <p>Chat • Voice Call • Stories • Groups</p>
+            <p style="margin-top:6px;">Real-time messaging and peer-to-peer voice calls powered by Firebase &amp; PeerJS.</p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- STORY CREATOR & VIEWER OVERLAY -->
-    <section id="storyScreen" class="overlay-screen hidden">
+    <!-- STORY STUDIO SCREEN (Text, Music, Collage, Templates + Gallery pick & Apply) -->
+    <section id="storyStudioScreen" class="overlay-screen hidden">
       <div class="subpage-topbar">
-        <button type="button" class="back-circle-btn" id="closeStoryScreenBtn">←</button>
-        <h2 id="storyScreenTitle">Share a Story</h2>
-        <div class="spacer-38"></div>
+        <button type="button" class="close-x-btn" id="closeStoryStudioBtn">✕</button>
+        <h2>Create story</h2>
+        <button type="button" class="icon-circle-btn" id="storyApplyBtn" title="Apply Story">✓</button>
+      </div>
+
+      <div class="story-tools-strip">
+        <button type="button" class="story-tool-card active" data-stool="text"><strong>Aa</strong><span>Text</span></button>
+        <button type="button" class="story-tool-card" data-stool="music"><strong>♪</strong><span>Music</span></button>
+        <button type="button" class="story-tool-card" data-stool="collage"><strong>⊞</strong><span>Collage</span></button>
+        <button type="button" class="story-tool-card" data-stool="templates"><strong>❐</strong><span>Templates</span></button>
+      </div>
+
+      <div class="gallery-bar-row">
+        <button type="button" class="gallery-picker-trigger" id="openStoryGalleryBtn">Gallery ▾</button>
+        <button type="button" class="select-multi-pill" id="toggleMultiSelectStoryBtn">Select multiple</button>
+        <input type="file" id="storyGalleryInput" accept="image/*,video/*" multiple class="hidden" />
       </div>
 
       <div class="subpage-scroll">
-        <div class="story-type-tabs">
-          <button type="button" class="story-type-btn active" data-stype="text">Text</button>
-          <button type="button" class="story-type-btn" data-stype="image">Picture</button>
-          <button type="button" class="story-type-btn" data-stype="video">Video</button>
+        <div id="storyActiveOptionsBox" class="story-options-card"></div>
+
+        <div class="story-canvas-preview" id="storyCanvasPreview">
+          <img id="storyPreviewImage" class="story-media-el hidden" alt="Story media" />
+          <video id="storyPreviewVideo" class="story-media-el hidden" controls playsinline></video>
+          <div id="storyTextOverlay" class="story-text-overlay">Your story text</div>
+          <div id="storyMusicBadge" class="story-music-tag hidden">♪ Soft Melody</div>
         </div>
 
-        <input type="file" id="storyMediaFileInput" accept="image/*,video/*" class="hidden" />
-
-        <div id="storyComposerBox" class="box-menu-card story-composer-pad">
-          <div id="storyMediaPreviewWrap" class="story-preview-wrap hidden">
-            <img id="storyPreviewImg" class="story-preview-media hidden" alt="Story preview" />
-            <video id="storyPreviewVideo" class="story-preview-media hidden" controls playsinline></video>
-          </div>
-
-          <button type="button" class="secondary-outline-pill full-w hidden" id="pickStoryGalleryBtn">
-            Select Picture / Video from Gallery
-          </button>
-
-          <div class="field-group" style="margin-top:12px;">
-            <label>Story Caption / Text</label>
-            <div class="pill-input-box">
-              <input type="text" id="storyCaptionInput" placeholder="Write something for your story..." />
-            </div>
-          </div>
-
-          <button type="button" class="primary-gradient-btn" id="publishStoryBtn">Post Story</button>
-        </div>
-
-        <div id="storyViewerCard" class="story-viewer-card hidden">
-          <div class="story-viewer-head">
-            <strong id="storyViewerAuthor">User</strong>
-            <span id="storyViewerTime">Just now</span>
-          </div>
-          <div id="storyViewerContent" class="story-viewer-body"></div>
-        </div>
+        <button type="button" class="primary-gradient-btn" id="applyAndShareStoryBtn">Apply &amp; Share Story</button>
       </div>
     </section>
 
-    <!-- CHAT ROOM SCREEN (Messenger/WhatsApp style bubbles, swipe-to-reply, edit 15m, delete for me/everyone, forward) -->
+    <!-- STORY VIEWER MODAL -->
+    <section id="storyViewScreen" class="overlay-screen hidden">
+      <div class="subpage-topbar">
+        <button type="button" class="back-circle-btn" id="closeStoryViewBtn">←</button>
+        <h2 id="storyViewHeaderTitle">Story</h2>
+        <div class="spacer-38"></div>
+      </div>
+      <div class="subpage-scroll" id="storyViewBody"></div>
+    </section>
+
+    <!-- CREATE GROUP MODAL -->
+    <div id="createGroupModal" class="sheet-backdrop hidden">
+      <div class="sheet-card">
+        <div class="sheet-title">Create New Group</div>
+        <div class="field-group">
+          <label>Group Name</label>
+          <div class="pill-input-box"><input type="text" id="newGroupNameInput" placeholder="Friends Squad" /></div>
+        </div>
+        <div class="field-group">
+          <label>Member User IDs (comma separated)</label>
+          <div class="pill-input-box"><input type="text" id="newGroupMembersInput" placeholder="roni_123, alamin62" /></div>
+        </div>
+        <button type="button" class="primary-gradient-btn" id="confirmCreateGroupBtn">Create Group</button>
+        <button type="button" class="sheet-btn cancel" id="cancelCreateGroupBtn">Cancel</button>
+      </div>
+    </div>
+
+    <!-- CHAT ROOM SCREEN -->
     <section id="chatScreen" class="overlay-screen hidden">
       <div class="chat-top-header">
         <button type="button" class="back-circle-btn" id="backFromChatBtn">←</button>
         <div class="chat-peer-avatar" id="chatPeerAvatar">R</div>
-        <div class="chat-peer-meta">
+        <div class="chat-peer-meta" id="chatPeerHeaderClickable">
           <div id="activeChatName">Ronj</div>
           <small id="activeChatSub">@roni_123 • Online</small>
         </div>
@@ -374,39 +381,28 @@
           <button type="button" class="icon-circle-btn" id="chatAudioCallBtn" title="Audio Call">
             <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 006.6 6.6l2.2-2.2a1 1 0 011-.24c1.12.37 2.33.57 3.57.57a1 1 0 011 1V20a1 1 0 01-1 1C10.85 21 3 13.15 3 3a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.45.57 3.57a1 1 0 01-.25 1L6.6 10.8z"/></svg>
           </button>
-          <button type="button" class="icon-circle-btn" id="openChatSettingsBtn" title="Chat Options">⋮</button>
+          <button type="button" class="icon-circle-btn" id="openChatSettingsBtn" title="Chat Settings">⋮</button>
         </div>
       </div>
 
       <div id="chatMessagesArea" class="chat-messages-area"></div>
 
-      <!-- Reply Preview Bar -->
-      <div id="replyPreviewBar" class="reply-preview-bar hidden">
+      <div id="replyBar" class="reply-preview-bar hidden">
         <div class="reply-preview-texts">
-          <strong id="replyTargetSender">Replying to</strong>
-          <span id="replyTargetText">Message preview</span>
+          <strong id="replySenderLabel">Replying</strong>
+          <span id="replyTextLabel"></span>
         </div>
         <button type="button" class="close-mini-x" id="cancelReplyBtn">✕</button>
       </div>
 
-      <!-- Edit Message Bar (within 15 minutes) -->
-      <div id="editMsgBar" class="reply-preview-bar hidden">
-        <div class="reply-preview-texts">
-          <strong>Editing message (within 15 min)</strong>
-          <input type="text" id="editMsgInput" class="inline-edit-input" />
-        </div>
-        <button type="button" class="save-mini-check" id="confirmEditMsgBtn">✓</button>
-        <button type="button" class="close-mini-x" id="cancelEditMsgBtn">✕</button>
-      </div>
-
-      <!-- Messenger-style Voice Recorder Bar (appears on mic tap) -->
+      <!-- Messenger Voice Recorder Bar -->
       <div id="messengerVoiceBar" class="mv-recorder-bar hidden">
-        <button type="button" class="mv-trash-btn" id="mvDiscardBtn" title="Discard">
+        <button type="button" class="mv-trash-btn" id="mvDiscardBtn" title="Delete Recording">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
         </button>
         <div class="mv-pill">
-          <button type="button" class="mv-pause-circle" id="mvStopRecordBtn" title="Stop Recording">❚❚</button>
-          <div class="mv-wave-anim" id="mvWaveAnim">
+          <button type="button" class="mv-pause-circle" id="mvPauseBtn" title="Pause/Resume">❚❚</button>
+          <div class="mv-wave-anim">
             <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
           </div>
           <span class="mv-timer-txt" id="mvTimerLabel">0:00</span>
@@ -414,87 +410,84 @@
         <button type="button" class="mv-send-arrow" id="mvSendBtn" title="Send Voice">➤</button>
       </div>
 
-      <!-- Standard Composer with crisp Messenger-style icons (no cartoon emojis) -->
+      <!-- Premium Sticker / Voice / Photo Composer -->
       <div class="chat-composer-bar" id="standardComposerBar">
-        <button type="button" class="comp-ico-btn" id="stickerQuickBtn" title="Sticker">
-          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="15" cy="10" r="1" fill="currentColor"/><path d="M8.5 14.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2" stroke-linecap="round"/></svg>
+        <button type="button" class="comp-ico-btn" id="stickerBtn" title="Sticker">
+          <svg viewBox="0 0 22 22" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="8.5"/><circle cx="8.2" cy="9.2" r="1.1" fill="currentColor"/><circle cx="13.8" cy="9.2" r="1.1" fill="currentColor"/><path d="M7.8 13.5c.9 1.3 2 1.9 3.2 1.9s2.3-.6 3.2-1.9" stroke-linecap="round"/></svg>
         </button>
         <button type="button" class="comp-ico-btn" id="voiceRecordBtn" title="Voice Message">
-          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0"/><line x1="12" y1="18" x2="12" y2="21"/><line x1="9" y1="21" x2="15" y2="21"/></svg>
+          <svg viewBox="0 0 22 22" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="8.2" y="2.8" width="5.6" height="10.2" rx="2.8"/><path d="M4.8 10.5a6.2 6.2 0 0012.4 0"/><line x1="11" y1="16.7" x2="11" y2="19.5"/><line x1="8.2" y1="19.5" x2="13.8" y2="19.5"/></svg>
         </button>
-        <button type="button" class="comp-ico-btn" id="photoAttachBtn" title="Send Picture">
-          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="M21 16l-5-5-6 6-2-2-5 5"/></svg>
+        <button type="button" class="comp-ico-btn" id="photoAttachBtn" title="Photo">
+          <svg viewBox="0 0 22 22" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2.8" y="3.8" width="16.4" height="14.4" rx="2.2"/><circle cx="8" cy="8.5" r="1.4"/><path d="M19.2 14.8l-4.5-4.5-5.5 5.5-2-2-4.4 4.4"/></svg>
         </button>
         <input type="file" id="chatPhotoInput" accept="image/*" class="hidden" />
-        <input type="text" id="chatTextInput" class="chat-text-pill" placeholder="Aa" />
+        <input type="text" id="chatTextInput" class="chat-text-pill" placeholder="Type a message..." />
         <button type="button" class="send-circle-btn" id="sendTextBtn" title="Send">➤</button>
       </div>
     </section>
 
-    <!-- MESSAGE ACTION SHEET (Delete for me, Delete for everyone, Edit <15m, Forward, Reply) -->
-    <div id="msgActionSheet" class="sheet-backdrop hidden">
+    <!-- LONG-PRESS MESSAGE ACTION SHEET (1s hold -> Delete for me / Delete for everyone / Forward) -->
+    <div id="msgLongPressSheet" class="sheet-backdrop hidden">
       <div class="sheet-card">
-        <div class="sheet-title" id="msgActionSheetTitle">Message Options</div>
-        <button type="button" class="sheet-btn" id="actReplyMsgBtn">Reply</button>
-        <button type="button" class="sheet-btn" id="actEditMsgBtn">Edit Message (within 15 min)</button>
-        <button type="button" class="sheet-btn" id="actForwardMsgBtn">Forward Message</button>
-        <button type="button" class="sheet-btn" id="actDeleteForMeBtn">Delete for Me</button>
-        <button type="button" class="sheet-btn danger" id="actDeleteForEveryoneBtn">Delete for Everyone</button>
-        <button type="button" class="sheet-btn cancel" id="closeMsgActionSheetBtn">Cancel</button>
+        <div class="sheet-title">Message Actions</div>
+        <button type="button" class="sheet-btn" id="lpDeleteForMeBtn">Delete for me</button>
+        <button type="button" class="sheet-btn danger" id="lpDeleteForEveryoneBtn">Delete for everyone</button>
+        <button type="button" class="sheet-btn" id="lpForwardBtn">Forward</button>
+        <button type="button" class="sheet-btn cancel" id="lpCancelBtn">Cancel</button>
       </div>
     </div>
 
-    <!-- FORWARD PICKER SHEET -->
-    <div id="forwardPickerSheet" class="sheet-backdrop hidden">
+    <!-- FORWARD PICKER -->
+    <div id="forwardModal" class="sheet-backdrop hidden">
       <div class="sheet-card">
-        <div class="sheet-title">Forward to User</div>
-        <div id="forwardUserList" class="forward-list"></div>
-        <button type="button" class="sheet-btn cancel" id="closeForwardSheetBtn">Cancel</button>
+        <div class="sheet-title">Forward to</div>
+        <div id="forwardTargetsBox" class="forward-list"></div>
+        <button type="button" class="sheet-btn cancel" id="closeForwardModalBtn">Cancel</button>
       </div>
     </div>
 
-    <!-- CHAT OPTIONS DRAWER/SCREEN -->
+    <!-- CHAT SETTINGS SCREEN -->
     <section id="chatSettingsScreen" class="overlay-screen hidden">
       <div class="subpage-topbar">
-        <button type="button" class="back-circle-btn" id="backFromSettingsBtn">←</button>
-        <h2>Chat Options</h2>
+        <button type="button" class="back-circle-btn" id="backFromChatSettingsBtn">←</button>
+        <h2>Chat Settings</h2>
         <div class="spacer-38"></div>
       </div>
       <div class="subpage-scroll">
-        <div class="box-menu-card">
+        <div class="premium-menu-card">
           <div class="peer-summary-row">
-            <div class="peer-big-av" id="settingsAvatar">R</div>
+            <div class="peer-big-av" id="csAvatar">R</div>
             <div>
-              <strong id="settingsPeerName">Ronj</strong>
-              <small id="settingsPeerHandle">@roni_123</small>
+              <strong id="csPeerName">Ronj</strong>
+              <small id="csPeerHandle">@roni_123</small>
             </div>
           </div>
-          <button type="button" class="box-menu-row" id="clearHistoryBtn">
-            <span class="box-menu-ico">🗑️</span>
-            <span class="box-menu-label danger-txt">Delete Chat History</span>
+          <button type="button" class="premium-menu-row" id="csClearHistoryBtn">
+            <span class="prem-ico-box">🗑️</span>
+            <span class="prem-menu-texts"><strong class="danger-txt">Clear Chat History</strong><small>Remove messages from this chat</small></span>
             <span class="box-chevron">›</span>
           </button>
         </div>
       </div>
     </section>
 
-    <!-- SEARCH USER SCREEN -->
+    <!-- SEARCH MODAL SCREEN -->
     <section id="searchScreen" class="overlay-screen hidden">
       <div class="subpage-topbar">
         <button type="button" class="back-circle-btn" id="closeSearchBtn">←</button>
-        <input type="text" id="globalSearchInput" class="search-top-input" placeholder="Search User ID or Name..." />
+        <input type="text" id="globalSearchInput" class="search-top-input" placeholder="Search User ID or number..." />
       </div>
       <div id="searchResultsBox" class="subpage-scroll"></div>
     </section>
 
-    <!-- AUDIO / INCOMING CALL SCREEN (Mute/Unmute icon toggle + Speaker highlight) -->
+    <!-- CALL SCREEN (Calling... when offline, Ringing... when online, Timer after answer) -->
     <section id="callModal" class="call-overlay hidden">
       <div class="call-top-brand">
-        <img src="icon.png" alt="Duo Talk" class="call-brand-icon" onerror="this.style.display='none'" />
         <strong>Duo</strong> <em>Talk</em>
       </div>
 
-      <div class="call-badge-pill" id="callStatusBadge">Voice Call</div>
+      <div class="call-badge-pill" id="callPhaseBadge">Calling...</div>
 
       <div class="call-pulse-ring">
         <div class="call-avatar-circle" id="callPeerAvatar">R</div>
@@ -503,36 +496,34 @@
       <h2 id="callPeerName" class="call-peer-title">Ronj</h2>
       <div id="callPeerHandle" class="call-peer-sub">@roni_123</div>
 
-      <div class="call-timer-pill">
+      <div class="call-timer-pill hidden" id="callTimerWrap">
         <span class="blue-dot">●</span>
         <span id="callTimerLabel">00:00</span>
       </div>
 
-      <div id="incomingCallPromptRow" class="incoming-prompt-row hidden">
-        <button type="button" class="accept-call-pill" id="acceptIncomingCallBtn">Accept Call</button>
-        <button type="button" class="decline-call-pill" id="declineIncomingCallBtn">Decline</button>
+      <div id="incomingCallControls" class="incoming-row hidden">
+        <button type="button" class="accept-btn" id="acceptCallBtn">Answer</button>
+        <button type="button" class="decline-btn" id="declineCallBtn">Decline</button>
       </div>
 
-      <div class="call-controls-row-3">
+      <div class="call-controls-row">
         <button type="button" class="call-action-item" id="muteMicBtn">
-          <span class="call-round-btn" id="muteIconWrap">
-            <!-- Unmuted Mic SVG -->
-            <svg id="micOnSvg" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0"/><line x1="12" y1="18" x2="12" y2="21"/></svg>
-            <!-- Muted Mic SVG -->
-            <svg id="micOffSvg" class="hidden" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><line x1="2" y1="2" x2="22" y2="22"/><path d="M9 9v3a3 3 0 005.12 2.12M15 9.34V5a3 3 0 00-5.94-.6"/><path d="M17 16.95A7 7 0 015 12v-2m14 0v2a7 7 0 01-.11 1.23"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+          <span class="call-round-btn" id="muteBtnCircle">
+            <svg id="svgMicActive" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0"/><line x1="12" y1="18" x2="12" y2="21"/></svg>
+            <svg id="svgMicMuted" class="hidden" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><line x1="2" y1="2" x2="22" y2="22"/><path d="M9 9v3a3 3 0 005.12 2.12M15 9.34V5a3 3 0 00-5.94-.6"/><path d="M17 16.95A7 7 0 015 12v-2m14 0v2a7 7 0 01-.11 1.23"/></svg>
           </span>
-          <small id="muteMicLabel">Mute</small>
+          <small id="muteLabel">Mute</small>
         </button>
 
-        <button type="button" class="call-action-item" id="speakerToggleBtn">
-          <span class="call-round-btn" id="speakerRoundBtn">
+        <button type="button" class="call-action-item" id="speakerBtn">
+          <span class="call-round-btn" id="speakerBtnCircle">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 010 7.07"/><path d="M19.07 4.93a10 10 0 010 14.14"/></svg>
           </span>
-          <small id="speakerStateLabel">Speaker</small>
+          <small id="speakerLabel">Speaker</small>
         </button>
 
         <button type="button" class="call-action-item" id="endCallBtn">
-          <span class="call-round-btn hangup-circle-btn">
+          <span class="call-round-btn hangup-btn">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 006.6 6.6l2.2-2.2a1 1 0 011-.24c1.12.37 2.33.57 3.57.57a1 1 0 011 1V20a1 1 0 01-1 1C10.85 21 3 13.15 3 3a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.45.57 3.57a1 1 0 01-.25 1L6.6 10.8z"/></svg>
           </span>
           <small>End</small>
@@ -546,10 +537,23 @@
     <section id="authScreen" class="auth-overlay">
       <div class="auth-brand-top">
         <div class="auth-logo-card">
-          <img src="icon.png" alt="Duo Talk" class="auth-app-icon-img" onerror="this.style.display='none'" />
+          <svg viewBox="0 0 80 80" width="68" height="68">
+            <defs>
+              <linearGradient id="authGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#19d3ff" />
+                <stop offset="100%" stop-color="#0a5cff" />
+              </linearGradient>
+            </defs>
+            <path d="M20 22 L54 56" stroke="url(#authGrad)" stroke-width="11" stroke-linecap="round" />
+            <path d="M54 22 L20 56" stroke="url(#authGrad)" stroke-width="11" stroke-linecap="round" />
+            <circle cx="58" cy="56" r="14" fill="#0d6efd" stroke="#ffffff" stroke-width="3" />
+            <circle cx="53.5" cy="56" r="2" fill="#fff" />
+            <circle cx="58" cy="56" r="2" fill="#fff" />
+            <circle cx="62.5" cy="56" r="2" fill="#fff" />
+          </svg>
         </div>
         <h1 class="auth-brand-name"><span>Duo</span> <em>Talk</em></h1>
-        <div class="auth-tagline">Chat • Voice Call • Stories</div>
+        <div class="auth-tagline">Chat • Voice Call • Video Call</div>
       </div>
 
       <div id="loginCard" class="auth-glass-card">
@@ -569,7 +573,7 @@
       <button type="button" class="secondary-outline-pill" id="switchToSignupBtn">Create New Account</button>
 
       <div id="signupCard" class="auth-glass-card hidden">
-        <p class="signup-hint">Choose a unique <strong>User ID</strong>, <strong>Email</strong>, and <strong>Password</strong> (min 6 chars).</p>
+        <p class="signup-hint">Choose a unique <strong>User ID</strong>, <strong>Email</strong>, and <strong>Password</strong> (at least 6 characters).</p>
         <label class="auth-field-lbl">Display Name</label>
         <div class="auth-pill-field"><input type="text" id="signupNameInput" placeholder="Alamin Ahmed" /></div>
         <label class="auth-field-lbl">Email Address</label>
@@ -593,4 +597,4 @@
 
   <script src="app.js"></script>
 </body>
-</html>
+      </html>
