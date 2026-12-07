@@ -1,4 +1,4 @@
-are const firebaseConfig = {
+const firebaseConfig = {
   apiKey: "AIzaSyAQEKQRnBsBWdaQ72dy0o325mMGdfwO8t4",
   authDomain: "duo-talks.firebaseapp.com",
   projectId: "duo-talks",
