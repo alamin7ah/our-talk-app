@@ -46,13 +46,17 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Add microphone permission to AndroidManifest
+      - name: Apply permissions and custom MainActivity
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           if [ -f "$MANIFEST" ]; then
             if ! grep -q "RECORD_AUDIO" "$MANIFEST"; then
               sed -i 's/<application/<uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>\n\n    <application/' "$MANIFEST"
             fi
+          fi
+          if [ -f "MainActivity.java" ]; then
+            mkdir -p android/app/src/main/java/com/alamin7ah/duotalk
+            cp MainActivity.java android/app/src/main/java/com/alamin7ah/duotalk/MainActivity.java
           fi
 
       - name: Build Debug APK
