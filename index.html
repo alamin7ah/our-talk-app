@@ -966,7 +966,7 @@
     </div>
   </div>
 
-  <!-- 1. AUTH, LIGHT/NIGHT THEME & BACK GUARD MODULE -->
+  <!-- 1. AUTH, EDGE-TO-EDGE LIGHT/NIGHT STATUS BAR & BACK GUARD MODULE -->
   <script>
     (function () {
       const firebaseConfig = {
@@ -997,13 +997,28 @@
       let homeExitCount = 0;
       let presenceHeartbeatTimer = null;
 
-      function applyAppTheme(isNight) {
-        document.body.classList.toggle("dark-mode", Boolean(isNight));
+      function syncNativeStatusBar(isNight) {
+        const bgColor = isNight ? "#0b1322" : "#f5faff";
         const meta = $("metaThemeColor");
-        if (meta) meta.setAttribute("content", isNight ? "#0b1322" : "#f5faff");
-        try { localStorage.setItem("duotalk_night_mode", isNight ? "1" : "0"); } catch {}
-        if ($("quickLightNightSwitch")) $("quickLightNightSwitch").checked = Boolean(isNight);
-        if ($("quickThemeTitle")) $("quickThemeTitle").textContent = isNight ? "Night Mode" : "Light Mode";
+        if (meta) meta.setAttribute("content", bgColor);
+
+        try {
+          const cap = window.Capacitor;
+          if (cap && cap.Plugins && cap.Plugins.StatusBar) {
+            cap.Plugins.StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {});
+            cap.Plugins.StatusBar.setBackgroundColor({ color: bgColor }).catch(() => {});
+            cap.Plugins.StatusBar.setStyle({ style: isNight ? "DARK" : "LIGHT" }).catch(() => {});
+          }
+        } catch {}
+      }
+
+      function applyAppTheme(isNight) {
+        const night = Boolean(isNight);
+        document.body.classList.toggle("dark-mode", night);
+        syncNativeStatusBar(night);
+        try { localStorage.setItem("duotalk_night_mode", night ? "1" : "0"); } catch {}
+        if ($("quickLightNightSwitch")) $("quickLightNightSwitch").checked = night;
+        if ($("quickThemeTitle")) $("quickThemeTitle").textContent = night ? "Night Mode" : "Light Mode";
       }
 
       const savedNight = localStorage.getItem("duotalk_night_mode") === "1";
@@ -1390,7 +1405,7 @@
     })();
   </script>
 
-  <!-- 2. PCM-TO-WAV REAL VOICE CAPTURE, PLAYBACK & LARGE UID COPY ICON MODULE -->
+  <!-- 2. PCM REAL VOICE, DIRECTIONAL SWIPE REPLY, CALL HISTORY & 15 WALLPAPERS MODULE -->
   <script>
     (function () {
       const core = window.DuoCore;
@@ -1407,7 +1422,6 @@
       let onProfilePhotoPickedCallback = null;
       let selectedListMenuUid = "";
 
-      // PCM real audio recorder state
       let pcmAudioCtx = null;
       let pcmStream = null;
       let pcmSource = null;
@@ -1793,7 +1807,6 @@
 
       window.DuoRenderSettingsCounts = renderSettingsCounts;
 
-      // Convert raw PCM Float32 chunks into clean 16-bit WAV Base64
       function encodePcmChunksToWavBase64(chunks, sampleRate) {
         let totalLen = 0;
         for (let i = 0; i < chunks.length; i++) totalLen += chunks[i].length;
@@ -1825,8 +1838,8 @@
         writeStr(8, "WAVE");
         writeStr(12, "fmt ");
         view.setUint32(16, 16, true);
-        view.setUint16(20, 1, true); // PCM
-        view.setUint16(22, 1, true); // Mono
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
         view.setUint32(24, sampleRate, true);
         view.setUint32(28, sampleRate * 2, true);
         view.setUint16(32, 2, true);
@@ -1863,7 +1876,6 @@
         pcmAudioCtx = null;
       }
 
-      // Play the exact real voice recorded by user
       function playVoiceMessage(msg, waveEl, playBtn) {
         const src = msg.audioData || msg.audioBlobUrl;
         if (!src || typeof src !== "string") {
@@ -2943,7 +2955,6 @@
             isVoiceRecording = true;
             isVoicePaused = false;
             voiceSeconds = 0;
-            pendingVoiceBase64 = "";
             $("voiceTimerLabel").textContent = "0:00";
             $("voicePauseBtn").textContent = "❚❚";
 
@@ -2967,7 +2978,6 @@
           isVoiceRecording = false;
           isVoicePaused = false;
           pcmSamples = [];
-          pendingVoiceBase64 = "";
           stopPcmMicrophoneCapture();
           $("messengerVoiceBar").classList.add("hidden");
           $("inboxComposerBar").classList.remove("hidden");
@@ -3560,4 +3570,4 @@
     })();
   </script>
 </body>
-  </html>
+              </html>
