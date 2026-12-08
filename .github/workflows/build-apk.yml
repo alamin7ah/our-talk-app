@@ -2,11 +2,11 @@ name: Build Duo Talk APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ "main" ]
   workflow_dispatch:
 
 jobs:
-  build-android-apk:
+  build:
     runs-on: ubuntu-latest
 
     steps:
@@ -16,46 +16,24 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: "20"
 
       - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
-          java-version: '17'
+          distribution: "temurin"
+          java-version: "17"
 
-      - name: Install Capacitor & Prepare Web Assets
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies and sync Capacitor Android
         run: |
           npm install
-          npm run build
-
-      - name: Add Android Platform & Audio Permissions
-        run: |
-          npx cap add android
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />|' "$MANIFEST"
-          npx cap sync android
-
-      - name: Apply Duo Talk Launcher Icon from icon.png
-        run: |
-          if [ -f "icon.png" ]; then
-            for dir in android/app/src/main/res/mipmap-*; do
-              case "$dir" in
-                *anydpi*)
-                  continue
-                  ;;
-              esac
-              if [ -d "$dir" ]; then
-                cp -f icon.png "$dir/ic_launcher.png"
-                cp -f icon.png "$dir/ic_launcher_round.png"
-                [ -f "$dir/ic_launcher_foreground.png" ] && cp -f icon.png "$dir/ic_launcher_foreground.png"
-              fi
-            done
-            echo "Copied icon.png to dpi mipmap folders"
-          else
-            echo "icon.png not found"
-            exit 1
+          if [ ! -d "android" ]; then
+            npx cap add android
           fi
+          npx cap sync android
 
       - name: Build Debug APK
         run: |
@@ -63,8 +41,8 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Upload Duo Talk APK
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Duo-Talk-APK
+          name: DuoTalk-Debug-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
