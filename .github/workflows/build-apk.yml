@@ -1,4 +1,4 @@
-name: Build Duo Talk APK
+name: Build Duo Talk APK v1.0.2
 
 on:
   push:
@@ -46,33 +46,36 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Apply icon.png, permissions and custom MainActivity
+      - name: Force replace app icon from icon.png and bump version to 1.0.2
         run: |
           if [ -f "icon.png" ]; then
+            rm -rf android/app/src/main/res/mipmap-anydpi-v26
             for dir in android/app/src/main/res/mipmap-*; do
-              case "$dir" in
-                *anydpi*)
-                  continue
-                  ;;
-              esac
               if [ -d "$dir" ]; then
-                rm -f "$dir/ic_launcher.webp" "$dir/ic_launcher_round.webp" "$dir/ic_launcher_foreground.webp"
-                cp icon.png "$dir/ic_launcher.png"
-                cp icon.png "$dir/ic_launcher_round.png"
+                rm -f "$dir/ic_launcher.webp" "$dir/ic_launcher_round.webp" "$dir/ic_launcher_foreground.webp" "$dir/ic_launcher_background.webp" "$dir/ic_launcher.xml" "$dir/ic_launcher_round.xml"
+                cp -f icon.png "$dir/ic_launcher.png"
+                cp -f icon.png "$dir/ic_launcher_round.png"
+                cp -f icon.png "$dir/ic_launcher_foreground.png"
               fi
             done
+          fi
+
+          GRADLE_FILE="android/app/build.gradle"
+          if [ -f "$GRADLE_FILE" ]; then
+            sed -i 's/versionName "[^"]*"/versionName "1.0.2"/' "$GRADLE_FILE"
+            sed -i 's/versionCode [0-9]*/versionCode 3/' "$GRADLE_FILE"
           fi
 
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           if [ -f "$MANIFEST" ]; then
             if ! grep -q "RECORD_AUDIO" "$MANIFEST"; then
-              sed -i 's/<application/<uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>\n\n    <application/' "$MANIFEST"
+              sed -i 's/<application/<uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>\n    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" \/>\n    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" \/>\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" \/>\n\n    <application/' "$MANIFEST"
             fi
           fi
 
           if [ -f "MainActivity.java" ]; then
             mkdir -p android/app/src/main/java/com/alamin7ah/duotalk
-            cp MainActivity.java android/app/src/main/java/com/alamin7ah/duotalk/MainActivity.java
+            cp -f MainActivity.java android/app/src/main/java/com/alamin7ah/duotalk/MainActivity.java
           fi
 
       - name: Build Debug APK
@@ -84,5 +87,5 @@ jobs:
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DuoTalk-Debug-APK
+          name: DuoTalk-Debug-APK-v1.0.2
           path: android/app/build/outputs/apk/debug/app-debug.apk
