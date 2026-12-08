@@ -1,7 +1,7 @@
 {
   "appId": "com.alamin7ah.duotalk",
   "appName": "Duo Talk",
-  "webDir": "public",
+  "webDir": ".",
   "server": {
     "androidScheme": "https"
   }
