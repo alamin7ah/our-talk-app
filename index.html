@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#f5faff" id="metaThemeColor" />
+  <meta name="app-version" content="1.0.1" />
   <title>Duo Talk</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -440,7 +441,7 @@
           <span class="smenu-ico">ⓘ</span>
           <div class="smenu-texts">
             <strong>About Duo Talk</strong>
-            <small>App version, terms &amp; more</small>
+            <small>Version 1.0.1 • Chat, Voice &amp; Video Call</small>
           </div>
           <span class="cs-chevron">›</span>
         </button>
@@ -931,19 +932,6 @@
     </button>
   </section>
 
-  <!-- GALLERY PERMISSION POP-UP -->
-  <div id="galleryPermissionModal" class="modal-backdrop hidden">
-    <div class="permission-popup-card">
-      <div class="perm-icon-badge">📷</div>
-      <h3>Allow Gallery Access?</h3>
-      <p>Duo Talk wants permission to access photos or videos from your gallery so you can send them in chat.</p>
-      <div class="perm-btn-row">
-        <button type="button" class="perm-deny-btn" id="denyGalleryPermBtn">Don't Allow</button>
-        <button type="button" class="perm-allow-btn" id="allowGalleryPermBtn">Allow</button>
-      </div>
-    </div>
-  </div>
-
   <!-- 1-SECOND LONG-PRESS ACTION SHEET -->
   <div id="msgActionSheet" class="modal-backdrop hidden">
     <div class="action-sheet-card">
@@ -966,7 +954,7 @@
     </div>
   </div>
 
-  <!-- 1. AUTH, EDGE-TO-EDGE LIGHT/NIGHT STATUS BAR & BACK GUARD MODULE -->
+  <!-- 1. AUTH, THEME-MATCHED STATUS BAR & BACK GUARD MODULE -->
   <script>
     (function () {
       const firebaseConfig = {
@@ -998,14 +986,14 @@
       let presenceHeartbeatTimer = null;
 
       function syncNativeStatusBar(isNight) {
-        const bgColor = isNight ? "#0b1322" : "#f5faff";
+        const bgColor = isNight ? "#0b1322" : "#ffffff";
         const meta = $("metaThemeColor");
         if (meta) meta.setAttribute("content", bgColor);
 
         try {
           const cap = window.Capacitor;
           if (cap && cap.Plugins && cap.Plugins.StatusBar) {
-            cap.Plugins.StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {});
+            cap.Plugins.StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
             cap.Plugins.StatusBar.setBackgroundColor({ color: bgColor }).catch(() => {});
             cap.Plugins.StatusBar.setStyle({ style: isNight ? "DARK" : "LIGHT" }).catch(() => {});
           }
@@ -1405,7 +1393,7 @@
     })();
   </script>
 
-  <!-- 2. PCM REAL VOICE, DIRECTIONAL SWIPE REPLY, CALL HISTORY & 15 WALLPAPERS MODULE -->
+  <!-- 2. SYSTEM GALLERY PERMISSION, PCM VOICE, CALL LOGS & 15 WALLPAPERS MODULE -->
   <script>
     (function () {
       const core = window.DuoCore;
@@ -1415,7 +1403,6 @@
       let editingMsg = null;
       let longPressTargetMsg = null;
       let forwardingTargetMsg = null;
-      let galleryPermissionGranted = false;
       let unsubscribeActiveRoom = null;
       let unsubscribeCallLogs = null;
       let pendingProfilePhotoDataUrl = "";
@@ -2837,7 +2824,7 @@
           bodyEl.innerHTML = `<div class="panel-card"><strong>Support</strong><p class="panel-muted" style="margin-top:6px;">Need help with User ID, chat, or calling? Contact Duo Talk Support.</p></div>`;
         } else {
           titleEl.textContent = "About Duo Talk";
-          bodyEl.innerHTML = `<div class="panel-card"><strong>Duo Talk</strong><p class="panel-muted" style="margin-top:6px;">Version 1.0 • Chat, Voice Call &amp; Video Call</p></div>`;
+          bodyEl.innerHTML = `<div class="panel-card"><strong>Duo Talk</strong><p class="panel-muted" style="margin-top:6px;">Version 1.0.1 • Chat, Voice Call &amp; Video Call</p></div>`;
         }
 
         $("settingsDetailPage").classList.remove("hidden");
@@ -2891,25 +2878,16 @@
 
       if ($("openStickerBtn")) $("openStickerBtn").addEventListener("click", () => $("stickerPickerTray").classList.toggle("hidden"));
 
+      // Directly open system gallery picker (triggers Android system permission automatically in APK)
       if ($("openPhotoPickerBtn")) {
         $("openPhotoPickerBtn").addEventListener("click", () => {
-          if (!galleryPermissionGranted) $("galleryPermissionModal").classList.remove("hidden");
-          else $("galleryFileInput").click();
+          if ($("galleryFileInput")) {
+            $("galleryFileInput").value = "";
+            $("galleryFileInput").click();
+          }
         });
       }
-      if ($("denyGalleryPermBtn")) {
-        $("denyGalleryPermBtn").addEventListener("click", () => {
-          $("galleryPermissionModal").classList.add("hidden");
-          core.showToast("Gallery permission denied");
-        });
-      }
-      if ($("allowGalleryPermBtn")) {
-        $("allowGalleryPermBtn").addEventListener("click", () => {
-          galleryPermissionGranted = true;
-          $("galleryPermissionModal").classList.add("hidden");
-          $("galleryFileInput").click();
-        });
-      }
+
       if ($("galleryFileInput")) {
         $("galleryFileInput").addEventListener("change", async (e) => {
           const file = e.target.files && e.target.files[0];
@@ -3570,4 +3548,4 @@
     })();
   </script>
 </body>
-              </html>
+  </html>
