@@ -27,9 +27,16 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Install dependencies and sync Capacitor Android
+      - name: Prepare web directory and sync Capacitor Android
         run: |
           npm install
+          mkdir -p www
+          if [ -d "public" ]; then
+            cp -r public/* www/
+          else
+            cp index.html www/
+            [ -f style.css ] && cp style.css www/
+          fi
           if [ ! -d "android" ]; then
             npx cap add android
           fi
