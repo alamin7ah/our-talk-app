@@ -2,599 +2,3562 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#f3f9ff" id="metaThemeColor" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#f5faff" id="metaThemeColor" />
   <title>Duo Talk</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
-  <div id="toastBanner" class="toast-banner hidden"></div>
+  <div id="appToast" class="app-toast hidden"></div>
 
-  <!-- Alert Notification Banner with Reply / Call / View -->
-  <div id="alertBanner" class="alert-banner hidden">
-    <div class="alert-banner-top">
-      <strong id="alertBannerTitle">Duo Talk Alert</strong>
-      <small id="alertBannerBody">Incoming message</small>
-    </div>
-    <div class="alert-banner-actions">
-      <button type="button" class="alert-act-btn" id="alertReplyBtn">Reply</button>
-      <button type="button" class="alert-act-btn" id="alertCallBtn">Call</button>
-      <button type="button" class="alert-act-btn primary" id="alertViewBtn">View</button>
-      <button type="button" class="alert-dismiss-btn" id="alertDismissBtn">✕</button>
-    </div>
-  </div>
+  <!-- AUTH SCREEN -->
+  <section id="authScreen" class="auth-screen">
+    <div class="corner-shadow top-left" aria-hidden="true"></div>
+    <div class="corner-shadow top-right" aria-hidden="true"></div>
+    <div class="corner-shadow bottom-left" aria-hidden="true"></div>
+    <div class="corner-shadow bottom-right" aria-hidden="true"></div>
 
-  <div class="app-shell">
-    <!-- Top Header -->
-    <header class="app-header">
-      <div class="brand-left" id="brandHomeBtn">
-        <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 48 48" width="38" height="38">
+    <div class="auth-main-stack">
+      <div class="auth-brand">
+        <div class="auth-logo-transparent" aria-hidden="true">
+          <svg viewBox="0 0 220 210" width="122" height="116">
             <defs>
-              <linearGradient id="dtGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#19d3ff" />
-                <stop offset="100%" stop-color="#0b67ff" />
+              <linearGradient id="dtSlashGrad" x1="15%" y1="88%" x2="88%" y2="12%">
+                <stop offset="0%" stop-color="#05b8ff" />
+                <stop offset="50%" stop-color="#0962f0" />
+                <stop offset="100%" stop-color="#04cfff" />
               </linearGradient>
+              <linearGradient id="dtTopStrokeGrad" x1="25%" y1="15%" x2="85%" y2="85%">
+                <stop offset="0%" stop-color="#0654e4" />
+                <stop offset="55%" stop-color="#05a8ff" />
+                <stop offset="100%" stop-color="#00dcff" />
+              </linearGradient>
+              <linearGradient id="dtBotStrokeGrad" x1="15%" y1="25%" x2="88%" y2="88%">
+                <stop offset="0%" stop-color="#0650de" />
+                <stop offset="48%" stop-color="#00d5ff" />
+                <stop offset="100%" stop-color="#0869f7" />
+              </linearGradient>
+              <linearGradient id="dtBubbleGrad" x1="18%" y1="10%" x2="88%" y2="92%">
+                <stop offset="0%" stop-color="#1ab3ff" />
+                <stop offset="55%" stop-color="#0964f0" />
+                <stop offset="100%" stop-color="#043cc2" />
+              </linearGradient>
+              <filter id="dtLogoShadow" x="-20%" y="-20%" width="145%" height="145%">
+                <feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#064acb" flood-opacity="0.2" />
+              </filter>
             </defs>
-            <path d="M12 14 L32 34" stroke="url(#dtGrad)" stroke-width="6.5" stroke-linecap="round" />
-            <path d="M32 14 L12 34" stroke="url(#dtGrad)" stroke-width="6.5" stroke-linecap="round" />
-            <circle cx="35" cy="34" r="8" fill="#0d6efd" stroke="#ffffff" stroke-width="2" />
-            <circle cx="32.5" cy="34" r="1.2" fill="#fff" />
-            <circle cx="35" cy="34" r="1.2" fill="#fff" />
-            <circle cx="37.5" cy="34" r="1.2" fill="#fff" />
+
+            <line x1="44" y1="170" x2="174" y2="40" stroke="url(#dtSlashGrad)" stroke-width="32" stroke-linecap="round" />
+            <g filter="url(#dtLogoShadow)">
+              <line x1="78" y1="44" x2="146" y2="112" stroke="url(#dtTopStrokeGrad)" stroke-width="33" stroke-linecap="round" />
+            </g>
+            <g filter="url(#dtLogoShadow)">
+              <path d="M42 88 L74 120 C80 126, 86 128, 92 134 L126 168" fill="none" stroke="url(#dtBotStrokeGrad)" stroke-width="33" stroke-linecap="round" stroke-linejoin="round" />
+            </g>
+            <g filter="url(#dtLogoShadow)">
+              <path d="M124 136 C124 117.5 140.5 103 161 103 C181.5 103 198 117.5 198 136 C198 154.5 181.5 169 161 169 C154.8 169 148.9 167.6 143.8 165.1 L124.5 171.5 L130.6 153.2 C126.4 148.2 124 142.3 124 136 Z" fill="url(#dtBubbleGrad)" stroke="#ffffff" stroke-width="6.5" stroke-linejoin="round" />
+              <circle cx="146" cy="136" r="5" fill="#ffffff" />
+              <circle cx="161" cy="136" r="5" fill="#ffffff" />
+              <circle cx="176" cy="136" r="5" fill="#ffffff" />
+            </g>
           </svg>
         </div>
-        <div class="brand-title"><span>Duo</span> <em>Talk</em></div>
+
+        <h1 class="auth-brand-title">
+          <span class="title-duo">Duo</span>
+          <span class="title-talk">Talk</span>
+        </h1>
+
+        <div class="auth-subline">
+          <span class="sub-line"></span>
+          <span class="sub-label">Chat • Voice Call • Video Call</span>
+          <span class="sub-line"></span>
+        </div>
       </div>
 
-      <div class="header-actions" id="mainHeaderActions">
-        <button type="button" class="icon-circle-btn" id="headerCallBtn" title="Call">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 006.6 6.6l2.2-2.2a1 1 0 011-.24c1.12.37 2.33.57 3.57.57a1 1 0 011 1V20a1 1 0 01-1 1C10.85 21 3 13.15 3 3a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.45.57 3.57a1 1 0 01-.25 1L6.6 10.8z"/></svg>
-        </button>
-        <button type="button" class="icon-circle-btn" id="openSearchBtn" title="Find People">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
-        </button>
+      <!-- LOGIN CARD -->
+      <div id="loginCard" class="login-card">
+        <div class="login-field-row">
+          <span class="field-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="8" r="4" />
+              <path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6" stroke-linecap="round" />
+            </svg>
+          </span>
+          <span class="field-v-divider"></span>
+          <input type="text" id="loginUserInput" placeholder="User ID or Email" autocomplete="username" />
+        </div>
+
+        <div class="login-h-divider"></div>
+
+        <div class="login-field-row">
+          <span class="field-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="5" y="11" width="14" height="10" rx="2.5" />
+              <path d="M8 11V7a4 4 0 018 0v4" stroke-linecap="round" />
+              <circle cx="12" cy="16" r="1.2" fill="currentColor" />
+            </svg>
+          </span>
+          <span class="field-v-divider"></span>
+          <input type="password" id="loginPassInput" placeholder="Password (min 6 chars)" autocomplete="current-password" />
+          <button type="button" class="eye-toggle-btn" id="toggleLoginPass" aria-label="Toggle password visibility">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M17.9 17.9A10.9 10.9 0 0112 20c-5.5 0-9.5-4.5-10.8-8a11.7 11.7 0 013.4-4.8" />
+              <path d="M9.9 4.2A10.6 10.6 0 0112 4c5.5 0 9.5 4.5 10.8 8a11.8 11.8 0 01-2.1 3.3" />
+              <path d="M14.1 14.1a3 3 0 01-4.2-4.2" />
+              <line x1="3" y1="3" x2="21" y2="21" />
+            </svg>
+          </button>
+        </div>
+
+        <button type="button" class="gradient-pill-btn login-submit" id="loginBtn">Login</button>
       </div>
 
-      <div class="header-actions hidden" id="settingsHeaderActions">
-        <button type="button" class="icon-circle-btn" id="openSettingsModalBtn" title="Settings">
-          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l-.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+      <button type="button" class="create-new-outline-btn" id="showSignupBtn">
+        <span class="create-btn-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="10" cy="8" r="3.5" />
+            <path d="M3.5 19c0-3 2.9-5.2 6.5-5.2s6.5 2.2 6.5 5.2" />
+            <line x1="18.5" y1="13" x2="18.5" y2="19" />
+            <line x1="15.5" y1="16" x2="21.5" y2="16" />
+          </svg>
+        </span>
+        <span>Create New Account</span>
+      </button>
+
+      <!-- SIGNUP CARD -->
+      <div id="signupCard" class="signup-card hidden">
+        <p class="signup-intro">
+          Choose a unique <strong>User ID</strong>, <strong>Email</strong>, and <strong>Password</strong> (at least 6 characters).
+        </p>
+
+        <label class="signup-label" for="signupNameInput">Display Name</label>
+        <div class="signup-pill-row">
+          <span class="pill-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="8" r="3.8" />
+              <path d="M5.5 19.5c0-3.2 2.9-5.5 6.5-5.5s6.5 2.3 6.5 5.5" stroke-linecap="round" />
+            </svg>
+          </span>
+          <input type="text" id="signupNameInput" placeholder="Alamin Ahmed" />
+        </div>
+
+        <label class="signup-label" for="signupEmailInput">Email Address</label>
+        <div class="signup-pill-row">
+          <span class="pill-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="5" width="18" height="14" rx="2.5" />
+              <path d="M3.5 7l8.5 6 8.5-6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <input type="email" id="signupEmailInput" placeholder="alamin.7ah.aa@gmail.com" />
+        </div>
+
+        <label class="signup-label" for="signupIdInput">Unique User ID</label>
+        <div class="signup-pill-row">
+          <span class="pill-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <circle cx="10" cy="8" r="3.4" />
+              <path d="M4 19c0-2.9 2.7-5 6-5s6 2.1 6 5" />
+              <line x1="18.5" y1="13" x2="18.5" y2="18.5" />
+              <line x1="15.7" y1="15.7" x2="21.3" y2="15.7" />
+            </svg>
+          </span>
+          <input type="text" id="signupIdInput" placeholder="e.g. alamin_01" />
+        </div>
+
+        <label class="signup-label" for="signupPassInput">Password (min 6 chars)</label>
+        <div class="signup-pill-row">
+          <span class="pill-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="5" y="11" width="14" height="10" rx="2.5" />
+              <path d="M8 11V7a4 4 0 018 0v4" stroke-linecap="round" />
+              <circle cx="12" cy="16" r="1.2" fill="currentColor" />
+            </svg>
+          </span>
+          <input type="password" id="signupPassInput" placeholder="Enter password" />
+          <button type="button" class="eye-toggle-btn small-eye" id="toggleSignupPass" aria-label="Toggle signup password visibility">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M17.9 17.9A10.9 10.9 0 0112 20c-5.5 0-9.5-4.5-10.8-8a11.7 11.7 0 013.4-4.8" />
+              <path d="M9.9 4.2A10.6 10.6 0 0112 4c5.5 0 9.5 4.5 10.8 8a11.8 11.8 0 01-2.1 3.3" />
+              <path d="M14.1 14.1a3 3 0 01-4.2-4.2" />
+              <line x1="3" y1="3" x2="21" y2="21" />
+            </svg>
+          </button>
+        </div>
+
+        <button type="button" class="gradient-pill-btn signup-submit" id="createAccountBtn">
+          <span>Create Account</span>
+          <span class="btn-arrow-circle" aria-hidden="true">›</span>
+        </button>
+
+        <div class="already-row">
+          <span class="already-rule"></span>
+          <span>Already have an account?</span>
+          <button type="button" class="login-inline-btn" id="backToLoginBtn">Login</button>
+          <span class="already-rule"></span>
+        </div>
+      </div>
+    </div>
+
+    <footer class="auth-bottom-privacy">
+      <span class="shield-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 2.8l7.5 3.2v5.8c0 4.8-3.2 8.9-7.5 10.4-4.3-1.5-7.5-5.6-7.5-10.4V6L12 2.8z" />
+          <rect x="9.3" y="11" width="5.4" height="4.6" rx="1" />
+          <path d="M10.6 11v-1.3a1.4 1.4 0 012.8 0V11" />
+        </svg>
+      </span>
+      <span>Your privacy is our priority</span>
+    </footer>
+  </section>
+
+  <!-- MAIN APP SHELL -->
+  <section id="mainAppShell" class="home-shell hidden">
+    <div class="corner-shadow top-left" aria-hidden="true"></div>
+    <div class="corner-shadow top-right" aria-hidden="true"></div>
+    <div class="corner-shadow bottom-left" aria-hidden="true"></div>
+    <div class="corner-shadow bottom-right" aria-hidden="true"></div>
+
+    <header class="home-header">
+      <div class="home-brand-left" id="homeLogoReloadBtn">
+        <svg viewBox="0 0 220 210" width="44" height="42" aria-hidden="true">
+          <defs>
+            <linearGradient id="hmSlashGrad" x1="15%" y1="88%" x2="88%" y2="12%">
+              <stop offset="0%" stop-color="#05b8ff" />
+              <stop offset="50%" stop-color="#0962f0" />
+              <stop offset="100%" stop-color="#04cfff" />
+            </linearGradient>
+            <linearGradient id="hmTopGrad" x1="25%" y1="15%" x2="85%" y2="85%">
+              <stop offset="0%" stop-color="#0654e4" />
+              <stop offset="55%" stop-color="#05a8ff" />
+              <stop offset="100%" stop-color="#00dcff" />
+            </linearGradient>
+            <linearGradient id="hmBotGrad" x1="15%" y1="25%" x2="88%" y2="88%">
+              <stop offset="0%" stop-color="#0650de" />
+              <stop offset="48%" stop-color="#00d5ff" />
+              <stop offset="100%" stop-color="#0869f7" />
+            </linearGradient>
+            <linearGradient id="hmBubbleGrad" x1="18%" y1="10%" x2="88%" y2="92%">
+              <stop offset="0%" stop-color="#1ab3ff" />
+              <stop offset="55%" stop-color="#0964f0" />
+              <stop offset="100%" stop-color="#043cc2" />
+            </linearGradient>
+          </defs>
+          <line x1="44" y1="170" x2="174" y2="40" stroke="url(#hmSlashGrad)" stroke-width="32" stroke-linecap="round" />
+          <line x1="78" y1="44" x2="146" y2="112" stroke="url(#hmTopGrad)" stroke-width="33" stroke-linecap="round" />
+          <path d="M42 88 L74 120 C80 126, 86 128, 92 134 L126 168" fill="none" stroke="url(#hmBotGrad)" stroke-width="33" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M124 136 C124 117.5 140.5 103 161 103 C181.5 103 198 117.5 198 136 C198 154.5 181.5 169 161 169 C154.8 169 148.9 167.6 143.8 165.1 L124.5 171.5 L130.6 153.2 C126.4 148.2 124 142.3 124 136 Z" fill="url(#hmBubbleGrad)" stroke="#ffffff" stroke-width="7" stroke-linejoin="round" />
+          <circle cx="146" cy="136" r="5" fill="#ffffff" />
+          <circle cx="161" cy="136" r="5" fill="#ffffff" />
+          <circle cx="176" cy="136" r="5" fill="#ffffff" />
+        </svg>
+        <div class="home-brand-wordmark">
+          <span class="hm-duo">Duo</span> <span class="hm-talk">Talk</span>
+        </div>
+      </div>
+
+      <div class="home-header-right">
+        <button type="button" class="soft-circle-btn blue-ico" id="topAddUserBtn" title="Find User ID">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+            <path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
+          </svg>
         </button>
       </div>
     </header>
 
-    <!-- HOME TAB -->
-    <main id="tabHome" class="page-view active">
-      <section class="story-strip-card">
-        <button type="button" class="story-item" id="openStoryStudioBtn">
-          <div class="story-ring add-story">
-            <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
-            <i class="story-plus">+</i>
+    <main id="viewHome" class="tab-panel active">
+      <section class="story-card">
+        <button type="button" class="story-slot" id="addStoryBtn">
+          <div class="story-circle story-camera-ring">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+              <path d="M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z" />
+            </svg>
+            <span class="story-plus-badge">+</span>
           </div>
-          <span class="story-label">Story</span>
+          <span class="story-name">Story</span>
         </button>
-        <div id="storyUsersRow" class="story-users-row"></div>
+
+        <div id="storyPeersList" class="story-peers-list"></div>
       </section>
 
-      <div id="homeThreadList" class="thread-list"></div>
+      <div id="homeChatsList" class="home-chats-list"></div>
 
-      <div id="emptyChatsState" class="empty-state-box">
-        <svg viewBox="0 0 180 120" width="156" height="104" class="empty-art">
-          <ellipse cx="95" cy="106" rx="52" ry="8" fill="#dbeafe" />
-          <rect x="28" y="18" width="76" height="54" rx="26" fill="#dbeafe" />
-          <polygon points="44,68 34,84 58,72" fill="#dbeafe" />
-          <rect x="68" y="34" width="84" height="58" rx="28" fill="#1890ff" />
-          <polygon points="130,88 144,104 116,92" fill="#1890ff" />
-          <circle cx="88" cy="63" r="5.5" fill="#fff" />
-          <circle cx="110" cy="63" r="5.5" fill="#fff" />
-          <circle cx="132" cy="63" r="5.5" fill="#fff" />
+      <section id="noChatsEmptyBox" class="no-chats-center">
+        <svg viewBox="0 0 220 155" width="195" height="138" aria-hidden="true">
+          <defs>
+            <linearGradient id="emptyBubbleGrad" x1="15%" y1="15%" x2="88%" y2="88%">
+              <stop offset="0%" stop-color="#22d3ff" />
+              <stop offset="55%" stop-color="#0d88ff" />
+              <stop offset="100%" stop-color="#075be6" />
+            </linearGradient>
+          </defs>
+          <ellipse cx="110" cy="142" rx="68" ry="8" fill="#dbeafe" opacity="0.85" />
+          <path d="M36 52 C36 31 54 16 78 16 L112 16 C136 16 154 31 154 52 C154 73 136 88 112 88 L72 88 L46 104 L52 82 C42 75 36 64 36 52 Z" fill="#dceafe" />
+          <line x1="168" y1="24" x2="173" y2="10" stroke="#3898ff" stroke-width="5.5" stroke-linecap="round" />
+          <line x1="184" y1="33" x2="198" y2="22" stroke="#3898ff" stroke-width="5.5" stroke-linecap="round" />
+          <line x1="190" y1="49" x2="205" y2="48" stroke="#3898ff" stroke-width="5.5" stroke-linecap="round" />
+          <path d="M84 74 C84 52 103 36 128 36 L154 36 C179 36 198 52 198 74 C198 96 179 112 154 112 L148 112 L168 132 L134 112 L128 112 C103 112 84 96 84 74 Z" fill="url(#emptyBubbleGrad)" />
+          <circle cx="118" cy="74" r="6.5" fill="#ffffff" />
+          <circle cx="141" cy="74" r="6.5" fill="#ffffff" />
+          <circle cx="164" cy="74" r="6.5" fill="#ffffff" />
         </svg>
-        <h3>No Chats Yet!</h3>
-        <p>Start a conversation with your friends.</p>
-      </div>
 
-      <button type="button" class="fab-compose" id="fabNewChatBtn" title="New Chat">
-        <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/><path d="M12 7v6M9 10h6"/></svg>
+        <h2>No Chats Yet!</h2>
+        <p>Start a conversation with your friends.</p>
+      </section>
+
+      <button type="button" class="floating-chat-fab" id="fabComposeBtn" title="New Message">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+          <path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-3 9h-4v4h-2v-4H7V9h4V5h2v4h4v2z" />
+        </svg>
       </button>
     </main>
 
-    <!-- GROUPS TAB (Create group + open group chat with User IDs) -->
-    <main id="tabGroups" class="page-view">
-      <div class="group-create-box">
-        <div class="group-create-head">
-          <strong>Create Group</strong>
-          <button type="button" class="mini-primary-btn" id="openCreateGroupModalBtn">+ New Group</button>
+    <main id="viewGroups" class="tab-panel">
+      <div class="panel-card">
+        <div class="panel-card-head">
+          <strong>Groups</strong>
+          <button type="button" class="mini-pill-btn" id="createGroupBtn">+ New Group</button>
         </div>
-        <p class="group-helper-txt">Create a group and add members by User ID to chat together.</p>
+        <p class="panel-muted">Create a group and add members by User ID.</p>
       </div>
-
-      <div id="groupsListBox" class="contact-card-list"></div>
-
-      <div class="section-header-row" style="margin-top:14px;">
-        <span class="section-heading">Direct Contacts</span>
-        <button type="button" class="sort-btn" id="sortStatusBtn" title="Sort by Online">⇅</button>
-      </div>
-      <div id="contactListBox" class="contact-card-list"></div>
     </main>
 
-    <!-- CALL HISTORY TAB -->
-    <main id="tabCallHistory" class="page-view">
-      <div class="section-header-row">
-        <span class="section-heading">Call History</span>
-        <button type="button" class="link-mini-btn" id="clearCallHistoryBtn">Clear</button>
+    <main id="viewCalls" class="tab-panel">
+      <div class="call-history-head-card">
+        <strong>Call History</strong>
+        <small>Incoming, outgoing &amp; call duration logs</small>
       </div>
-      <div id="callHistoryListBox" class="premium-menu-card"></div>
+      <div id="callHistoryListBox" class="call-history-list"></div>
     </main>
 
-    <!-- FIND PEOPLE TAB (Search by User ID or Phone/Number) -->
-    <main id="tabFindPeople" class="page-view">
-      <div class="find-search-bar-wrap">
-        <input type="text" id="findPeopleInput" class="find-people-input" placeholder="Search by User ID or phone number..." />
+    <main id="viewSettings" class="tab-panel">
+      <div class="prof-hero-card" id="openProfileDetailPageBtn">
+        <div class="prof-hero-top">
+          <div class="prof-av-wrap">
+            <div class="settings-av" id="settingsAvatarCircle">A</div>
+          </div>
+          <div class="prof-hero-meta">
+            <div class="prof-name-row">
+              <strong id="settingsUserName">Alamin Ahmed</strong>
+              <span class="prof-verified-tick">✔</span>
+            </div>
+            <div class="panel-muted" id="settingsUserHandle">@alamin_7ah</div>
+            <span class="prof-online-pill" id="settingsPresencePill">● Online</span>
+          </div>
+          <span class="cs-chevron">›</span>
+        </div>
+
+        <div class="prof-stats-row">
+          <button type="button" class="prof-stat-col" id="statFollowersBtn">
+            <strong id="statFollowersCount">0</strong>
+            <small>Followers</small>
+          </button>
+          <span class="prof-stat-vsep"></span>
+          <button type="button" class="prof-stat-col" id="statFriendsBtn">
+            <strong id="statFriendsCount">0</strong>
+            <small>Friends</small>
+          </button>
+          <span class="prof-stat-vsep"></span>
+          <button type="button" class="prof-stat-col" id="statFollowingBtn">
+            <strong id="statFollowingCount">0</strong>
+            <small>Following</small>
+          </button>
+        </div>
       </div>
-      <div id="findPeopleListBox" class="contact-card-list"></div>
+
+      <div class="theme-switch-card">
+        <div class="theme-switch-texts">
+          <strong id="quickThemeTitle">Light Mode</strong>
+          <small id="quickThemeSub">Switch between Light &amp; Night</small>
+        </div>
+        <label class="theme-pill-toggle">
+          <input type="checkbox" id="quickLightNightSwitch" />
+          <span class="theme-pill-slider"></span>
+        </label>
+      </div>
+
+      <button type="button" class="premium-banner-card" id="openPremiumPageBtn">
+        <span class="premium-crown">👑</span>
+        <div class="premium-banner-texts">
+          <strong>Upgrade to Premium</strong>
+          <small>Enjoy more features and benefits</small>
+        </div>
+        <span class="cs-chevron">›</span>
+      </button>
+
+      <div class="settings-menu-group">
+        <button type="button" class="settings-menu-row" data-subpage="editProfile">
+          <span class="smenu-ico">👤</span>
+          <div class="smenu-texts">
+            <strong>Edit Profile</strong>
+            <small>Update your information</small>
+          </div>
+          <span class="cs-chevron">›</span>
+        </button>
+
+        <button type="button" class="settings-menu-row" data-subpage="privacySecurity">
+          <span class="smenu-ico">🛡</span>
+          <div class="smenu-texts">
+            <strong>Privacy &amp; Security</strong>
+            <small>Manage your privacy</small>
+          </div>
+          <span class="cs-chevron">›</span>
+        </button>
+
+        <button type="button" class="settings-menu-row" data-subpage="notificationsPref">
+          <span class="smenu-ico">🔔</span>
+          <div class="smenu-texts">
+            <strong>Notifications</strong>
+            <small>Customize notification settings</small>
+          </div>
+          <span class="cs-chevron">›</span>
+        </button>
+
+        <button type="button" class="settings-menu-row" data-subpage="appearancePref">
+          <span class="smenu-ico">🎨</span>
+          <div class="smenu-texts">
+            <strong>Appearance</strong>
+            <small>Light / Night mode</small>
+          </div>
+          <span class="cs-chevron">›</span>
+        </button>
+
+        <button type="button" class="settings-menu-row" data-subpage="helpSupport">
+          <span class="smenu-ico">❓</span>
+          <div class="smenu-texts">
+            <strong>Help &amp; Support</strong>
+            <small>Get help or contact us</small>
+          </div>
+          <span class="cs-chevron">›</span>
+        </button>
+
+        <button type="button" class="settings-menu-row" data-subpage="aboutApp">
+          <span class="smenu-ico">ⓘ</span>
+          <div class="smenu-texts">
+            <strong>About Duo Talk</strong>
+            <small>App version, terms &amp; more</small>
+          </div>
+          <span class="cs-chevron">›</span>
+        </button>
+      </div>
+
+      <button type="button" class="logout-pill-btn" id="logoutAppBtn">Log Out</button>
     </main>
 
-    <!-- BOTTOM NAVIGATION: Home | Groups | Call History | Find People -->
-    <nav class="bottom-nav" id="mainBottomNav">
-      <button type="button" class="nav-item active" data-tab="tabHome">
-        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9.5z"/></svg>
+    <nav class="home-bottom-nav" aria-label="Main navigation">
+      <button type="button" class="bnav-item active" data-target="viewHome">
+        <svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor">
+          <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z" />
+        </svg>
         <span>Home</span>
       </button>
-      <button type="button" class="nav-item" data-tab="tabGroups">
-        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+
+      <button type="button" class="bnav-item" data-target="viewGroups">
+        <svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor">
+          <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z" />
+        </svg>
         <span>Groups</span>
       </button>
-      <button type="button" class="nav-item" data-tab="tabCallHistory">
-        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72 12.84 12.84 0 00.7 2.81 2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45 12.84 12.84 0 002.81.7A2 2 0 0122 16.92z"/></svg>
-        <span>Call History</span>
+
+      <button type="button" class="bnav-item" data-target="viewCalls">
+        <svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor">
+          <path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.85 21 3 13.15 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z" />
+        </svg>
+        <span>Calls</span>
       </button>
-      <button type="button" class="nav-item" data-tab="tabFindPeople">
-        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
-        <span>Find People</span>
+
+      <button type="button" class="bnav-item" data-target="viewSettings">
+        <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
+        </svg>
+        <span>Settings</span>
       </button>
     </nav>
+  </section>
 
-    <!-- PROFILE & SETTINGS SCREEN -->
-    <section id="settingsScreen" class="overlay-screen hidden">
-      <div class="subpage-topbar">
-        <button type="button" class="back-circle-btn" id="closeSettingsScreenBtn">←</button>
-        <h2>Settings</h2>
-        <div class="spacer-38"></div>
-      </div>
-
-      <div class="subpage-scroll">
-        <div class="profile-summary-card" id="openEditProfileCard">
-          <div class="profile-avatar-wrap">
-            <div class="big-avatar-circle" id="meBigAvatar">A</div>
-            <button type="button" class="avatar-cam-badge" id="meQuickPhotoBtn" title="Change Photo">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
-            </button>
-          </div>
-          <div class="profile-summary-meta">
-            <div class="profile-name-line">
-              <span id="meDisplayName">Alamin Ahmed</span>
-              <span class="verified-badge">✓</span>
-            </div>
-            <div id="meDisplayUserId" class="profile-handle">@alamin_7ah</div>
-            <div class="status-pill"><i class="dot-green"></i> <span id="meOnlineStatusText">Online</span></div>
-          </div>
-          <span class="box-chevron">›</span>
-        </div>
-
-        <div class="premium-menu-card">
-          <button type="button" class="premium-menu-row" data-open-subpage="editProfilePage">
-            <span class="prem-ico-box">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-            </span>
-            <span class="prem-menu-texts"><strong>Edit Profile</strong><small>Update your information &amp; photo</small></span>
-            <span class="box-chevron">›</span>
-          </button>
-
-          <button type="button" class="premium-menu-row" data-open-subpage="privacyPage">
-            <span class="prem-ico-box">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-            </span>
-            <span class="prem-menu-texts"><strong>Privacy &amp; Security</strong><small>Manage your privacy &amp; calls</small></span>
-            <span class="box-chevron">›</span>
-          </button>
-
-          <div class="toggle-row">
-            <div class="row-with-ico">
-              <span class="prem-ico-box">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
-              </span>
-              <div><strong>Dark Theme</strong><small id="themeModeHint">Light theme by default</small></div>
-            </div>
-            <input type="checkbox" id="darkThemeSwitch" class="ios-switch" />
-          </div>
-
-          <button type="button" class="premium-menu-row" data-open-subpage="aboutPage">
-            <span class="prem-ico-box">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-            </span>
-            <span class="prem-menu-texts"><strong>About Duo Talk</strong><small>App version, ringtone &amp; info</small></span>
-            <span class="box-chevron">›</span>
-          </button>
-        </div>
-
-        <button type="button" class="logout-outline-btn" id="logoutBtn">Log Out</button>
-      </div>
-    </section>
-
-    <!-- SUBPAGE OVERLAY -->
-    <section id="subPageScreen" class="overlay-screen hidden">
-      <div class="subpage-topbar">
-        <button type="button" class="back-circle-btn" id="closeSubPageBtn">←</button>
-        <h2 id="subPageTitle">Edit Profile</h2>
-        <div class="spacer-38"></div>
-      </div>
-
-      <div class="subpage-scroll">
-        <div id="page_editProfilePage" class="subpage-panel hidden">
-          <div class="edit-avatar-center">
-            <div class="big-avatar-circle large" id="editProfileAvatarPreview">A</div>
-            <button type="button" class="change-photo-pill" id="changePhotoBtn">Change Photo</button>
-            <input type="file" id="galleryPhotoInput" accept="image/*" class="hidden" />
-          </div>
-
-          <div class="field-group">
-            <label>Display Name</label>
-            <div class="pill-input-box">
-              <input type="text" id="epDisplayName" maxlength="50" placeholder="Alamin Ahmed" />
-              <span class="char-counter" id="epNameCount">0/50</span>
-            </div>
-          </div>
-
-          <div class="field-group">
-            <label>User ID</label>
-            <div class="pill-input-box">
-              <input type="text" id="epUserId" readonly />
-              <span class="check-green">✓</span>
-            </div>
-          </div>
-
-          <div class="field-group">
-            <label>Phone Number (for Find People search)</label>
-            <div class="pill-input-box">
-              <input type="tel" id="epPhone" placeholder="+8801XXXXXXXXX" />
-            </div>
-          </div>
-
-          <div class="field-group">
-            <label>Bio</label>
-            <div class="pill-input-box textarea-box">
-              <textarea id="epBio" rows="2" maxlength="150" placeholder="Hello! I'm using Duo Talk"></textarea>
-              <span class="char-counter bottom-right" id="epBioCount">0/150</span>
-            </div>
-          </div>
-
-          <div class="field-group">
-            <label>Location</label>
-            <div class="pill-input-box">
-              <input type="text" id="epLocation" placeholder="Bangladesh" />
-            </div>
-          </div>
-
-          <button type="button" class="primary-gradient-btn save-sticky-btn" id="saveAllProfileBtn">Save Changes</button>
-        </div>
-
-        <div id="page_privacyPage" class="subpage-panel hidden">
-          <div class="premium-menu-card">
-            <div class="toggle-row">
-              <div><strong>Online Status</strong><small>Show when you are online</small></div>
-              <input type="checkbox" id="optShowOnline" class="ios-switch" checked />
-            </div>
-            <div class="toggle-row">
-              <div><strong>Ringtone &amp; Message Sound</strong><small>Play sound on incoming call and message</small></div>
-              <input type="checkbox" id="optSoundAlerts" class="ios-switch" checked />
-            </div>
-          </div>
-          <button type="button" class="primary-gradient-btn save-sticky-btn" id="savePrivacyBtn">Save Changes</button>
-        </div>
-
-        <div id="page_aboutPage" class="subpage-panel hidden">
-          <div class="info-card-block">
-            <h3>Duo Talk</h3>
-            <p>Chat • Voice Call • Stories • Groups</p>
-            <p style="margin-top:6px;">Real-time messaging and peer-to-peer voice calls powered by Firebase &amp; PeerJS.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- STORY STUDIO SCREEN (Text, Music, Collage, Templates + Gallery pick & Apply) -->
-    <section id="storyStudioScreen" class="overlay-screen hidden">
-      <div class="subpage-topbar">
-        <button type="button" class="close-x-btn" id="closeStoryStudioBtn">✕</button>
-        <h2>Create story</h2>
-        <button type="button" class="icon-circle-btn" id="storyApplyBtn" title="Apply Story">✓</button>
-      </div>
-
-      <div class="story-tools-strip">
-        <button type="button" class="story-tool-card active" data-stool="text"><strong>Aa</strong><span>Text</span></button>
-        <button type="button" class="story-tool-card" data-stool="music"><strong>♪</strong><span>Music</span></button>
-        <button type="button" class="story-tool-card" data-stool="collage"><strong>⊞</strong><span>Collage</span></button>
-        <button type="button" class="story-tool-card" data-stool="templates"><strong>❐</strong><span>Templates</span></button>
-      </div>
-
-      <div class="gallery-bar-row">
-        <button type="button" class="gallery-picker-trigger" id="openStoryGalleryBtn">Gallery ▾</button>
-        <button type="button" class="select-multi-pill" id="toggleMultiSelectStoryBtn">Select multiple</button>
-        <input type="file" id="storyGalleryInput" accept="image/*,video/*" multiple class="hidden" />
-      </div>
-
-      <div class="subpage-scroll">
-        <div id="storyActiveOptionsBox" class="story-options-card"></div>
-
-        <div class="story-canvas-preview" id="storyCanvasPreview">
-          <img id="storyPreviewImage" class="story-media-el hidden" alt="Story media" />
-          <video id="storyPreviewVideo" class="story-media-el hidden" controls playsinline></video>
-          <div id="storyTextOverlay" class="story-text-overlay">Your story text</div>
-          <div id="storyMusicBadge" class="story-music-tag hidden">♪ Soft Melody</div>
-        </div>
-
-        <button type="button" class="primary-gradient-btn" id="applyAndShareStoryBtn">Apply &amp; Share Story</button>
-      </div>
-    </section>
-
-    <!-- STORY VIEWER MODAL -->
-    <section id="storyViewScreen" class="overlay-screen hidden">
-      <div class="subpage-topbar">
-        <button type="button" class="back-circle-btn" id="closeStoryViewBtn">←</button>
-        <h2 id="storyViewHeaderTitle">Story</h2>
-        <div class="spacer-38"></div>
-      </div>
-      <div class="subpage-scroll" id="storyViewBody"></div>
-    </section>
-
-    <!-- CREATE GROUP MODAL -->
-    <div id="createGroupModal" class="sheet-backdrop hidden">
-      <div class="sheet-card">
-        <div class="sheet-title">Create New Group</div>
-        <div class="field-group">
-          <label>Group Name</label>
-          <div class="pill-input-box"><input type="text" id="newGroupNameInput" placeholder="Friends Squad" /></div>
-        </div>
-        <div class="field-group">
-          <label>Member User IDs (comma separated)</label>
-          <div class="pill-input-box"><input type="text" id="newGroupMembersInput" placeholder="roni_123, alamin62" /></div>
-        </div>
-        <button type="button" class="primary-gradient-btn" id="confirmCreateGroupBtn">Create Group</button>
-        <button type="button" class="sheet-btn cancel" id="cancelCreateGroupBtn">Cancel</button>
-      </div>
+  <!-- DEDICATED SETTINGS SUB-PAGES -->
+  <section id="settingsDetailPage" class="sub-overlay detail-top-layer hidden">
+    <div class="sub-topbar">
+      <button type="button" class="soft-circle-btn" id="closeSettingsDetailBtn">←</button>
+      <h2 id="settingsDetailTitle" style="font-size:18px;font-weight:800;">Details</h2>
     </div>
+    <div id="settingsDetailBody" class="sub-body"></div>
+  </section>
 
-    <!-- CHAT ROOM SCREEN -->
-    <section id="chatScreen" class="overlay-screen hidden">
-      <div class="chat-top-header">
-        <button type="button" class="back-circle-btn" id="backFromChatBtn">←</button>
-        <div class="chat-peer-avatar" id="chatPeerAvatar">R</div>
-        <div class="chat-peer-meta" id="chatPeerHeaderClickable">
-          <div id="activeChatName">Ronj</div>
-          <small id="activeChatSub">@roni_123 • Online</small>
-        </div>
-        <div class="chat-header-btns">
-          <button type="button" class="icon-circle-btn" id="chatAudioCallBtn" title="Audio Call">
-            <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 006.6 6.6l2.2-2.2a1 1 0 011-.24c1.12.37 2.33.57 3.57.57a1 1 0 011 1V20a1 1 0 01-1 1C10.85 21 3 13.15 3 3a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.45.57 3.57a1 1 0 01-.25 1L6.6 10.8z"/></svg>
-          </button>
-          <button type="button" class="icon-circle-btn" id="openChatSettingsBtn" title="Chat Settings">⋮</button>
-        </div>
-      </div>
-
-      <div id="chatMessagesArea" class="chat-messages-area"></div>
-
-      <div id="replyBar" class="reply-preview-bar hidden">
-        <div class="reply-preview-texts">
-          <strong id="replySenderLabel">Replying</strong>
-          <span id="replyTextLabel"></span>
-        </div>
-        <button type="button" class="close-mini-x" id="cancelReplyBtn">✕</button>
-      </div>
-
-      <!-- Messenger Voice Recorder Bar -->
-      <div id="messengerVoiceBar" class="mv-recorder-bar hidden">
-        <button type="button" class="mv-trash-btn" id="mvDiscardBtn" title="Delete Recording">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
-        </button>
-        <div class="mv-pill">
-          <button type="button" class="mv-pause-circle" id="mvPauseBtn" title="Pause/Resume">❚❚</button>
-          <div class="mv-wave-anim">
-            <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-          </div>
-          <span class="mv-timer-txt" id="mvTimerLabel">0:00</span>
-        </div>
-        <button type="button" class="mv-send-arrow" id="mvSendBtn" title="Send Voice">➤</button>
-      </div>
-
-      <!-- Premium Sticker / Voice / Photo Composer -->
-      <div class="chat-composer-bar" id="standardComposerBar">
-        <button type="button" class="comp-ico-btn" id="stickerBtn" title="Sticker">
-          <svg viewBox="0 0 22 22" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="8.5"/><circle cx="8.2" cy="9.2" r="1.1" fill="currentColor"/><circle cx="13.8" cy="9.2" r="1.1" fill="currentColor"/><path d="M7.8 13.5c.9 1.3 2 1.9 3.2 1.9s2.3-.6 3.2-1.9" stroke-linecap="round"/></svg>
-        </button>
-        <button type="button" class="comp-ico-btn" id="voiceRecordBtn" title="Voice Message">
-          <svg viewBox="0 0 22 22" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="8.2" y="2.8" width="5.6" height="10.2" rx="2.8"/><path d="M4.8 10.5a6.2 6.2 0 0012.4 0"/><line x1="11" y1="16.7" x2="11" y2="19.5"/><line x1="8.2" y1="19.5" x2="13.8" y2="19.5"/></svg>
-        </button>
-        <button type="button" class="comp-ico-btn" id="photoAttachBtn" title="Photo">
-          <svg viewBox="0 0 22 22" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2.8" y="3.8" width="16.4" height="14.4" rx="2.2"/><circle cx="8" cy="8.5" r="1.4"/><path d="M19.2 14.8l-4.5-4.5-5.5 5.5-2-2-4.4 4.4"/></svg>
-        </button>
-        <input type="file" id="chatPhotoInput" accept="image/*" class="hidden" />
-        <input type="text" id="chatTextInput" class="chat-text-pill" placeholder="Type a message..." />
-        <button type="button" class="send-circle-btn" id="sendTextBtn" title="Send">➤</button>
-      </div>
-    </section>
-
-    <!-- LONG-PRESS MESSAGE ACTION SHEET (1s hold -> Delete for me / Delete for everyone / Forward) -->
-    <div id="msgLongPressSheet" class="sheet-backdrop hidden">
-      <div class="sheet-card">
-        <div class="sheet-title">Message Actions</div>
-        <button type="button" class="sheet-btn" id="lpDeleteForMeBtn">Delete for me</button>
-        <button type="button" class="sheet-btn danger" id="lpDeleteForEveryoneBtn">Delete for everyone</button>
-        <button type="button" class="sheet-btn" id="lpForwardBtn">Forward</button>
-        <button type="button" class="sheet-btn cancel" id="lpCancelBtn">Cancel</button>
-      </div>
-    </div>
-
-    <!-- FORWARD PICKER -->
-    <div id="forwardModal" class="sheet-backdrop hidden">
-      <div class="sheet-card">
-        <div class="sheet-title">Forward to</div>
-        <div id="forwardTargetsBox" class="forward-list"></div>
-        <button type="button" class="sheet-btn cancel" id="closeForwardModalBtn">Cancel</button>
-      </div>
-    </div>
-
-    <!-- CHAT SETTINGS SCREEN -->
-    <section id="chatSettingsScreen" class="overlay-screen hidden">
-      <div class="subpage-topbar">
-        <button type="button" class="back-circle-btn" id="backFromChatSettingsBtn">←</button>
-        <h2>Chat Settings</h2>
-        <div class="spacer-38"></div>
-      </div>
-      <div class="subpage-scroll">
-        <div class="premium-menu-card">
-          <div class="peer-summary-row">
-            <div class="peer-big-av" id="csAvatar">R</div>
-            <div>
-              <strong id="csPeerName">Ronj</strong>
-              <small id="csPeerHandle">@roni_123</small>
-            </div>
-          </div>
-          <button type="button" class="premium-menu-row" id="csClearHistoryBtn">
-            <span class="prem-ico-box">🗑️</span>
-            <span class="prem-menu-texts"><strong class="danger-txt">Clear Chat History</strong><small>Remove messages from this chat</small></span>
-            <span class="box-chevron">›</span>
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- SEARCH MODAL SCREEN -->
-    <section id="searchScreen" class="overlay-screen hidden">
-      <div class="subpage-topbar">
-        <button type="button" class="back-circle-btn" id="closeSearchBtn">←</button>
-        <input type="text" id="globalSearchInput" class="search-top-input" placeholder="Search User ID or number..." />
-      </div>
-      <div id="searchResultsBox" class="subpage-scroll"></div>
-    </section>
-
-    <!-- CALL SCREEN (Calling... when offline, Ringing... when online, Timer after answer) -->
-    <section id="callModal" class="call-overlay hidden">
-      <div class="call-top-brand">
-        <strong>Duo</strong> <em>Talk</em>
-      </div>
-
-      <div class="call-badge-pill" id="callPhaseBadge">Calling...</div>
-
-      <div class="call-pulse-ring">
-        <div class="call-avatar-circle" id="callPeerAvatar">R</div>
-      </div>
-
-      <h2 id="callPeerName" class="call-peer-title">Ronj</h2>
-      <div id="callPeerHandle" class="call-peer-sub">@roni_123</div>
-
-      <div class="call-timer-pill hidden" id="callTimerWrap">
-        <span class="blue-dot">●</span>
-        <span id="callTimerLabel">00:00</span>
-      </div>
-
-      <div id="incomingCallControls" class="incoming-row hidden">
-        <button type="button" class="accept-btn" id="acceptCallBtn">Answer</button>
-        <button type="button" class="decline-btn" id="declineCallBtn">Decline</button>
-      </div>
-
-      <div class="call-controls-row">
-        <button type="button" class="call-action-item" id="muteMicBtn">
-          <span class="call-round-btn" id="muteBtnCircle">
-            <svg id="svgMicActive" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0"/><line x1="12" y1="18" x2="12" y2="21"/></svg>
-            <svg id="svgMicMuted" class="hidden" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><line x1="2" y1="2" x2="22" y2="22"/><path d="M9 9v3a3 3 0 005.12 2.12M15 9.34V5a3 3 0 00-5.94-.6"/><path d="M17 16.95A7 7 0 015 12v-2m14 0v2a7 7 0 01-.11 1.23"/></svg>
-          </span>
-          <small id="muteLabel">Mute</small>
-        </button>
-
-        <button type="button" class="call-action-item" id="speakerBtn">
-          <span class="call-round-btn" id="speakerBtnCircle">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 010 7.07"/><path d="M19.07 4.93a10 10 0 010 14.14"/></svg>
-          </span>
-          <small id="speakerLabel">Speaker</small>
-        </button>
-
-        <button type="button" class="call-action-item" id="endCallBtn">
-          <span class="call-round-btn hangup-btn">
-            <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 006.6 6.6l2.2-2.2a1 1 0 011-.24c1.12.37 2.33.57 3.57.57a1 1 0 011 1V20a1 1 0 01-1 1C10.85 21 3 13.15 3 3a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.45.57 3.57a1 1 0 01-.25 1L6.6 10.8z"/></svg>
-          </span>
-          <small>End</small>
-        </button>
-      </div>
-
-      <audio id="remoteAudio" autoplay playsinline></audio>
-    </section>
-
-    <!-- AUTH SCREEN -->
-    <section id="authScreen" class="auth-overlay">
-      <div class="auth-brand-top">
-        <div class="auth-logo-card">
-          <svg viewBox="0 0 80 80" width="68" height="68">
-            <defs>
-              <linearGradient id="authGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#19d3ff" />
-                <stop offset="100%" stop-color="#0a5cff" />
-              </linearGradient>
-            </defs>
-            <path d="M20 22 L54 56" stroke="url(#authGrad)" stroke-width="11" stroke-linecap="round" />
-            <path d="M54 22 L20 56" stroke="url(#authGrad)" stroke-width="11" stroke-linecap="round" />
-            <circle cx="58" cy="56" r="14" fill="#0d6efd" stroke="#ffffff" stroke-width="3" />
-            <circle cx="53.5" cy="56" r="2" fill="#fff" />
-            <circle cx="58" cy="56" r="2" fill="#fff" />
-            <circle cx="62.5" cy="56" r="2" fill="#fff" />
-          </svg>
-        </div>
-        <h1 class="auth-brand-name"><span>Duo</span> <em>Talk</em></h1>
-        <div class="auth-tagline">Chat • Voice Call • Video Call</div>
-      </div>
-
-      <div id="loginCard" class="auth-glass-card">
-        <div class="auth-input-row">
-          <span>👤</span>
-          <input type="text" id="loginIdentifierInput" placeholder="User ID or Email" autocomplete="username" />
-        </div>
-        <div class="auth-divider"></div>
-        <div class="auth-input-row">
-          <span>🔒</span>
-          <input type="password" id="loginPasswordInput" placeholder="Password (min 6 chars)" autocomplete="current-password" />
-          <button type="button" class="eye-btn" id="toggleLoginPassBtn">👁</button>
-        </div>
-        <button type="button" class="primary-gradient-btn" id="loginSubmitBtn">Login</button>
-      </div>
-
-      <button type="button" class="secondary-outline-pill" id="switchToSignupBtn">Create New Account</button>
-
-      <div id="signupCard" class="auth-glass-card hidden">
-        <p class="signup-hint">Choose a unique <strong>User ID</strong>, <strong>Email</strong>, and <strong>Password</strong> (at least 6 characters).</p>
-        <label class="auth-field-lbl">Display Name</label>
-        <div class="auth-pill-field"><input type="text" id="signupNameInput" placeholder="Alamin Ahmed" /></div>
-        <label class="auth-field-lbl">Email Address</label>
-        <div class="auth-pill-field"><input type="email" id="signupEmailInput" placeholder="alamin@example.com" /></div>
-        <label class="auth-field-lbl">Unique User ID</label>
-        <div class="auth-pill-field"><input type="text" id="signupUserIdInput" placeholder="e.g. alamin_01" /></div>
-        <label class="auth-field-lbl">Password (min 6 chars)</label>
-        <div class="auth-pill-field">
-          <input type="password" id="signupPasswordInput" placeholder="Enter password" />
-          <button type="button" class="eye-btn" id="toggleSignupPassBtn">👁</button>
-        </div>
-        <button type="button" class="primary-gradient-btn" id="signupSubmitBtn">Create Account</button>
-        <div class="switch-auth-text">
-          Already have an account? <button type="button" class="inline-link-btn" id="switchToLoginBtn">Login</button>
-        </div>
-      </div>
-
-      <div class="auth-footer-privacy">Your privacy is our priority</div>
-    </section>
+  <!-- FULLSCREEN PHOTO VIEWER MODAL -->
+  <div id="fullPhotoViewerModal" class="full-photo-backdrop hidden">
+    <button type="button" class="full-photo-close-btn" id="closeFullPhotoBtn">✕</button>
+    <img id="fullPhotoViewerImg" src="" alt="Profile Photo" class="full-photo-large-img" />
   </div>
 
-  <script src="app.js"></script>
+  <!-- LIST ITEM MENU POPUP (View User) -->
+  <div id="listUserMenuModal" class="modal-backdrop hidden">
+    <div class="action-sheet-card">
+      <div class="action-sheet-header" id="listUserMenuHeader">User Options</div>
+      <button type="button" class="sheet-action-btn" id="listMenuViewUserBtn">View User</button>
+      <button type="button" class="sheet-action-btn cancel" id="listMenuCancelBtn">Cancel</button>
+    </div>
+  </div>
+
+  <!-- HIDDEN GALLERY INPUT FOR PROFILE PHOTO -->
+  <input type="file" id="profilePhotoFileInput" accept="image/*" class="hidden" />
+
+  <!-- SEARCH USER ID OVERLAY -->
+  <section id="searchUserOverlay" class="sub-overlay hidden">
+    <div class="sub-topbar">
+      <button type="button" class="soft-circle-btn" id="closeSearchOverlayBtn">←</button>
+      <input type="text" id="searchUserIdInput" class="search-pill-input" placeholder="Search User ID to chat or follow..." />
+    </div>
+    <div id="searchUsersResults" class="sub-body"></div>
+  </section>
+
+  <!-- CHAT INBOX SCREEN -->
+  <section id="inboxScreen" class="inbox-screen hidden">
+    <div id="inboxWallpaperLayer" class="inbox-wallpaper-layer" aria-hidden="true"></div>
+    <div id="inboxBrightnessDimmer" class="inbox-brightness-dimmer" aria-hidden="true"></div>
+
+    <div class="inbox-top-flush-box">
+      <header class="inbox-top-2100">
+        <button type="button" class="btn-2100-back" id="backFromInboxBtn" title="Back">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="19" y1="12" x2="5" y2="12" />
+            <polyline points="12 19 5 12 12 5" />
+          </svg>
+        </button>
+
+        <div class="av-2100-user" id="inboxPeerAvatar">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor">
+            <path d="M12 12c2.49 0 4.5-2.01 4.5-4.5S14.49 3 12 3 7.5 5.01 7.5 7.5 9.51 12 12 12zm0 2.25c-3 0-9 1.51-9 4.5V21h18v-2.25c0-2.99-6-4.5-9-4.5z" />
+          </svg>
+        </div>
+
+        <div class="meta-2100-peer" id="openChatSettingsTrigger">
+          <div id="inboxPeerName">Ronj</div>
+          <small id="inboxPeerSub">last seen 1:47 pm</small>
+        </div>
+
+        <div class="actions-2100-right">
+          <button type="button" class="tile-2100-btn" id="inboxCallBtn" title="Call">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+              <path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.85 21 3 13.15 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z" />
+            </svg>
+          </button>
+          <button type="button" class="tile-2100-btn" id="inboxVideoBtn" title="Video Call">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor">
+              <path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z" />
+            </svg>
+          </button>
+          <button type="button" class="tile-2100-btn" id="inboxMoreBtn" title="Chat Settings">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor">
+              <circle cx="12" cy="5" r="2.2" />
+              <circle cx="12" cy="12" r="2.2" />
+              <circle cx="12" cy="19" r="2.2" />
+            </svg>
+          </button>
+        </div>
+      </header>
+    </div>
+
+    <div id="inboxMessagesBox" class="inbox-messages-box">
+      <div id="inboxEmptyPlaceholder" class="inbox-empty-center">
+        <svg viewBox="0 0 220 155" width="165" height="116" aria-hidden="true">
+          <defs>
+            <linearGradient id="inboxEmptyGrad" x1="15%" y1="15%" x2="88%" y2="88%">
+              <stop offset="0%" stop-color="#22d3ff" />
+              <stop offset="55%" stop-color="#0d88ff" />
+              <stop offset="100%" stop-color="#075be6" />
+            </linearGradient>
+          </defs>
+          <path d="M36 52 C36 31 54 16 78 16 L112 16 C136 16 154 31 154 52 C154 73 136 88 112 88 L72 88 L46 104 L52 82 C42 75 36 64 36 52 Z" fill="#dceafe" />
+          <path d="M84 74 C84 52 103 36 128 36 L154 36 C179 36 198 52 198 74 C198 96 179 112 154 112 L148 112 L168 132 L134 112 L128 112 C103 112 84 96 84 74 Z" fill="url(#inboxEmptyGrad)" />
+          <circle cx="118" cy="74" r="6.5" fill="#ffffff" />
+          <circle cx="141" cy="74" r="6.5" fill="#ffffff" />
+          <circle cx="164" cy="74" r="6.5" fill="#ffffff" />
+        </svg>
+        <h3>No messages yet</h3>
+        <p id="inboxEmptySub">Start a conversation with Alamin</p>
+      </div>
+    </div>
+
+    <div id="inboxContextBar" class="inbox-context-bar hidden">
+      <div class="inbox-context-texts">
+        <strong id="inboxContextTitle">Reply</strong>
+        <span id="inboxContextPreview"></span>
+      </div>
+      <button type="button" class="close-mini-btn" id="closeInboxContextBtn">✕</button>
+    </div>
+
+    <div id="stickerPickerTray" class="sticker-tray hidden">
+      <div class="sticker-grid" id="stickerGridBox"></div>
+    </div>
+
+    <div id="messengerVoiceBar" class="msg-voice-recorder hidden">
+      <button type="button" class="voice-trash-btn" id="voiceDiscardBtn" title="Delete Voice">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+          <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
+        </svg>
+      </button>
+
+      <div class="voice-blue-pill">
+        <button type="button" class="voice-pause-btn" id="voicePauseBtn" title="Pause/Resume">❚❚</button>
+        <div class="voice-bars-live" id="voiceBarsLive">
+          <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <span class="voice-timer-txt" id="voiceTimerLabel">0:00</span>
+      </div>
+
+      <button type="button" class="voice-send-arrow" id="voiceSendBtn" title="Send Voice">➤</button>
+    </div>
+
+    <div id="inboxComposerBar" class="bar-2101-wrap">
+      <div class="bar-2101-pill">
+        <button type="button" class="ico-2101-btn" id="openStickerBtn" title="Stickers">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V8l-5-5z" />
+            <polyline points="14 3 14 8 19 8" />
+            <circle cx="9.2" cy="13.5" r="1.1" fill="currentColor" stroke="none" />
+            <circle cx="14.8" cy="13.5" r="1.1" fill="currentColor" stroke="none" />
+            <path d="M9.2 16.6c.8 1.1 1.8 1.5 2.8 1.5s2-.4 2.8-1.5" />
+          </svg>
+        </button>
+
+        <span class="sep-2101-line"></span>
+
+        <button type="button" class="ico-2101-btn" id="startVoiceBtn" title="Voice Message">
+          <svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor">
+            <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.91-3c-.49 0-.9.36-.98.85C16.52 14.2 14.47 16 12 16s-4.52-1.8-4.93-4.15c-.08-.49-.49-.85-.98-.85-.61 0-1.09.54-1 1.14.49 3 2.89 5.35 5.91 5.78V21c0 .55.45 1 1 1s1-.45 1-1v-3.06c3.02-.43 5.42-2.78 5.91-5.78.1-.6-.39-1.14-1-1.14z" />
+          </svg>
+        </button>
+
+        <span class="sep-2101-line"></span>
+
+        <button type="button" class="ico-2101-btn" id="openPhotoPickerBtn" title="Gallery Photos & Videos">
+          <svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor">
+            <path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" />
+          </svg>
+        </button>
+
+        <input type="file" id="galleryFileInput" accept="image/*,video/*" class="hidden" />
+        <input type="text" id="inboxMessageInput" class="input-2101-box" placeholder="Type a message..." />
+
+        <button type="button" class="send-2101-circle" id="inboxSendBtn" title="Send">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor">
+            <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAT SETTINGS SCREEN -->
+  <section id="chatSettingsScreen" class="cs-screen hidden">
+    <header class="cs-topbar">
+      <button type="button" class="soft-circle-btn" id="backFromChatSettingsBtn">←</button>
+      <div class="cs-title-wrap">
+        <svg viewBox="0 0 220 210" width="32" height="30" aria-hidden="true">
+          <line x1="44" y1="170" x2="174" y2="40" stroke="#0962f0" stroke-width="32" stroke-linecap="round" />
+          <line x1="78" y1="44" x2="146" y2="112" stroke="#05a8ff" stroke-width="33" stroke-linecap="round" />
+          <path d="M42 88 L74 120 C80 126, 86 128, 92 134 L126 168" fill="none" stroke="#00d5ff" stroke-width="33" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="161" cy="136" r="28" fill="#0a66f2" stroke="#fff" stroke-width="5" />
+          <circle cx="150" cy="136" r="3.5" fill="#fff" />
+          <circle cx="161" cy="136" r="3.5" fill="#fff" />
+          <circle cx="172" cy="136" r="3.5" fill="#fff" />
+        </svg>
+        <h2>Chat Settings</h2>
+      </div>
+    </header>
+
+    <div class="cs-scroll">
+      <div class="cs-card cs-peer-card">
+        <div class="cs-peer-av" id="csPeerAv" title="Tap to view full photo">R</div>
+        <div class="cs-peer-info">
+          <strong id="csPeerName">Ronj</strong>
+          <div class="cs-uid-copy-row">
+            <span id="csPeerHandle" class="cs-uid-large">@roni_123</span>
+            <button type="button" class="cs-copy-icon-btn" id="csCopyUidBtn" title="Copy User ID" aria-label="Copy User ID">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="9" width="11" height="11" rx="2" />
+                <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <button type="button" class="mini-pill-btn" id="csOpenChatNowBtn">Message</button>
+      </div>
+
+      <div class="cs-card cs-peer-social-box">
+        <button type="button" class="cs-peer-stat-btn" id="csPeerFollowersBtn">
+          <strong id="csPeerFollowersCount">0</strong>
+          <small>Followers</small>
+        </button>
+        <span class="prof-stat-vsep"></span>
+        <button type="button" class="cs-peer-stat-btn" id="csPeerFriendsBtn">
+          <strong id="csPeerFriendsCount">0</strong>
+          <small>Friends</small>
+        </button>
+        <span class="prof-stat-vsep"></span>
+        <button type="button" class="cs-peer-stat-btn" id="csPeerFollowingBtn">
+          <strong id="csPeerFollowingCount">0</strong>
+          <small>Following</small>
+        </button>
+      </div>
+
+      <div class="cs-card cs-media-card">
+        <div class="cs-row-head" id="csMediaHeaderBtn">
+          <span class="cs-ico-badge blue">🖼</span>
+          <span class="cs-row-label">Media</span>
+          <span class="cs-chevron">›</span>
+        </div>
+
+        <div class="cs-media-tiles">
+          <button type="button" class="cs-media-tile" data-media-cat="album">
+            <span>🖼</span>
+            <small>Album</small>
+          </button>
+          <button type="button" class="cs-media-tile" data-media-cat="voice">
+            <span>🎤</span>
+            <small>Voice</small>
+          </button>
+          <button type="button" class="cs-media-tile" data-media-cat="files">
+            <span>📁</span>
+            <small>Files</small>
+          </button>
+          <button type="button" class="cs-media-tile" data-media-cat="links">
+            <span>🔗</span>
+            <small>Links</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="cs-card">
+        <div class="cs-toggle-item">
+          <span class="cs-ico-badge red">🔇</span>
+          <span class="cs-row-label">Mute</span>
+          <input type="checkbox" id="csMuteSwitch" class="cs-switch" />
+        </div>
+        <div class="cs-divider"></div>
+        <button type="button" class="cs-row-btn" id="csOpenWallpaperBtn">
+          <span class="cs-ico-badge sky">🎨</span>
+          <span class="cs-row-label">Wallpaper &amp; Brightness</span>
+          <span class="cs-chevron">›</span>
+        </button>
+      </div>
+
+      <div class="cs-card">
+        <div class="cs-toggle-item">
+          <span class="cs-ico-badge blue">🔒</span>
+          <div class="cs-two-line">
+            <strong>Privacy Chat</strong>
+            <small id="csPrivacySub">End-to-End Encryption. View Details</small>
+          </div>
+          <input type="checkbox" id="csPrivacySwitch" class="cs-switch" />
+        </div>
+        <div class="cs-divider"></div>
+        <button type="button" class="cs-row-btn" id="csCallPrivacyBtn">
+          <span class="cs-ico-badge blue">📞</span>
+          <span class="cs-row-label" id="csCallPrivacyLabel">Call Privacy: Everyone</span>
+          <span class="cs-chevron">›</span>
+        </button>
+        <div class="cs-divider"></div>
+        <div class="cs-toggle-item">
+          <span class="cs-ico-badge sky">👤</span>
+          <span class="cs-row-label">Invisible Friends</span>
+          <input type="checkbox" id="csInvisibleSwitch" class="cs-switch" />
+        </div>
+      </div>
+
+      <button type="button" class="cs-clear-btn" id="csClearHistoryBtn">
+        <span>🧹</span>
+        <span>Clear Chat History</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- DEDICATED WALLPAPER & BRIGHTNESS PAGE -->
+  <section id="wallpaperStudioPage" class="wp-studio-page hidden">
+    <header class="wp-studio-header">
+      <button type="button" class="soft-circle-btn" id="backFromWallpaperStudioBtn">←</button>
+      <h2>Wallpaper &amp; Brightness</h2>
+      <button type="button" class="wp-save-top-btn" id="saveWallpaperStudioBtn">Save</button>
+    </header>
+
+    <div class="wp-preview-stage" id="wpPreviewStage">
+      <div class="wp-preview-dimmer" id="wpPreviewDimmer"></div>
+      <div class="wp-preview-messages">
+        <div class="wp-demo-bubble theirs">Hey! How is it going?</div>
+        <div class="wp-demo-bubble mine">Testing the new chat wallpaper ✨</div>
+      </div>
+    </div>
+
+    <div class="wp-controls-panel">
+      <div class="wp-section-title">15 Chat Wallpapers</div>
+      <div class="wp-15-grid" id="wp15ChoicesGrid"></div>
+
+      <div class="wp-brightness-box">
+        <div class="wp-bright-head">
+          <span>☀ Brightness</span>
+          <strong id="wpBrightnessPctLabel">100%</strong>
+        </div>
+        <input type="range" id="wpBrightnessSlider" min="35" max="100" value="100" class="wp-range-slider" />
+      </div>
+    </div>
+  </section>
+
+  <!-- MEDIA CATEGORY VIEWER MODAL -->
+  <div id="mediaCategoryModal" class="modal-backdrop hidden">
+    <div class="wallpaper-modal-card">
+      <div class="media-cat-top">
+        <h3 id="mediaCatTitle">Album</h3>
+        <button type="button" class="close-mini-btn" id="closeMediaCatBtn">✕</button>
+      </div>
+      <div id="mediaCatItemsBox" class="media-cat-list"></div>
+    </div>
+  </div>
+
+  <!-- CALLING SCREEN -->
+  <section id="callScreen" class="call-screen hidden">
+    <div class="corner-shadow top-left" aria-hidden="true"></div>
+    <div class="corner-shadow top-right" aria-hidden="true"></div>
+    <div class="corner-shadow bottom-left" aria-hidden="true"></div>
+    <div class="corner-shadow bottom-right" aria-hidden="true"></div>
+
+    <div class="call-top-logo">
+      <svg viewBox="0 0 220 210" width="44" height="42" aria-hidden="true">
+        <line x1="44" y1="170" x2="174" y2="40" stroke="#0962f0" stroke-width="32" stroke-linecap="round" />
+        <line x1="78" y1="44" x2="146" y2="112" stroke="#05a8ff" stroke-width="33" stroke-linecap="round" />
+        <path d="M42 88 L74 120 C80 126, 86 128, 92 134 L126 168" fill="none" stroke="#00d5ff" stroke-width="33" stroke-linecap="round" stroke-linejoin="round" />
+        <circle cx="161" cy="136" r="28" fill="#0a66f2" stroke="#fff" stroke-width="5" />
+        <circle cx="150" cy="136" r="3.5" fill="#fff" />
+        <circle cx="161" cy="136" r="3.5" fill="#fff" />
+        <circle cx="172" cy="136" r="3.5" fill="#fff" />
+      </svg>
+      <span><strong class="hm-duo">Duo</strong> <em class="hm-talk">Talk</em></span>
+    </div>
+
+    <div class="call-status-pill" id="callStatusPill">
+      <span id="callStatusIcon">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+          <path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.85 21 3 13.15 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z" />
+        </svg>
+      </span>
+      <span id="callStatusLabel">Audio Call: Ringing...</span>
+    </div>
+
+    <div class="call-avatar-halo">
+      <div class="call-main-avatar" id="callMainAvatar">
+        <svg viewBox="0 0 24 24" width="54" height="54" fill="currentColor">
+          <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
+        </svg>
+      </div>
+      <span class="call-mini-phone-badge">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor">
+          <path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.85 21 3 13.15 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z" />
+        </svg>
+      </span>
+    </div>
+
+    <div class="call-identity-block">
+      <h2 id="callPeerName">Ronj</h2>
+      <div id="callPeerHandle">@roni_123</div>
+    </div>
+
+    <div class="call-wave-bars" id="callWaveBars">
+      <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+    </div>
+
+    <div id="callExtraPanel" class="call-extra-panel hidden"></div>
+
+    <div class="call-four-actions">
+      <button type="button" class="call-ctrl-btn" id="callMuteBtn">
+        <span class="call-ctrl-circle" id="callMuteCircle">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+            <rect x="9" y="3" width="6" height="11" rx="3" />
+            <path d="M5 11a7 7 0 0014 0" />
+            <line x1="12" y1="18" x2="12" y2="21" />
+            <line x1="3" y1="3" x2="21" y2="21" />
+          </svg>
+        </span>
+        <small id="callMuteText">Mute</small>
+      </button>
+
+      <button type="button" class="call-ctrl-btn" id="callSpeakerBtn">
+        <span class="call-ctrl-circle" id="callSpeakerCircle">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+            <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z" />
+          </svg>
+        </span>
+        <small id="callSpeakerText">Speaker</small>
+      </button>
+
+      <button type="button" class="call-ctrl-btn" id="callKeypadBtn">
+        <span class="call-ctrl-circle" id="callKeypadCircle">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor">
+            <circle cx="6" cy="5" r="2.1" />
+            <circle cx="12" cy="5" r="2.1" />
+            <circle cx="18" cy="5" r="2.1" />
+            <circle cx="6" cy="11" r="2.1" />
+            <circle cx="12" cy="11" r="2.1" />
+            <circle cx="18" cy="11" r="2.1" />
+            <circle cx="6" cy="17" r="2.1" />
+            <circle cx="12" cy="17" r="2.1" />
+            <circle cx="18" cy="17" r="2.1" />
+          </svg>
+        </span>
+        <small>Keypad</small>
+      </button>
+
+      <button type="button" class="call-ctrl-btn" id="callMoreBtn">
+        <span class="call-ctrl-circle" id="callMoreCircle">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor">
+            <circle cx="12" cy="5" r="2.2" />
+            <circle cx="12" cy="12" r="2.2" />
+            <circle cx="12" cy="19" r="2.2" />
+          </svg>
+        </span>
+        <small>More</small>
+      </button>
+    </div>
+
+    <button type="button" class="call-hangup-red" id="hangupCallBtn" title="End Call">
+      <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" style="transform: rotate(135deg);">
+        <path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.85 21 3 13.15 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z" />
+      </svg>
+    </button>
+  </section>
+
+  <!-- GALLERY PERMISSION POP-UP -->
+  <div id="galleryPermissionModal" class="modal-backdrop hidden">
+    <div class="permission-popup-card">
+      <div class="perm-icon-badge">📷</div>
+      <h3>Allow Gallery Access?</h3>
+      <p>Duo Talk wants permission to access photos or videos from your gallery so you can send them in chat.</p>
+      <div class="perm-btn-row">
+        <button type="button" class="perm-deny-btn" id="denyGalleryPermBtn">Don't Allow</button>
+        <button type="button" class="perm-allow-btn" id="allowGalleryPermBtn">Allow</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1-SECOND LONG-PRESS ACTION SHEET -->
+  <div id="msgActionSheet" class="modal-backdrop hidden">
+    <div class="action-sheet-card">
+      <div class="action-sheet-header">Message Options</div>
+      <button type="button" class="sheet-action-btn" id="sheetReplyBtn">Reply</button>
+      <button type="button" class="sheet-action-btn" id="sheetEditBtn">Edit (within 15 min)</button>
+      <button type="button" class="sheet-action-btn" id="sheetForwardBtn">Forward</button>
+      <button type="button" class="sheet-action-btn" id="sheetDeleteMeBtn">Delete for me</button>
+      <button type="button" class="sheet-action-btn danger" id="sheetDeleteBothBtn">Delete for everyone</button>
+      <button type="button" class="sheet-action-btn cancel" id="sheetCancelBtn">Cancel</button>
+    </div>
+  </div>
+
+  <!-- FORWARD TARGET MODAL -->
+  <div id="forwardTargetModal" class="modal-backdrop hidden">
+    <div class="action-sheet-card">
+      <div class="action-sheet-header">Forward Message To</div>
+      <div id="forwardTargetsList" class="forward-targets-list"></div>
+      <button type="button" class="sheet-action-btn cancel" id="closeForwardModalBtn">Cancel</button>
+    </div>
+  </div>
+
+  <!-- 1. AUTH, LIGHT/NIGHT THEME & BACK GUARD MODULE -->
+  <script>
+    (function () {
+      const firebaseConfig = {
+        apiKey: "AIzaSyAQEKQRnBsBWdaQ72dy0o325mMGdfwO8t4",
+        authDomain: "duo-talks.firebaseapp.com",
+        projectId: "duo-talks",
+        storageBucket: "duo-talks.firebasestorage.app",
+        messagingSenderId: "601502509760",
+        appId: "1:601502509760:web:abe3062f943e87e60c5b25",
+        measurementId: "G-BBLVMT32KF"
+      };
+
+      let auth = null;
+      let db = null;
+      try {
+        if (typeof firebase !== "undefined") {
+          if (!firebase.apps || !firebase.apps.length) firebase.initializeApp(firebaseConfig);
+          auth = firebase.auth();
+          db = firebase.firestore();
+        }
+      } catch (err) {
+        console.warn("Firebase init warning:", err);
+      }
+
+      const $ = (id) => document.getElementById(id);
+      const navStack = [];
+      let isPoppingState = false;
+      let homeExitCount = 0;
+      let presenceHeartbeatTimer = null;
+
+      function applyAppTheme(isNight) {
+        document.body.classList.toggle("dark-mode", Boolean(isNight));
+        const meta = $("metaThemeColor");
+        if (meta) meta.setAttribute("content", isNight ? "#0b1322" : "#f5faff");
+        try { localStorage.setItem("duotalk_night_mode", isNight ? "1" : "0"); } catch {}
+        if ($("quickLightNightSwitch")) $("quickLightNightSwitch").checked = Boolean(isNight);
+        if ($("quickThemeTitle")) $("quickThemeTitle").textContent = isNight ? "Night Mode" : "Light Mode";
+      }
+
+      const savedNight = localStorage.getItem("duotalk_night_mode") === "1";
+      applyAppTheme(savedNight);
+
+      if ($("quickLightNightSwitch")) {
+        $("quickLightNightSwitch").addEventListener("change", (e) => {
+          applyAppTheme(e.target.checked);
+        });
+      }
+
+      function sanitizeId(raw) {
+        return (raw || "").trim().toLowerCase().replace(/[^a-z0-9_]/g, "_").replace(/^_+|_+$/g, "");
+      }
+
+      function format12HourAmPm(ts) {
+        const d = new Date(ts || Date.now());
+        let hours = d.getHours();
+        const mins = String(d.getMinutes()).padStart(2, "0");
+        const ampm = hours >= 12 ? "pm" : "am";
+        hours = hours % 12;
+        if (hours === 0) hours = 12;
+        return `${hours}:${mins} ${ampm}`;
+      }
+
+      function isUserTrulyOnline(u) {
+        if (!u) return false;
+        if (navigator.onLine === false) return false;
+        if (!u.online) return false;
+        const lastBeat = u.lastSeenAt || u.updatedAt || 0;
+        if (!lastBeat) return Boolean(u.online);
+        return Date.now() - lastBeat <= 55000;
+      }
+
+      function formatPresenceText(u) {
+        if (!u) return "last seen 1:47 pm";
+        if (isUserTrulyOnline(u)) return "Online";
+        const seenTs = u.lastSeenAt || u.updatedAt || Date.now();
+        return `last seen ${format12HourAmPm(seenTs)}`;
+      }
+
+      async function setMyPresence(onlineState) {
+        const uid = window.DuoCore && window.DuoCore.currentUserId;
+        if (!uid) return;
+        const now = Date.now();
+        const activeOnline = Boolean(onlineState) && navigator.onLine !== false && document.visibilityState === "visible";
+
+        const cached = window.DuoCore.usersCache.get(uid) || {};
+        window.DuoCore.usersCache.set(uid, {
+          ...cached,
+          userId: uid,
+          online: activeOnline,
+          lastSeenAt: now,
+          updatedAt: now
+        });
+
+        if (db) {
+          await db.collection("users").doc(uid).set({
+            online: activeOnline,
+            lastSeenAt: now,
+            updatedAt: now
+          }, { merge: true }).catch(() => {});
+        }
+      }
+
+      function startRealTimePresenceWatcher() {
+        clearInterval(presenceHeartbeatTimer);
+        setMyPresence(true);
+        presenceHeartbeatTimer = setInterval(() => {
+          setMyPresence(true);
+          if (typeof window.DuoRefreshPresenceLabels === "function") {
+            window.DuoRefreshPresenceLabels();
+          }
+        }, 20000);
+
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible") setMyPresence(true);
+          else setMyPresence(false);
+        });
+
+        window.addEventListener("pagehide", () => setMyPresence(false));
+        window.addEventListener("offline", () => {
+          setMyPresence(false);
+          if (typeof window.DuoRefreshPresenceLabels === "function") window.DuoRefreshPresenceLabels();
+        });
+        window.addEventListener("online", () => setMyPresence(true));
+      }
+
+      function pushNavClose(fn) {
+        if (typeof fn !== "function") return;
+        navStack.push(fn);
+        if (!isPoppingState) {
+          try {
+            history.pushState({ duoStack: navStack.length, t: Date.now() }, "");
+          } catch {}
+        }
+      }
+
+      window.DuoCore = {
+        auth,
+        db,
+        $,
+        navStack,
+        currentUserId: "",
+        currentUserName: "Alamin Ahmed",
+        chatListIds: [],
+        usersCache: new Map(),
+        messagesCache: new Map(),
+        callLogsCache: [],
+        applyAppTheme,
+        isUserTrulyOnline,
+        formatPresenceText,
+        setMyPresence,
+        showToast(msg) {
+          const el = $("appToast");
+          if (!el) return;
+          el.textContent = msg;
+          el.classList.remove("hidden");
+          clearTimeout(this._toastTimer);
+          this._toastTimer = setTimeout(() => el.classList.add("hidden"), 2400);
+        },
+        sanitizeId,
+        getRoomKey(a, b) {
+          return [sanitizeId(a), sanitizeId(b)].sort().join("__");
+        },
+        formatClockNow() {
+          return new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+        },
+        pushNavClose
+      };
+
+      function showAuthView() {
+        if ($("mainAppShell")) $("mainAppShell").classList.add("hidden");
+        if ($("authScreen")) $("authScreen").classList.remove("hidden");
+      }
+
+      function switchTab(targetId) {
+        document.querySelectorAll(".bnav-item").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.target === targetId);
+        });
+        document.querySelectorAll(".tab-panel").forEach((panel) => {
+          panel.classList.toggle("active", panel.id === targetId);
+        });
+        if (targetId === "viewSettings" && typeof window.DuoRenderSettingsCounts === "function") {
+          window.DuoRenderSettingsCounts();
+        }
+        if (targetId === "viewCalls" && typeof window.DuoRenderCallHistory === "function") {
+          window.DuoRenderCallHistory();
+        }
+      }
+
+      function openHomeWithUser(profile) {
+        const uid = sanitizeId((profile && profile.userId) || "alamin_7ah");
+        const fullName = (profile && profile.name) || "Alamin Ahmed";
+        const initial = fullName.slice(0, 1).toUpperCase();
+
+        window.DuoCore.currentUserId = uid;
+        window.DuoCore.currentUserName = fullName;
+        startRealTimePresenceWatcher();
+
+        try {
+          window.DuoCore.chatListIds = JSON.parse(localStorage.getItem(`duotalk_chats_${uid}`) || "[]") || [];
+        } catch {
+          window.DuoCore.chatListIds = [];
+        }
+
+        if ($("settingsAvatarCircle")) {
+          if (profile && profile.photoURL) {
+            $("settingsAvatarCircle").innerHTML = `<img src="${profile.photoURL}" alt="${fullName}" class="av-photo-img" />`;
+          } else {
+            $("settingsAvatarCircle").textContent = initial;
+          }
+        }
+        if ($("settingsUserName")) $("settingsUserName").textContent = fullName;
+        if ($("settingsUserHandle")) $("settingsUserHandle").textContent = `@${uid}`;
+
+        if (typeof window.DuoSyncHome === "function") {
+          window.DuoSyncHome();
+        }
+
+        if ($("authScreen")) $("authScreen").classList.add("hidden");
+        if ($("mainAppShell")) $("mainAppShell").classList.remove("hidden");
+        switchTab("viewHome");
+      }
+
+      window.DuoCore.openHomeWithUser = openHomeWithUser;
+
+      try {
+        history.replaceState({ duoRoot: true }, "");
+        history.pushState({ duoGuard: true }, "");
+      } catch {}
+
+      window.addEventListener("popstate", () => {
+        isPoppingState = true;
+        try {
+          let handled = false;
+          while (navStack.length > 0 && !handled) {
+            const topFn = navStack.pop();
+            if (typeof topFn === "function") {
+              topFn();
+              handled = true;
+            }
+          }
+
+          if (!handled) {
+            const activeTab = document.querySelector(".tab-panel.active");
+            if (activeTab && activeTab.id !== "viewHome") {
+              switchTab("viewHome");
+              handled = true;
+            }
+          }
+
+          try {
+            history.pushState({ duoGuard: true, t: Date.now() }, "");
+          } catch {}
+
+          if (!handled) {
+            homeExitCount += 1;
+            if (homeExitCount === 1) {
+              window.DuoCore.showToast("Press Back again to exit");
+              clearTimeout(window.DuoCore._exitTimer);
+              window.DuoCore._exitTimer = setTimeout(() => { homeExitCount = 0; }, 2200);
+            } else {
+              homeExitCount = 0;
+              try { history.go(-2); } catch {}
+            }
+          } else {
+            homeExitCount = 0;
+          }
+        } finally {
+          setTimeout(() => { isPoppingState = false; }, 40);
+        }
+      });
+
+      if ($("showSignupBtn")) {
+        $("showSignupBtn").addEventListener("click", () => {
+          $("loginCard").classList.add("hidden");
+          $("showSignupBtn").classList.add("hidden");
+          $("signupCard").classList.remove("hidden");
+          pushNavClose(() => {
+            $("signupCard").classList.add("hidden");
+            $("loginCard").classList.remove("hidden");
+            $("showSignupBtn").classList.remove("hidden");
+          });
+        });
+      }
+
+      if ($("backToLoginBtn")) {
+        $("backToLoginBtn").addEventListener("click", () => {
+          $("signupCard").classList.add("hidden");
+          $("loginCard").classList.remove("hidden");
+          $("showSignupBtn").classList.remove("hidden");
+        });
+      }
+
+      if ($("toggleLoginPass")) {
+        $("toggleLoginPass").addEventListener("click", () => {
+          const inp = $("loginPassInput");
+          if (inp) inp.type = inp.type === "password" ? "text" : "password";
+        });
+      }
+
+      if ($("toggleSignupPass")) {
+        $("toggleSignupPass").addEventListener("click", () => {
+          const inp = $("signupPassInput");
+          if (inp) inp.type = inp.type === "password" ? "text" : "password";
+        });
+      }
+
+      if ($("loginBtn")) {
+        $("loginBtn").addEventListener("click", async () => {
+          const rawId = ($("loginUserInput") && $("loginUserInput").value || "").trim();
+          const pw = ($("loginPassInput") && $("loginPassInput").value) || "";
+          if (!rawId || pw.length < 6) {
+            return window.DuoCore.showToast("Enter User ID/Email and password (min 6 chars)");
+          }
+
+          if (!auth || !db) {
+            const fallbackId = sanitizeId(rawId.split("@")[0] || "alamin_7ah");
+            return openHomeWithUser({ userId: fallbackId, name: fallbackId });
+          }
+
+          try {
+            let email = rawId.toLowerCase();
+            let resolvedId = sanitizeId(rawId.split("@")[0] || "alamin_7ah");
+            if (!email.includes("@")) {
+              const cleanId = sanitizeId(rawId);
+              const snap = await db.collection("users").doc(cleanId).get();
+              if (!snap.exists || !snap.data().email) {
+                return window.DuoCore.showToast("User ID not found");
+              }
+              email = snap.data().email.toLowerCase();
+              resolvedId = cleanId;
+            }
+            const cred = await auth.signInWithEmailAndPassword(email, pw);
+            await db.collection("users").doc(resolvedId).set({
+              online: true,
+              lastSeenAt: Date.now()
+            }, { merge: true }).catch(() => {});
+            let profile = { userId: resolvedId, name: resolvedId };
+            const q = await db.collection("users").where("uid", "==", cred.user.uid).limit(1).get();
+            if (!q.empty) profile = q.docs[0].data();
+            openHomeWithUser(profile);
+          } catch (err) {
+            window.DuoCore.showToast((err && err.message) || "Login failed");
+          }
+        });
+      }
+
+      if ($("createAccountBtn")) {
+        $("createAccountBtn").addEventListener("click", async () => {
+          const name = ($("signupNameInput") && $("signupNameInput").value || "").trim();
+          const email = ($("signupEmailInput") && $("signupEmailInput").value || "").trim().toLowerCase();
+          const userId = sanitizeId(($("signupIdInput") && $("signupIdInput").value) || "");
+          const pw = ($("signupPassInput") && $("signupPassInput").value) || "";
+
+          if (name.length < 2) return window.DuoCore.showToast("Enter Display Name");
+          if (!email.includes("@")) return window.DuoCore.showToast("Enter valid Email");
+          if (userId.length < 3) return window.DuoCore.showToast("User ID must be at least 3 chars");
+          if (pw.length < 6) return window.DuoCore.showToast("Password must be at least 6 chars");
+
+          if (!auth || !db) return openHomeWithUser({ userId, name, email });
+
+          try {
+            const exists = await db.collection("users").doc(userId).get();
+            if (exists.exists) return window.DuoCore.showToast(`@${userId} is already taken`);
+
+            const cred = await auth.createUserWithEmailAndPassword(email, pw);
+            const now = Date.now();
+            const profile = {
+              uid: cred.user.uid,
+              userId,
+              name,
+              email,
+              photoURL: "",
+              bio: "Hello! I'm using Duo Talk 😊",
+              gender: "Male",
+              dob: "Jan 1, 2000",
+              location: "Bangladesh",
+              following: [],
+              online: true,
+              lastSeenAt: now,
+              createdAt: now
+            };
+            await db.collection("users").doc(userId).set(profile);
+            openHomeWithUser(profile);
+          } catch (err) {
+            window.DuoCore.showToast((err && err.message) || "Registration failed");
+          }
+        });
+      }
+
+      document.querySelectorAll(".bnav-item").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const target = btn.dataset.target;
+          switchTab(target);
+          if (target !== "viewHome") {
+            pushNavClose(() => switchTab("viewHome"));
+          }
+        });
+      });
+
+      if ($("logoutAppBtn")) {
+        $("logoutAppBtn").addEventListener("click", async () => {
+          clearInterval(presenceHeartbeatTimer);
+          await setMyPresence(false);
+          if (auth) await auth.signOut().catch(() => {});
+          showAuthView();
+        });
+      }
+
+      if (auth && db) {
+        auth.onAuthStateChanged(async (user) => {
+          if (!user) return showAuthView();
+          const fallbackId = sanitizeId((user.email || "").split("@")[0] || "alamin_7ah");
+          let profile = { userId: fallbackId, name: "Alamin Ahmed" };
+          try {
+            const q = await db.collection("users").where("uid", "==", user.uid).limit(1).get();
+            if (!q.empty) profile = q.docs[0].data();
+          } catch {}
+          openHomeWithUser(profile);
+        });
+      }
+    })();
+  </script>
+
+  <!-- 2. PCM-TO-WAV REAL VOICE CAPTURE, PLAYBACK & LARGE UID COPY ICON MODULE -->
+  <script>
+    (function () {
+      const core = window.DuoCore;
+      const { $, db } = core;
+
+      let replyingMsg = null;
+      let editingMsg = null;
+      let longPressTargetMsg = null;
+      let forwardingTargetMsg = null;
+      let galleryPermissionGranted = false;
+      let unsubscribeActiveRoom = null;
+      let unsubscribeCallLogs = null;
+      let pendingProfilePhotoDataUrl = "";
+      let onProfilePhotoPickedCallback = null;
+      let selectedListMenuUid = "";
+
+      // PCM real audio recorder state
+      let pcmAudioCtx = null;
+      let pcmStream = null;
+      let pcmSource = null;
+      let pcmProcessor = null;
+      let pcmSamples = [];
+      let pcmSampleRate = 16000;
+      let isVoiceRecording = false;
+      let isVoicePaused = false;
+      let voiceSeconds = 0;
+      let voiceTimer = null;
+
+      let callTimerInterval = null;
+      let callElapsedSec = 0;
+      let isCallConnected = false;
+      let isCallMuted = false;
+      let isSpeakerOn = false;
+      let callPrivacyMode = "Everyone";
+      let activeCallMode = "Audio Call";
+      let activeCallPeerId = "";
+      let activeCallRecordId = "";
+
+      function makePatternSvgUrl(svgInner, bgCss) {
+        const encoded = encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 640">${svgInner}</svg>`);
+        return `url("data:image/svg+xml,${encoded}"), ${bgCss}`;
+      }
+
+      const WALLPAPERS = [
+        {
+          id: "wp01",
+          name: "Green Waves",
+          css: makePatternSvgUrl(`
+            <path d="M0 0 H360 V640 H0 Z" fill="#174d38"/>
+            <path d="M90 0 C65 130,150 220,120 350 C90 480,190 540,160 640 H360 V0 Z" fill="#2c7a59"/>
+            <path d="M170 0 C145 140,235 230,205 370 C175 500,265 555,240 640 H360 V0 Z" fill="#4aa37a"/>
+            <path d="M250 0 C235 120,305 210,280 340 C255 460,330 530,310 640 H360 V0 Z" fill="#77c79f"/>
+          `, "#174d38")
+        },
+        {
+          id: "wp02",
+          name: "Dark Doodle",
+          css: makePatternSvgUrl(`
+            <rect width="360" height="640" fill="#0d111a"/>
+            <g stroke="#243046" stroke-width="2" fill="none" opacity="0.7">
+              <circle cx="55" cy="80" r="14"/><path d="M110 70 h24 v18 h-24 z"/><path d="M210 75 q15 -18 30 0 t30 0"/>
+              <circle cx="75" cy="190" r="16"/><rect x="155" y="175" width="26" height="20" rx="5"/><circle cx="275" cy="195" r="12"/>
+              <path d="M45 310 q18 -20 36 0"/><circle cx="165" cy="315" r="15"/><rect x="255" y="300" width="28" height="18" rx="6"/>
+              <rect x="50" y="435" width="26" height="20" rx="5"/><circle cx="155" cy="445" r="14"/><path d="M240 435 h34 v20 h-34 z"/>
+            </g>
+          `, "#0d111a")
+        },
+        {
+          id: "wp03",
+          name: "Light Doodle",
+          css: makePatternSvgUrl(`
+            <rect width="360" height="640" fill="#f3f5f8"/>
+            <g stroke="#d5dce6" stroke-width="2" fill="none">
+              <circle cx="60" cy="85" r="14"/><rect x="135" y="72" width="26" height="18" rx="5"/><circle cx="255" cy="88" r="13"/>
+              <rect x="52" y="205" width="28" height="18" rx="6"/><circle cx="165" cy="212" r="15"/><path d="M245 202 q15 -16 30 0"/>
+              <circle cx="68" cy="335" r="13"/><rect x="148" y="325" width="26" height="18" rx="5"/><circle cx="268" cy="340" r="15"/>
+              <rect x="58" y="465" width="26" height="18" rx="5"/><circle cx="170" cy="470" r="14"/><rect x="252" y="458" width="28" height="18" rx="6"/>
+            </g>
+          `, "#f3f5f8")
+        },
+        {
+          id: "wp04",
+          name: "Lilac Doodle",
+          css: makePatternSvgUrl(`
+            <rect width="360" height="640" fill="#c49ef7"/>
+            <g stroke="#9b6ee0" stroke-width="2" fill="none" opacity="0.75">
+              <circle cx="65" cy="90" r="15"/><path d="M140 80 h28 v18 h-28 z"/><circle cx="265" cy="95" r="14"/>
+              <rect x="55" y="210" width="26" height="18" rx="5"/><circle cx="170" cy="215" r="16"/><path d="M250 205 q16 -16 32 0"/>
+              <circle cx="72" cy="345" r="14"/><rect x="155" y="335" width="28" height="18" rx="6"/><circle cx="272" cy="350" r="13"/>
+              <rect x="62" y="475" width="26" height="18" rx="5"/><circle cx="175" cy="480" r="15"/><rect x="255" y="468" width="26" height="18" rx="5"/>
+            </g>
+          `, "#c49ef7")
+        },
+        {
+          id: "wp05",
+          name: "Teal Pattern",
+          css: makePatternSvgUrl(`
+            <rect width="360" height="640" fill="#143a40"/>
+            <g stroke="#296770" stroke-width="2" fill="none" opacity="0.75">
+              <circle cx="65" cy="85" r="14"/><path d="M150 75 l12 20 l12 -20 z"/><circle cx="275" cy="90" r="15"/>
+              <circle cx="60" cy="220" r="16"/><path d="M145 215 h34 v18 h-34 z"/><circle cx="270" cy="225" r="12"/>
+              <path d="M55 350 q18 -18 36 0"/><circle cx="175" cy="355" r="14"/><circle cx="278" cy="348" r="15"/>
+            </g>
+          `, "#143a40")
+        },
+        {
+          id: "wp06",
+          name: "Red & Teal Space",
+          css: makePatternSvgUrl(`
+            <defs><linearGradient id="sp06" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#8b1d1d"/><stop offset="52%" stop-color="#6b1515"/><stop offset="53%" stop-color="#0d6e6e"/><stop offset="100%" stop-color="#094c54"/></linearGradient></defs>
+            <rect width="360" height="640" fill="url(#sp06)"/>
+            <circle cx="285" cy="330" r="68" fill="#189898" opacity="0.55"/>
+            <circle cx="60" cy="120" r="2.5" fill="#fff" opacity="0.7"/><circle cx="240" cy="95" r="2" fill="#fff" opacity="0.6"/><circle cx="130" cy="490" r="2.5" fill="#fff" opacity="0.65"/>
+          `, "#0d6e6e")
+        },
+        {
+          id: "wp07",
+          name: "Soft 3D Orbs",
+          css: makePatternSvgUrl(`
+            <defs><linearGradient id="bg07" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#dce4ee"/><stop offset="100%" stop-color="#c3cedc"/></linearGradient>
+            <radialGradient id="orb07" cx="35%" cy="30%" r="65%"><stop offset="0%" stop-color="#ffffff"/><stop offset="65%" stop-color="#d7e1ec"/><stop offset="100%" stop-color="#9fb0c4"/></radialGradient></defs>
+            <rect width="360" height="640" fill="url(#bg07)"/>
+            <circle cx="235" cy="390" r="78" fill="url(#orb07)"/>
+            <circle cx="120" cy="240" r="36" fill="url(#orb07)"/>
+            <circle cx="265" cy="180" r="22" fill="url(#orb07)"/>
+            <circle cx="85" cy="490" r="26" fill="url(#orb07)"/>
+          `, "#d5dfe9")
+        },
+        {
+          id: "wp08",
+          name: "Golden Circles",
+          css: makePatternSvgUrl(`
+            <rect width="360" height="640" fill="#153e33"/>
+            <circle cx="255" cy="150" r="64" fill="#eab308"/>
+            <circle cx="95" cy="295" r="46" fill="#facc15"/>
+            <circle cx="240" cy="450" r="54" fill="#d97706"/>
+            <circle cx="110" cy="525" r="28" fill="#fef08a"/>
+            <circle cx="180" cy="110" r="8" fill="#fde047"/><circle cx="300" cy="260" r="7" fill="#fbbf24"/><circle cx="65" cy="180" r="6" fill="#fef08a"/>
+          `, "#153e33")
+        },
+        {
+          id: "wp09",
+          name: "Deep Sea Swim",
+          css: makePatternSvgUrl(`
+            <defs><linearGradient id="sea09" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0b5c7a"/><stop offset="100%" stop-color="#052d42"/></linearGradient></defs>
+            <rect width="360" height="640" fill="url(#sea09)"/>
+            <path d="M0 160 Q90 140 180 160 T360 160" stroke="#38bdf8" stroke-width="2" fill="none" opacity="0.35"/>
+            <path d="M0 320 Q90 300 180 320 T360 320" stroke="#38bdf8" stroke-width="2" fill="none" opacity="0.3"/>
+            <path d="M0 480 Q90 460 180 480 T360 480" stroke="#38bdf8" stroke-width="2" fill="none" opacity="0.35"/>
+          `, "#073b52")
+        },
+        {
+          id: "wp10",
+          name: "Botanical Cream",
+          css: makePatternSvgUrl(`
+            <rect width="360" height="640" fill="#eef2e6"/>
+            <path d="M255 0 C245 75,275 135,260 205" stroke="#658258" stroke-width="3" fill="none"/>
+            <ellipse cx="240" cy="65" rx="18" ry="9" transform="rotate(-25 240 65)" fill="#84a972"/>
+            <ellipse cx="280" cy="105" rx="18" ry="9" transform="rotate(25 280 105)" fill="#84a972"/>
+            <circle cx="252" cy="42" r="8" fill="#facc15"/>
+          `, "#eef2e6")
+        },
+        { id: "wp11", name: "Mint Horizon", css: "linear-gradient(180deg, #bbf7d0 0%, #4ade80 55%, #15803d 100%)" },
+        { id: "wp12", name: "Sunset Coral", css: "linear-gradient(160deg, #fed7aa 0%, #fb7185 55%, #9f1239 100%)" },
+        { id: "wp13", name: "Royal Indigo", css: "linear-gradient(165deg, #312e81 0%, #1e1b4b 55%, #090d1a 100%)" },
+        { id: "wp14", name: "Aqua Frost", css: "linear-gradient(180deg, #e0f2fe 0%, #7dd3fc 55%, #0284c7 100%)" },
+        { id: "wp15", name: "Obsidian Glow", css: "radial-gradient(circle at 50% 25%, rgba(56,189,248,0.22), transparent 55%), linear-gradient(180deg, #111827 0%, #060913 100%)" }
+      ];
+
+      let draftWallpaperId = "wp01";
+      let draftBrightness = 100;
+
+      const STICKERS = ["😊", "😂", "❤️", "🔥", "👍", "🙏", "🎉", "😢", "😍", "🤩", "👏", "💯"];
+
+      function getUserDisplayName(uid) {
+        const clean = core.sanitizeId(uid);
+        if (!clean) return "User";
+        if (clean === core.currentUserId && core.currentUserName) return core.currentUserName;
+        const u = core.usersCache.get(clean) || {};
+        return u.name || clean;
+      }
+
+      function getUserPhotoURL(uid) {
+        const clean = core.sanitizeId(uid);
+        if (!clean) return "";
+        const u = core.usersCache.get(clean) || {};
+        return u.photoURL || "";
+      }
+
+      function renderAvatarHtml(uid, fallbackText) {
+        const photo = getUserPhotoURL(uid);
+        if (photo) {
+          return `<img src="${photo}" alt="${fallbackText || uid}" class="av-photo-img" />`;
+        }
+        return `<span>${(fallbackText || uid || "U").slice(0, 1).toUpperCase()}</span>`;
+      }
+
+      function openFullscreenPhoto(src) {
+        if (!src || !$("fullPhotoViewerModal") || !$("fullPhotoViewerImg")) return;
+        $("fullPhotoViewerImg").src = src;
+        $("fullPhotoViewerModal").classList.remove("hidden");
+        core.pushNavClose(() => $("fullPhotoViewerModal").classList.add("hidden"));
+      }
+
+      if ($("closeFullPhotoBtn")) {
+        $("closeFullPhotoBtn").addEventListener("click", () => $("fullPhotoViewerModal").classList.add("hidden"));
+      }
+      if ($("fullPhotoViewerModal")) {
+        $("fullPhotoViewerModal").addEventListener("click", (e) => {
+          if (e.target === $("fullPhotoViewerModal")) $("fullPhotoViewerModal").classList.add("hidden");
+        });
+      }
+      if ($("csPeerAv")) {
+        $("csPeerAv").addEventListener("click", () => {
+          const photo = getUserPhotoURL(core.activePeerId);
+          if (photo) openFullscreenPhoto(photo);
+        });
+      }
+
+      function compressImageToDataUrl(file, maxSize = 480, quality = 0.78) {
+        return new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const img = new Image();
+            img.onload = () => {
+              const canvas = document.createElement("canvas");
+              let w = img.width;
+              let h = img.height;
+              if (w > h) {
+                if (w > maxSize) { h = Math.round((h * maxSize) / w); w = maxSize; }
+              } else {
+                if (h > maxSize) { w = Math.round((w * maxSize) / h); h = maxSize; }
+              }
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext("2d");
+              ctx.drawImage(img, 0, 0, w, h);
+              resolve(canvas.toDataURL("image/jpeg", quality));
+            };
+            img.onerror = () => resolve(typeof ev.target.result === "string" ? ev.target.result : "");
+            img.src = ev.target.result;
+          };
+          reader.onerror = () => resolve("");
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function readFileAsDataUrl(file) {
+        return new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = (ev) => resolve(typeof ev.target.result === "string" ? ev.target.result : "");
+          reader.onerror = () => resolve("");
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function triggerGalleryPhotoForProfile(cb) {
+        onProfilePhotoPickedCallback = cb;
+        const inp = $("profilePhotoFileInput");
+        if (inp) {
+          inp.value = "";
+          inp.click();
+        }
+      }
+
+      if ($("profilePhotoFileInput")) {
+        $("profilePhotoFileInput").addEventListener("change", async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const compressed = await compressImageToDataUrl(file, 360, 0.78);
+          if (compressed && typeof onProfilePhotoPickedCallback === "function") {
+            onProfilePhotoPickedCallback(compressed);
+          }
+          e.target.value = "";
+        });
+      }
+
+      function syncMyHeaderProfileUI() {
+        const name = getUserDisplayName(core.currentUserId);
+        if ($("settingsUserName")) $("settingsUserName").textContent = name;
+        if ($("settingsUserHandle")) $("settingsUserHandle").textContent = `@${core.currentUserId}`;
+        if ($("settingsAvatarCircle")) {
+          $("settingsAvatarCircle").innerHTML = renderAvatarHtml(core.currentUserId, name);
+        }
+      }
+
+      function getFollowingOf(targetUid) {
+        const clean = core.sanitizeId(targetUid);
+        if (!clean) return [];
+        const u = core.usersCache.get(clean) || {};
+        if (Array.isArray(u.following)) {
+          return Array.from(new Set(u.following.map(core.sanitizeId).filter(Boolean)));
+        }
+        if (clean === core.currentUserId) {
+          try {
+            return Array.from(new Set(
+              (JSON.parse(localStorage.getItem(`duotalk_following_${clean}`) || "[]") || [])
+                .map(core.sanitizeId)
+                .filter(Boolean)
+            ));
+          } catch {
+            return [];
+          }
+        }
+        return [];
+      }
+
+      function getFollowersOf(targetUid) {
+        const clean = core.sanitizeId(targetUid);
+        if (!clean) return [];
+        const followers = [];
+        core.usersCache.forEach((uData, uid) => {
+          const id = core.sanitizeId(uid);
+          if (!id || id === clean) return;
+          const list = Array.isArray(uData.following) ? uData.following.map(core.sanitizeId) : [];
+          if (list.includes(clean)) followers.push(id);
+        });
+        return Array.from(new Set(followers));
+      }
+
+      function computeUserSocialStats(targetUid) {
+        const clean = core.sanitizeId(targetUid);
+        const sentFollowing = getFollowingOf(clean).filter((x) => x !== clean);
+        const incomingFollowers = getFollowersOf(clean).filter((x) => x !== clean);
+
+        const friends = sentFollowing.filter((x) => incomingFollowers.includes(x));
+        const following = sentFollowing.filter((x) => !incomingFollowers.includes(x));
+        const followers = incomingFollowers.filter((x) => !sentFollowing.includes(x));
+
+        return {
+          followers,
+          friends,
+          following,
+          allFollowing: sentFollowing,
+          allFollowers: incomingFollowers
+        };
+      }
+
+      function saveMyFollowingLocal(arr) {
+        const cleanArr = Array.from(new Set(arr.map(core.sanitizeId).filter(Boolean)));
+        try {
+          localStorage.setItem(`duotalk_following_${core.currentUserId}`, JSON.stringify(cleanArr));
+        } catch {}
+        const cur = core.usersCache.get(core.currentUserId) || {};
+        core.usersCache.set(core.currentUserId, {
+          ...cur,
+          userId: core.currentUserId,
+          following: cleanArr
+        });
+      }
+
+      function isSocialListPrivate() {
+        return localStorage.getItem(`duotalk_private_social_${core.currentUserId}`) === "1";
+      }
+
+      function renderPeerStatsInChatSettings() {
+        const peerId = core.sanitizeId(core.activePeerId);
+        if (!peerId) return;
+        const stats = computeUserSocialStats(peerId);
+        const name = getUserDisplayName(peerId);
+        if ($("csPeerAv")) $("csPeerAv").innerHTML = renderAvatarHtml(peerId, name);
+        if ($("csPeerName")) $("csPeerName").textContent = name;
+        if ($("csPeerHandle")) {
+          $("csPeerHandle").textContent = `@${peerId}`;
+        }
+        if ($("csCopyUidBtn")) {
+          $("csCopyUidBtn").dataset.uid = peerId;
+        }
+        if ($("csPeerFollowersCount")) $("csPeerFollowersCount").textContent = String(stats.followers.length);
+        if ($("csPeerFriendsCount")) $("csPeerFriendsCount").textContent = String(stats.friends.length);
+        if ($("csPeerFollowingCount")) $("csPeerFollowingCount").textContent = String(stats.following.length);
+      }
+
+      if ($("csCopyUidBtn")) {
+        $("csCopyUidBtn").addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          const uid = $("csCopyUidBtn").dataset.uid || core.activePeerId;
+          if (!uid) return;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(uid).catch(() => {});
+          }
+          core.showToast(`Copied @${uid}`);
+        });
+      }
+
+      function renderSettingsCounts() {
+        const myStats = computeUserSocialStats(core.currentUserId);
+        if ($("statFollowersCount")) $("statFollowersCount").textContent = String(myStats.followers.length);
+        if ($("statFriendsCount")) $("statFriendsCount").textContent = String(myStats.friends.length);
+        if ($("statFollowingCount")) $("statFollowingCount").textContent = String(myStats.following.length);
+
+        const me = core.usersCache.get(core.currentUserId) || { online: true };
+        if ($("settingsPresencePill")) {
+          const online = core.isUserTrulyOnline(me);
+          $("settingsPresencePill").textContent = online ? "● Online" : `● ${core.formatPresenceText(me)}`;
+        }
+        syncMyHeaderProfileUI();
+        renderPeerStatsInChatSettings();
+      }
+
+      window.DuoRenderSettingsCounts = renderSettingsCounts;
+
+      // Convert raw PCM Float32 chunks into clean 16-bit WAV Base64
+      function encodePcmChunksToWavBase64(chunks, sampleRate) {
+        let totalLen = 0;
+        for (let i = 0; i < chunks.length; i++) totalLen += chunks[i].length;
+        if (totalLen === 0) return "";
+
+        const merged = new Float32Array(totalLen);
+        let offset = 0;
+        for (let i = 0; i < chunks.length; i++) {
+          merged.set(chunks[i], offset);
+          offset += chunks[i].length;
+        }
+
+        const pcm16 = new Int16Array(merged.length);
+        for (let i = 0; i < merged.length; i++) {
+          const s = Math.max(-1, Math.min(1, merged[i]));
+          pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+        }
+
+        const dataByteLen = pcm16.length * 2;
+        const buffer = new ArrayBuffer(44 + dataByteLen);
+        const view = new DataView(buffer);
+
+        const writeStr = (off, str) => {
+          for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+        };
+
+        writeStr(0, "RIFF");
+        view.setUint32(4, 36 + dataByteLen, true);
+        writeStr(8, "WAVE");
+        writeStr(12, "fmt ");
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true); // PCM
+        view.setUint16(22, 1, true); // Mono
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, "data");
+        view.setUint32(40, dataByteLen, true);
+
+        for (let i = 0; i < pcm16.length; i++) {
+          view.setInt16(44 + i * 2, pcm16[i], true);
+        }
+
+        let binary = "";
+        const bytes = new Uint8Array(buffer);
+        const step = 8192;
+        for (let i = 0; i < bytes.length; i += step) {
+          binary += String.fromCharCode.apply(null, bytes.subarray(i, Math.min(i + step, bytes.length)));
+        }
+        return "data:audio/wav;base64," + btoa(binary);
+      }
+
+      function stopPcmMicrophoneCapture() {
+        try {
+          if (pcmProcessor) {
+            pcmProcessor.disconnect();
+            pcmProcessor.onaudioprocess = null;
+          }
+        } catch {}
+        try { if (pcmSource) pcmSource.disconnect(); } catch {}
+        try { if (pcmStream) pcmStream.getTracks().forEach((t) => t.stop()); } catch {}
+        try { if (pcmAudioCtx && pcmAudioCtx.state !== "closed") pcmAudioCtx.close(); } catch {}
+        pcmProcessor = null;
+        pcmSource = null;
+        pcmStream = null;
+        pcmAudioCtx = null;
+      }
+
+      // Play the exact real voice recorded by user
+      function playVoiceMessage(msg, waveEl, playBtn) {
+        const src = msg.audioData || msg.audioBlobUrl;
+        if (!src || typeof src !== "string") {
+          core.showToast("No voice recorded");
+          return;
+        }
+
+        if (playVoiceMessage._currentAudio && playVoiceMessage._currentAudio !== msg._player) {
+          try {
+            playVoiceMessage._currentAudio.pause();
+            if (playVoiceMessage._currentBtn) playVoiceMessage._currentBtn.textContent = "▶";
+            if (playVoiceMessage._currentWave) playVoiceMessage._currentWave.classList.remove("playing");
+          } catch {}
+        }
+
+        if (!msg._player || msg._player.src !== src) {
+          msg._player = new Audio(src);
+          msg._player.preload = "auto";
+          msg._player.volume = 1.0;
+        }
+
+        const player = msg._player;
+        playVoiceMessage._currentAudio = player;
+        playVoiceMessage._currentBtn = playBtn;
+        playVoiceMessage._currentWave = waveEl;
+
+        if (!player.paused) {
+          player.pause();
+          if (playBtn) playBtn.textContent = "▶";
+          if (waveEl) waveEl.classList.remove("playing");
+          return;
+        }
+
+        if (playBtn) playBtn.textContent = "❚❚";
+        if (waveEl) waveEl.classList.add("playing");
+
+        player.onended = () => {
+          if (playBtn) playBtn.textContent = "▶";
+          if (waveEl) waveEl.classList.remove("playing");
+        };
+
+        player.onerror = () => {
+          if (playBtn) playBtn.textContent = "▶";
+          if (waveEl) waveEl.classList.remove("playing");
+          core.showToast("Could not decode voice audio");
+        };
+
+        player.play().catch(() => {
+          if (playBtn) playBtn.textContent = "▶";
+          if (waveEl) waveEl.classList.remove("playing");
+          core.showToast("Tap play again to listen");
+        });
+      }
+
+      function loadLocalMessages() {
+        try {
+          const raw = JSON.parse(localStorage.getItem("duotalk_inbox_msgs_v1") || "{}");
+          Object.entries(raw).forEach(([rk, arr]) => {
+            if (Array.isArray(arr)) core.messagesCache.set(rk, arr);
+          });
+        } catch {}
+      }
+
+      function saveLocalMessages(roomKey, msgs) {
+        core.messagesCache.set(roomKey, msgs);
+        try {
+          const raw = JSON.parse(localStorage.getItem("duotalk_inbox_msgs_v1") || "{}");
+          const storable = msgs.slice(-150).map((item) => {
+            const copy = { ...item };
+            delete copy._player;
+            return copy;
+          });
+          raw[roomKey] = storable;
+          localStorage.setItem("duotalk_inbox_msgs_v1", JSON.stringify(raw));
+        } catch {}
+      }
+
+      function formatDurationLabel(sec) {
+        const s = Math.max(0, Number(sec || 0));
+        const m = Math.floor(s / 60);
+        const rem = s % 60;
+        return `${m}:${String(rem).padStart(2, "0")}`;
+      }
+
+      async function recordCallLogEntry({ callId, peerId, mode, status, durationSec }) {
+        const cleanPeer = core.sanitizeId(peerId);
+        if (!cleanPeer || !core.currentUserId) return;
+        const rk = core.getRoomKey(core.currentUserId, cleanPeer);
+        const durText = formatDurationLabel(durationSec);
+        const isVideo = (mode || "").toLowerCase().includes("video");
+        const callTypeLabel = isVideo ? "Video call" : "Audio call";
+        const logText = status === "connected"
+          ? `${callTypeLabel} • ${durText}`
+          : `Missed ${callTypeLabel.toLowerCase()}`;
+
+        const entry = {
+          id: callId,
+          roomKey: rk,
+          callerId: core.currentUserId,
+          callerName: getUserDisplayName(core.currentUserId),
+          receiverId: cleanPeer,
+          receiverName: getUserDisplayName(cleanPeer),
+          mode: isVideo ? "Video Call" : "Audio Call",
+          status,
+          durationSec: Number(durationSec || 0),
+          logText,
+          time: core.formatClockNow(),
+          createdAt: Date.now()
+        };
+
+        const idx = core.callLogsCache.findIndex((c) => c.id === callId);
+        if (idx >= 0) core.callLogsCache[idx] = { ...core.callLogsCache[idx], ...entry };
+        else core.callLogsCache.unshift(entry);
+        renderCallHistoryUI();
+
+        const msgs = core.messagesCache.get(rk) || [];
+        const existingMsgIdx = msgs.findIndex((m) => m.id === "callmsg_" + callId);
+        const callMsgObj = {
+          id: "callmsg_" + callId,
+          roomKey: rk,
+          senderId: core.currentUserId,
+          senderName: getUserDisplayName(core.currentUserId),
+          receiverId: cleanPeer,
+          kind: "call_log",
+          text: logText,
+          callMode: isVideo ? "Video Call" : "Audio Call",
+          callStatus: status,
+          deletedFor: [],
+          deletedForEveryone: false,
+          time: core.formatClockNow(),
+          createdAt: existingMsgIdx >= 0 ? msgs[existingMsgIdx].createdAt : Date.now()
+        };
+
+        if (existingMsgIdx >= 0) msgs[existingMsgIdx] = callMsgObj;
+        else msgs.push(callMsgObj);
+
+        saveLocalMessages(rk, msgs);
+        if (core.getRoomKey(core.currentUserId, core.activePeerId) === rk && !$("inboxScreen").classList.contains("hidden")) {
+          renderInboxMessages(rk);
+        }
+        renderChatListUI();
+
+        if (db) {
+          await db.collection("callLogs").doc(callId).set(entry, { merge: true }).catch(() => {});
+          await db.collection("messages").doc("callmsg_" + callId).set(callMsgObj, { merge: true }).catch(() => {});
+        }
+      }
+
+      function renderCallHistoryUI() {
+        const box = $("callHistoryListBox");
+        if (!box) return;
+        const myId = core.currentUserId;
+        const items = core.callLogsCache.filter(
+          (c) => core.sanitizeId(c.callerId) === myId || core.sanitizeId(c.receiverId) === myId
+        );
+
+        if (!items.length) {
+          box.innerHTML = `<div class="panel-card"><p class="panel-muted">No call logs yet. Start an audio or video call from any chat.</p></div>`;
+          return;
+        }
+
+        box.innerHTML = "";
+        items.forEach((c) => {
+          const isOutgoing = core.sanitizeId(c.callerId) === myId;
+          const otherId = isOutgoing ? core.sanitizeId(c.receiverId) : core.sanitizeId(c.callerId);
+          const otherName = getUserDisplayName(otherId);
+          const dirArrow = isOutgoing ? "↗ Outgoing" : "↙ Incoming";
+          const subLine = `${dirArrow} • ${c.logText || c.mode} • ${c.time || ""}`;
+
+          const card = document.createElement("div");
+          card.className = "call-log-row-card";
+          card.innerHTML = `
+            <div class="social-user-av">${renderAvatarHtml(otherId, otherName)}</div>
+            <div class="social-user-meta">
+              <strong>${otherName}</strong>
+              <small>${subLine}</small>
+            </div>
+            <button type="button" class="call-action-mini-btn audio" title="Audio Call">📞</button>
+            <button type="button" class="call-action-mini-btn video" title="Video Call">🎥</button>
+          `;
+
+          card.querySelector(".call-action-mini-btn.audio").addEventListener("click", () => {
+            core.activePeerId = otherId;
+            openCallScreen("Audio Call");
+          });
+          card.querySelector(".call-action-mini-btn.video").addEventListener("click", () => {
+            core.activePeerId = otherId;
+            openCallScreen("Video Call");
+          });
+
+          box.appendChild(card);
+        });
+      }
+
+      window.DuoRenderCallHistory = renderCallHistoryUI;
+
+      function applyWallpaperAndBrightness(peerId) {
+        const cleanPeer = core.sanitizeId(peerId);
+        const wpId = localStorage.getItem(`duotalk_wp_${cleanPeer}`) || "wp01";
+        const brightVal = Number(localStorage.getItem(`duotalk_bright_${cleanPeer}`) || 100);
+        const found = WALLPAPERS.find((w) => w.id === wpId) || WALLPAPERS[0];
+
+        if ($("inboxWallpaperLayer")) $("inboxWallpaperLayer").style.background = found.css;
+        if ($("inboxBrightnessDimmer")) {
+          const dimAlpha = Math.max(0, Math.min(0.65, (100 - brightVal) / 100));
+          $("inboxBrightnessDimmer").style.background = `rgba(0, 0, 0, ${dimAlpha.toFixed(2)})`;
+        }
+      }
+
+      function updateWallpaperPreviewUI() {
+        const found = WALLPAPERS.find((w) => w.id === draftWallpaperId) || WALLPAPERS[0];
+        if ($("wpPreviewStage")) $("wpPreviewStage").style.background = found.css;
+        if ($("wpPreviewDimmer")) {
+          const dimAlpha = Math.max(0, Math.min(0.65, (100 - draftBrightness) / 100));
+          $("wpPreviewDimmer").style.background = `rgba(0, 0, 0, ${dimAlpha.toFixed(2)})`;
+        }
+        if ($("wpBrightnessPctLabel")) $("wpBrightnessPctLabel").textContent = `${draftBrightness}%`;
+        if ($("wp15ChoicesGrid")) {
+          $("wp15ChoicesGrid").querySelectorAll(".wp-15-tile").forEach((el) => {
+            el.classList.toggle("selected", el.dataset.wpId === draftWallpaperId);
+          });
+        }
+      }
+
+      function refreshPresenceLabels() {
+        renderStoryStrip();
+        renderChatListUI();
+        renderSettingsCounts();
+        renderCallHistoryUI();
+        if (!$("inboxScreen").classList.contains("hidden")) {
+          const u = core.usersCache.get(core.activePeerId);
+          if ($("inboxPeerName")) $("inboxPeerName").textContent = getUserDisplayName(core.activePeerId);
+          if ($("inboxPeerAvatar")) $("inboxPeerAvatar").innerHTML = renderAvatarHtml(core.activePeerId, getUserDisplayName(core.activePeerId));
+          if ($("inboxPeerSub")) {
+            $("inboxPeerSub").textContent = core.formatPresenceText(u);
+          }
+        }
+      }
+
+      window.DuoRefreshPresenceLabels = refreshPresenceLabels;
+
+      function renderStoryStrip() {
+        const strip = $("storyPeersList");
+        if (!strip) return;
+        strip.innerHTML = "";
+        const ids = Array.from(new Set(core.chatListIds.map(core.sanitizeId))).filter(
+          (id) => id && id !== core.currentUserId
+        );
+        ids.forEach((uid) => {
+          const u = core.usersCache.get(uid) || {};
+          const label = getUserDisplayName(uid);
+          const online = core.isUserTrulyOnline(u);
+          const slot = document.createElement("button");
+          slot.type = "button";
+          slot.className = "story-slot";
+          slot.innerHTML = `
+            <div class="story-circle ${online ? "green-ring" : "offline-ring"}">
+              ${renderAvatarHtml(uid, label)}
+            </div>
+            <span class="story-name">${label}</span>
+          `;
+          slot.addEventListener("click", () => openInboxRoom(uid, label));
+          strip.appendChild(slot);
+        });
+      }
+
+      function renderChatListUI() {
+        const listEl = $("homeChatsList");
+        const emptyEl = $("noChatsEmptyBox");
+        const ids = Array.from(new Set(core.chatListIds.map(core.sanitizeId))).filter(
+          (id) => id && id !== core.currentUserId
+        );
+        if (listEl) {
+          listEl.innerHTML = "";
+          ids.forEach((uid) => {
+            const u = core.usersCache.get(uid) || {};
+            const label = getUserDisplayName(uid);
+            const online = core.isUserTrulyOnline(u);
+            const presenceStr = core.formatPresenceText(u);
+            const rk = core.getRoomKey(core.currentUserId, uid);
+            const roomMsgs = (core.messagesCache.get(rk) || []).filter(
+              (m) => !(m.deletedFor && m.deletedFor.includes(core.currentUserId))
+            );
+            const lastMsg = roomMsgs[roomMsgs.length - 1];
+            let preview = presenceStr;
+            if (lastMsg) {
+              if (lastMsg.deletedForEveryone) preview = "Message deleted";
+              else if (lastMsg.kind === "call_log") preview = lastMsg.text || "Call";
+              else if (lastMsg.kind === "voice") preview = `Voice message (${lastMsg.duration || "0:01"})`;
+              else if (lastMsg.kind === "video") preview = "Video";
+              else if (lastMsg.kind === "photo") preview = "Photo";
+              else if (lastMsg.kind === "sticker") preview = lastMsg.text || "Sticker";
+              else preview = lastMsg.text || preview;
+            }
+            const card = document.createElement("div");
+            card.className = "chat-thread-card";
+            card.innerHTML = `
+              <div class="chat-thread-av">${renderAvatarHtml(uid, label)}</div>
+              <div class="chat-thread-info">
+                <strong>${label}</strong>
+                <small>${preview}</small>
+              </div>
+              <span class="thread-status-tag ${online ? "online" : "offline"}">${presenceStr}</span>
+            `;
+            card.addEventListener("click", () => openInboxRoom(uid, label));
+            listEl.appendChild(card);
+          });
+        }
+        if (emptyEl) emptyEl.classList.toggle("hidden", ids.length > 0);
+        renderStoryStrip();
+      }
+
+      function addPeerToChatList(peerId) {
+        const clean = core.sanitizeId(peerId);
+        if (!clean || clean === core.currentUserId) return;
+        if (!core.chatListIds.includes(clean)) {
+          core.chatListIds.push(clean);
+          try {
+            localStorage.setItem(`duotalk_chats_${core.currentUserId}`, JSON.stringify(core.chatListIds));
+          } catch {}
+        }
+        renderChatListUI();
+      }
+
+      function selectReplyMessage(m) {
+        if (!m || m.deletedForEveryone) return;
+        editingMsg = null;
+        replyingMsg = m;
+        if ($("inboxContextTitle")) $("inboxContextTitle").textContent = `Reply to ${m.senderName || m.senderId}`;
+        if ($("inboxContextPreview")) $("inboxContextPreview").textContent = m.text || (m.kind === "voice" ? "Voice message" : "Media");
+        if ($("inboxContextBar")) $("inboxContextBar").classList.remove("hidden");
+        if ($("inboxMessageInput")) $("inboxMessageInput").focus();
+      }
+
+      function renderInboxMessages(roomKey) {
+        const box = $("inboxMessagesBox");
+        const emptyPh = $("inboxEmptyPlaceholder");
+        if (!box) return;
+        box.querySelectorAll(".chat-msg-row, .messenger-call-log-pill").forEach((n) => n.remove());
+        const all = core.messagesCache.get(roomKey) || [];
+        const visible = all.filter((m) => !(m.deletedFor && m.deletedFor.includes(core.currentUserId)));
+        if (emptyPh) emptyPh.classList.toggle("hidden", visible.length > 0);
+
+        visible.forEach((m) => {
+          if (m.kind === "call_log") {
+            const callRow = document.createElement("div");
+            callRow.className = "messenger-call-log-pill";
+            const isVideo = (m.callMode || "").toLowerCase().includes("video");
+            const isMissed = m.callStatus === "missed";
+            callRow.innerHTML = `
+              <span class="call-log-badge ${isMissed ? "missed" : "ok"}">${isVideo ? "🎥" : "📞"}</span>
+              <span>${m.text || "Call"}</span>
+              <small>${m.time || ""}</small>
+            `;
+            callRow.addEventListener("click", () => {
+              core.activePeerId = m.senderId === core.currentUserId ? m.receiverId : m.senderId;
+              openCallScreen(isVideo ? "Video Call" : "Audio Call");
+            });
+            box.appendChild(callRow);
+            return;
+          }
+
+          const mine = m.senderId === core.currentUserId;
+          const row = document.createElement("div");
+          row.className = `chat-msg-row ${mine ? "mine" : "theirs"}`;
+
+          if (m.replyPreview && !m.deletedForEveryone) {
+            const q = document.createElement("div");
+            q.className = "msg-reply-chip";
+            q.textContent = `Reply: ${m.replyPreview}`;
+            row.appendChild(q);
+          }
+
+          const bubble = document.createElement("div");
+          bubble.className = "msg-bubble-box";
+
+          if (m.deletedForEveryone) {
+            bubble.innerHTML = `<span class="msg-deleted-ital">Message deleted</span><span class="msg-meta-time">${m.time || ""}</span>`;
+          } else if (m.kind === "voice") {
+            bubble.innerHTML = `
+              <div class="messenger-voice-bubble">
+                <button type="button" class="voice-play-circle" title="Play Voice">▶</button>
+                <div class="voice-play-wave">
+                  <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+                </div>
+                <span class="voice-dur-label">${m.duration || "0:01"}</span>
+              </div>
+              <span class="msg-meta-time">${m.time || ""}</span>
+            `;
+            const playBtn = bubble.querySelector(".voice-play-circle");
+            const waveEl = bubble.querySelector(".voice-play-wave");
+            playBtn.addEventListener("click", (e) => {
+              e.stopPropagation();
+              playVoiceMessage(m, waveEl, playBtn);
+            });
+          } else if (m.kind === "video" && m.videoData) {
+            bubble.innerHTML = `<video src="${m.videoData}" controls playsinline class="msg-video-thumb"></video><span class="msg-meta-time">${m.time || ""}</span>`;
+          } else if (m.kind === "photo" && m.photoData) {
+            bubble.innerHTML = `<img src="${m.photoData}" alt="Sent photo" class="msg-photo-thumb" /><span class="msg-meta-time">${m.time || ""}</span>`;
+          } else if (m.kind === "sticker") {
+            bubble.innerHTML = `<span class="msg-sticker-big">${m.text || "😊"}</span><span class="msg-meta-time">${m.time || ""}</span>`;
+          } else {
+            const editedTag = m.editedAt ? ` <em class="msg-edited-tag">(edited)</em>` : "";
+            bubble.innerHTML = `<span>${m.text || ""}</span>${editedTag}<span class="msg-meta-time">${m.time || ""}</span>`;
+          }
+
+          let startX = 0;
+          let deltaX = 0;
+          let pressTimer = null;
+          let triggeredLongPress = false;
+          const swipeThreshold = 78;
+
+          const beginPress = (clientX) => {
+            if (m.deletedForEveryone) return;
+            startX = clientX;
+            deltaX = 0;
+            triggeredLongPress = false;
+            clearTimeout(pressTimer);
+            pressTimer = setTimeout(() => {
+              triggeredLongPress = true;
+              longPressTargetMsg = m;
+              openLongPressSheet(m);
+            }, 1000);
+          };
+
+          const movePress = (clientX) => {
+            const rawDx = clientX - startX;
+            if (mine) {
+              deltaX = Math.min(0, rawDx);
+            } else {
+              deltaX = Math.max(0, rawDx);
+            }
+            if (Math.abs(rawDx) > 12) clearTimeout(pressTimer);
+            const clamped = Math.max(-95, Math.min(95, deltaX * 0.65));
+            row.style.transform = `translateX(${clamped}px)`;
+          };
+
+          const endPress = () => {
+            clearTimeout(pressTimer);
+            row.style.transform = "";
+            if (!triggeredLongPress && !m.deletedForEveryone) {
+              if (mine && deltaX <= -swipeThreshold) {
+                selectReplyMessage(m);
+              } else if (!mine && deltaX >= swipeThreshold) {
+                selectReplyMessage(m);
+              }
+            }
+            deltaX = 0;
+          };
+
+          bubble.addEventListener("touchstart", (e) => beginPress(e.touches[0].clientX), { passive: true });
+          bubble.addEventListener("touchmove", (e) => movePress(e.touches[0].clientX), { passive: true });
+          bubble.addEventListener("touchend", endPress);
+          bubble.addEventListener("mousedown", (e) => beginPress(e.clientX));
+          bubble.addEventListener("mousemove", (e) => { if (e.buttons === 1) movePress(e.clientX); });
+          bubble.addEventListener("mouseup", endPress);
+          bubble.addEventListener("mouseleave", () => { clearTimeout(pressTimer); row.style.transform = ""; });
+          bubble.addEventListener("contextmenu", (e) => {
+            e.preventDefault();
+            if (!m.deletedForEveryone) {
+              longPressTargetMsg = m;
+              openLongPressSheet(m);
+            }
+          });
+
+          row.appendChild(bubble);
+          box.appendChild(row);
+        });
+
+        box.scrollTop = box.scrollHeight;
+      }
+
+      function openLongPressSheet(msg) {
+        const editBtn = $("sheetEditBtn");
+        const createdTs = msg.createdAt || Date.now();
+        const ageMs = Date.now() - createdTs;
+        const fifteenMinMs = 15 * 60 * 1000;
+        const canEdit = msg.senderId === core.currentUserId && msg.kind === "text" && ageMs <= fifteenMinMs;
+        if (editBtn) {
+          editBtn.disabled = !canEdit;
+          editBtn.classList.toggle("disabled-action", !canEdit);
+          editBtn.textContent = canEdit ? "Edit (within 15 min)" : "Edit expired (15 min limit)";
+        }
+        $("msgActionSheet").classList.remove("hidden");
+        core.pushNavClose(() => $("msgActionSheet").classList.add("hidden"));
+      }
+
+      function mergeRealtimeMessages(roomKey, remoteList) {
+        const localExisting = core.messagesCache.get(roomKey) || [];
+        const localById = new Map(localExisting.map((m) => [m.id, m]));
+
+        remoteList.forEach((rm) => {
+          const prev = localById.get(rm.id) || {};
+          localById.set(rm.id, {
+            ...prev,
+            ...rm,
+            audioData: rm.audioData || prev.audioData || "",
+            photoData: rm.photoData || prev.photoData || "",
+            videoData: rm.videoData || prev.videoData || "",
+            audioBlobUrl: prev.audioBlobUrl || rm.audioBlobUrl || "",
+            deletedFor: Array.from(new Set([...(prev.deletedFor || []), ...(rm.deletedFor || [])]))
+          });
+        });
+
+        const remoteIds = new Set(remoteList.map((m) => m.id));
+        localExisting.forEach((lm) => {
+          if (!remoteIds.has(lm.id) && lm.senderId === core.currentUserId && Date.now() - (lm.createdAt || 0) < 20000) {
+            localById.set(lm.id, lm);
+          }
+        });
+
+        const merged = Array.from(localById.values()).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        saveLocalMessages(roomKey, merged);
+        return merged;
+      }
+
+      function openInboxRoom(peerId, peerName) {
+        const cleanPeer = core.sanitizeId(peerId);
+        if (!cleanPeer) return;
+        core.activePeerId = cleanPeer;
+        const known = core.usersCache.get(cleanPeer) || {};
+        const displayName = getUserDisplayName(cleanPeer);
+
+        applyWallpaperAndBrightness(cleanPeer);
+        if ($("inboxPeerAvatar")) $("inboxPeerAvatar").innerHTML = renderAvatarHtml(cleanPeer, displayName);
+        if ($("inboxPeerName")) $("inboxPeerName").textContent = displayName;
+        if ($("inboxPeerSub")) $("inboxPeerSub").textContent = core.formatPresenceText(known);
+        if ($("inboxEmptySub")) $("inboxEmptySub").textContent = `Start a conversation with ${displayName}`;
+
+        addPeerToChatList(cleanPeer);
+        const rk = core.getRoomKey(core.currentUserId, cleanPeer);
+        renderInboxMessages(rk);
+
+        $("inboxScreen").classList.remove("hidden");
+        core.pushNavClose(() => {
+          if (typeof unsubscribeActiveRoom === "function") {
+            unsubscribeActiveRoom();
+            unsubscribeActiveRoom = null;
+          }
+          $("inboxScreen").classList.add("hidden");
+        });
+
+        if (typeof unsubscribeActiveRoom === "function") {
+          unsubscribeActiveRoom();
+          unsubscribeActiveRoom = null;
+        }
+
+        if (db) {
+          unsubscribeActiveRoom = db.collection("messages")
+            .where("roomKey", "==", rk)
+            .onSnapshot((snap) => {
+              const remoteList = [];
+              snap.forEach((doc) => {
+                const d = doc.data() || {};
+                remoteList.push({
+                  ...d,
+                  id: d.id || doc.id,
+                  docId: doc.id
+                });
+              });
+
+              mergeRealtimeMessages(rk, remoteList);
+
+              if (core.getRoomKey(core.currentUserId, core.activePeerId) === rk && !$("inboxScreen").classList.contains("hidden")) {
+                renderInboxMessages(rk);
+              }
+              renderChatListUI();
+            });
+        }
+      }
+
+      async function updateMessageInFirestore(roomKey, msgId, docId, patch) {
+        if (!db) return;
+        try {
+          if (docId) {
+            await db.collection("messages").doc(docId).set(patch, { merge: true });
+            return;
+          }
+          const q = await db.collection("messages")
+            .where("roomKey", "==", roomKey)
+            .where("id", "==", msgId)
+            .limit(3)
+            .get();
+          for (const d of q.docs) {
+            await d.ref.set(patch, { merge: true });
+          }
+        } catch {}
+      }
+
+      async function sendInboxMessage({ text = "", kind = "text", audioData = "", audioBlobUrl = "", photoData = "", videoData = "", duration = "" }) {
+        const cleanPeer = core.sanitizeId(core.activePeerId);
+        if (!cleanPeer || !core.currentUserId) return;
+        const rk = core.getRoomKey(core.currentUserId, cleanPeer);
+
+        if (editingMsg && kind === "text") {
+          const targetId = editingMsg.id;
+          const targetDocId = editingMsg.docId;
+          const editedAt = Date.now();
+          editingMsg = null;
+          $("inboxContextBar").classList.add("hidden");
+          $("inboxSendBtn").classList.remove("editing-mode");
+
+          const updated = (core.messagesCache.get(rk) || []).map((item) =>
+            item.id === targetId ? { ...item, text, editedAt } : item
+          );
+          saveLocalMessages(rk, updated);
+          renderInboxMessages(rk);
+          renderChatListUI();
+
+          await updateMessageInFirestore(rk, targetId, targetDocId, { text, editedAt });
+          return;
+        }
+
+        const msgId = "m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        const payload = {
+          id: msgId,
+          roomKey: rk,
+          senderId: core.currentUserId,
+          senderName: getUserDisplayName(core.currentUserId),
+          receiverId: cleanPeer,
+          kind,
+          text,
+          audioData,
+          audioBlobUrl,
+          photoData,
+          videoData,
+          duration,
+          replyPreview: replyingMsg ? (replyingMsg.text || (replyingMsg.kind === "voice" ? "Voice message" : "Media")) : "",
+          deletedFor: [],
+          deletedForEveryone: false,
+          editedAt: null,
+          time: core.formatClockNow(),
+          createdAt: Date.now()
+        };
+
+        replyingMsg = null;
+        $("inboxContextBar").classList.add("hidden");
+
+        const next = [...(core.messagesCache.get(rk) || []), payload];
+        saveLocalMessages(rk, next);
+        renderInboxMessages(rk);
+        renderChatListUI();
+
+        if (db) {
+          try {
+            const firestorePayload = { ...payload };
+            delete firestorePayload.audioBlobUrl;
+            await db.collection("messages").doc(msgId).set(firestorePayload);
+            payload.docId = msgId;
+            saveLocalMessages(rk, next);
+          } catch (err) {
+            console.warn("Firestore send warning:", err);
+          }
+        }
+      }
+
+      function openListItemMenu(uid) {
+        selectedListMenuUid = core.sanitizeId(uid);
+        if (!selectedListMenuUid) return;
+        const name = getUserDisplayName(selectedListMenuUid);
+        if ($("listUserMenuHeader")) $("listUserMenuHeader").textContent = `${name} (@${selectedListMenuUid})`;
+        if ($("listUserMenuModal")) $("listUserMenuModal").classList.remove("hidden");
+        core.pushNavClose(() => $("listUserMenuModal").classList.add("hidden"));
+      }
+
+      if ($("listMenuCancelBtn")) {
+        $("listMenuCancelBtn").addEventListener("click", () => $("listUserMenuModal").classList.add("hidden"));
+      }
+      if ($("listMenuViewUserBtn")) {
+        $("listMenuViewUserBtn").addEventListener("click", () => {
+          const target = selectedListMenuUid;
+          $("listUserMenuModal").classList.add("hidden");
+          $("settingsDetailPage").classList.add("hidden");
+          if (target) {
+            core.activePeerId = target;
+            openChatSettingsScreen();
+          }
+        });
+      }
+      if ($("csOpenChatNowBtn")) {
+        $("csOpenChatNowBtn").addEventListener("click", () => {
+          const target = core.activePeerId;
+          $("chatSettingsScreen").classList.add("hidden");
+          if (target) openInboxRoom(target, getUserDisplayName(target));
+        });
+      }
+
+      function renderSocialListForUser(targetUid, listType, headingTitle) {
+        const titleEl = $("settingsDetailTitle");
+        const bodyEl = $("settingsDetailBody");
+        if (!titleEl || !bodyEl) return;
+
+        titleEl.textContent = headingTitle;
+        const isSelf = core.sanitizeId(targetUid) === core.currentUserId;
+        if (isSelf && isSocialListPrivate()) {
+          bodyEl.innerHTML = `<div class="panel-card" style="text-align:center;padding:28px 16px;"><strong>Private</strong><p class="panel-muted" style="margin-top:6px;">Following &amp; friends list is set to private.</p></div>`;
+        } else {
+          const stats = computeUserSocialStats(targetUid);
+          const arr = stats[listType] || [];
+          if (!arr.length) {
+            bodyEl.innerHTML = `<div class="panel-card"><p class="panel-muted">No users in ${headingTitle} yet.</p></div>`;
+          } else {
+            bodyEl.innerHTML = arr.map((uid) => {
+              const label = getUserDisplayName(uid);
+              return `
+                <div class="social-user-row-card" data-social-uid="${uid}">
+                  <div class="social-user-av">${renderAvatarHtml(uid, label)}</div>
+                  <div class="social-user-meta">
+                    <strong>${label}</strong>
+                    <small>@${uid}</small>
+                  </div>
+                  <button type="button" class="row-menu-dots-btn social-row-menu-btn" data-menu-uid="${uid}" title="Options">⋮</button>
+                </div>
+              `;
+            }).join("");
+
+            bodyEl.querySelectorAll(".social-row-menu-btn").forEach((mBtn) => {
+              mBtn.addEventListener("click", (ev) => {
+                ev.stopPropagation();
+                openListItemMenu(mBtn.dataset.menuUid);
+              });
+            });
+          }
+        }
+
+        const detailPage = $("settingsDetailPage");
+        if (detailPage) {
+          detailPage.classList.remove("hidden");
+          core.pushNavClose(() => detailPage.classList.add("hidden"));
+        }
+      }
+
+      function renderEditProfilePage() {
+        const titleEl = $("settingsDetailTitle");
+        const bodyEl = $("settingsDetailBody");
+        if (!titleEl || !bodyEl) return;
+        titleEl.textContent = "Edit Profile";
+
+        const me = core.usersCache.get(core.currentUserId) || {};
+        const curName = getUserDisplayName(core.currentUserId);
+        const curPhoto = me.photoURL || "";
+        const curBio = me.bio || "Hello! I'm using Duo Talk 😊";
+        const curGender = me.gender || "Male";
+        const curDob = me.dob || "Jan 1, 2000";
+        const curLocation = me.location || "Bangladesh";
+
+        pendingProfilePhotoDataUrl = curPhoto;
+
+        bodyEl.innerHTML = `
+          <div class="ep-wrap">
+            <div class="ep-photo-block">
+              <div class="ep-avatar-ring" id="epAvatarPreview">
+                ${curPhoto ? `<img src="${curPhoto}" alt="${curName}" class="ep-avatar-img" />` : `<span>${curName.slice(0, 1).toUpperCase()}</span>`}
+                <button type="button" class="ep-cam-badge" id="epCamIconBtn" title="Choose Photo">📷</button>
+              </div>
+              <button type="button" class="ep-change-photo-pill" id="epChangePhotoBtn">📷 Change Photo</button>
+            </div>
+
+            <div class="ep-field-group">
+              <label class="ep-label">👤 Display Name</label>
+              <div class="ep-input-box">
+                <input type="text" id="epNameInput" maxlength="50" value="${curName}" />
+                <span class="ep-counter" id="epNameCounter">${curName.length}/50</span>
+              </div>
+            </div>
+
+            <div class="ep-field-group">
+              <label class="ep-label">@ User ID</label>
+              <div class="ep-input-box readonly">
+                <span>@${core.currentUserId}</span>
+                <span class="ep-check-green">✔</span>
+              </div>
+            </div>
+
+            <div class="ep-field-group">
+              <label class="ep-label">✒ Bio (Optional)</label>
+              <div class="ep-textarea-box">
+                <textarea id="epBioInput" maxlength="150" rows="2">${curBio}</textarea>
+                <span class="ep-counter" id="epBioCounter">${curBio.length}/150</span>
+              </div>
+            </div>
+
+            <div class="ep-field-group">
+              <label class="ep-label">⚥ Gender</label>
+              <select id="epGenderInput" class="ep-select-box">
+                <option value="Male" ${curGender === "Male" ? "selected" : ""}>Male</option>
+                <option value="Female" ${curGender === "Female" ? "selected" : ""}>Female</option>
+                <option value="Other" ${curGender === "Other" ? "selected" : ""}>Other</option>
+              </select>
+            </div>
+
+            <div class="ep-field-group">
+              <label class="ep-label">📅 Date of Birth</label>
+              <input type="text" id="epDobInput" class="ep-select-box" value="${curDob}" />
+            </div>
+
+            <div class="ep-field-group">
+              <label class="ep-label">📍 Location</label>
+              <input type="text" id="epLocationInput" class="ep-select-box" value="${curLocation}" />
+            </div>
+
+            <button type="button" class="ep-save-gradient-btn" id="epSaveChangesBtn">💾 Save Changes</button>
+          </div>
+        `;
+
+        setTimeout(() => {
+          const nameInp = $("epNameInput");
+          const bioInp = $("epBioInput");
+          if (nameInp) {
+            nameInp.addEventListener("input", () => {
+              if ($("epNameCounter")) $("epNameCounter").textContent = `${nameInp.value.length}/50`;
+            });
+          }
+          if (bioInp) {
+            bioInp.addEventListener("input", () => {
+              if ($("epBioCounter")) $("epBioCounter").textContent = `${bioInp.value.length}/150`;
+            });
+          }
+
+          const handlePhotoPick = () => {
+            triggerGalleryPhotoForProfile((dataUrl) => {
+              pendingProfilePhotoDataUrl = dataUrl;
+              const prev = $("epAvatarPreview");
+              if (prev) {
+                prev.innerHTML = `<img src="${dataUrl}" alt="Selected photo" class="ep-avatar-img" /><button type="button" class="ep-cam-badge" id="epCamIconBtn" title="Choose Photo">📷</button>`;
+                const newCam = $("epCamIconBtn");
+                if (newCam) newCam.addEventListener("click", handlePhotoPick);
+              }
+            });
+          };
+
+          if ($("epCamIconBtn")) $("epCamIconBtn").addEventListener("click", handlePhotoPick);
+          if ($("epChangePhotoBtn")) $("epChangePhotoBtn").addEventListener("click", handlePhotoPick);
+
+          if ($("epSaveChangesBtn")) {
+            $("epSaveChangesBtn").addEventListener("click", async () => {
+              const updatedName = (($("epNameInput") && $("epNameInput").value) || "").trim();
+              if (updatedName.length < 2) return core.showToast("Enter Display Name");
+
+              const updatedBio = (($("epBioInput") && $("epBioInput").value) || "").trim();
+              const updatedGender = (($("epGenderInput") && $("epGenderInput").value) || "Male");
+              const updatedDob = (($("epDobInput") && $("epDobInput").value) || "").trim();
+              const updatedLocation = (($("epLocationInput") && $("epLocationInput").value) || "").trim();
+
+              const profilePatch = {
+                userId: core.currentUserId,
+                name: updatedName,
+                photoURL: pendingProfilePhotoDataUrl || "",
+                bio: updatedBio,
+                gender: updatedGender,
+                dob: updatedDob,
+                location: updatedLocation,
+                updatedAt: Date.now()
+              };
+
+              core.currentUserName = updatedName;
+              const prevCache = core.usersCache.get(core.currentUserId) || {};
+              core.usersCache.set(core.currentUserId, { ...prevCache, ...profilePatch });
+              syncMyHeaderProfileUI();
+              refreshPresenceLabels();
+
+              if (db && core.currentUserId) {
+                await db.collection("users").doc(core.currentUserId).set(profilePatch, { merge: true }).catch(() => {});
+              }
+
+              core.showToast("Profile updated for all users");
+              $("settingsDetailPage").classList.add("hidden");
+            });
+          }
+        }, 0);
+      }
+
+      function openSettingsSubPage(pageKey) {
+        const titleEl = $("settingsDetailTitle");
+        const bodyEl = $("settingsDetailBody");
+        if (!titleEl || !bodyEl) return;
+
+        const isPriv = isSocialListPrivate();
+
+        if (pageKey === "followingList") {
+          return renderSocialListForUser(core.currentUserId, "following", "Following");
+        }
+        if (pageKey === "friendsList") {
+          return renderSocialListForUser(core.currentUserId, "friends", "Friends");
+        }
+        if (pageKey === "followersList") {
+          return renderSocialListForUser(core.currentUserId, "followers", "Followers");
+        }
+        if (pageKey === "editProfile") {
+          renderEditProfilePage();
+          $("settingsDetailPage").classList.remove("hidden");
+          core.pushNavClose(() => $("settingsDetailPage").classList.add("hidden"));
+          return;
+        }
+
+        if (pageKey === "privacySecurity") {
+          titleEl.textContent = "Privacy & Security";
+          bodyEl.innerHTML = `
+            <div class="panel-card" style="display:flex;flex-direction:column;gap:14px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <div>
+                  <strong>Private Following &amp; Friends List</strong>
+                  <div class="panel-muted">Shows count, shows "Private" when opened</div>
+                </div>
+                <input type="checkbox" id="subPrivateListToggle" class="cs-switch" ${isPriv ? "checked" : ""} />
+              </div>
+            </div>
+          `;
+          setTimeout(() => {
+            const sw = $("subPrivateListToggle");
+            if (sw) sw.addEventListener("change", (e) => {
+              localStorage.setItem(`duotalk_private_social_${core.currentUserId}`, e.target.checked ? "1" : "0");
+              core.showToast(e.target.checked ? "Following & Friends list set to Private" : "Following & Friends list set to Public");
+            });
+          }, 0);
+        } else if (pageKey === "notificationsPref") {
+          titleEl.textContent = "Notifications";
+          const callNotif = localStorage.getItem("duotalk_notif_call") !== "0";
+          const msgNotif = localStorage.getItem("duotalk_notif_msg") !== "0";
+          bodyEl.innerHTML = `
+            <div class="panel-card" style="display:flex;flex-direction:column;gap:14px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <strong>Incoming &amp; Missed Call Alerts</strong>
+                <input type="checkbox" id="prefCallNotif" class="cs-switch" ${callNotif ? "checked" : ""} />
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <strong>Message Notifications</strong>
+                <input type="checkbox" id="prefMsgNotif" class="cs-switch" ${msgNotif ? "checked" : ""} />
+              </div>
+            </div>
+          `;
+          setTimeout(() => {
+            if ($("prefCallNotif")) $("prefCallNotif").addEventListener("change", (e) => localStorage.setItem("duotalk_notif_call", e.target.checked ? "1" : "0"));
+            if ($("prefMsgNotif")) $("prefMsgNotif").addEventListener("change", (e) => localStorage.setItem("duotalk_notif_msg", e.target.checked ? "1" : "0"));
+          }, 0);
+        } else if (pageKey === "appearancePref") {
+          titleEl.textContent = "Appearance";
+          const isNight = document.body.classList.contains("dark-mode");
+          bodyEl.innerHTML = `
+            <div class="panel-card" style="display:flex;align-items:center;justify-content:space-between;">
+              <div>
+                <strong>Night Mode</strong>
+                <div class="panel-muted">Switch between Light &amp; Night across full screen</div>
+              </div>
+              <input type="checkbox" id="prefNightToggle" class="cs-switch" ${isNight ? "checked" : ""} />
+            </div>
+          `;
+          setTimeout(() => {
+            if ($("prefNightToggle")) $("prefNightToggle").addEventListener("change", (e) => {
+              core.applyAppTheme(e.target.checked);
+              core.showToast(e.target.checked ? "Night mode enabled" : "Light mode enabled");
+            });
+          }, 0);
+        } else if (pageKey === "premium") {
+          titleEl.textContent = "Upgrade to Premium";
+          bodyEl.innerHTML = `<div class="panel-card"><strong>Duo Talk Premium</strong><p class="panel-muted" style="margin-top:6px;">HD Voice &amp; Video calls, 15 exclusive chat wallpapers, and custom brightness control active.</p></div>`;
+        } else if (pageKey === "helpSupport") {
+          titleEl.textContent = "Help & Support";
+          bodyEl.innerHTML = `<div class="panel-card"><strong>Support</strong><p class="panel-muted" style="margin-top:6px;">Need help with User ID, chat, or calling? Contact Duo Talk Support.</p></div>`;
+        } else {
+          titleEl.textContent = "About Duo Talk";
+          bodyEl.innerHTML = `<div class="panel-card"><strong>Duo Talk</strong><p class="panel-muted" style="margin-top:6px;">Version 1.0 • Chat, Voice Call &amp; Video Call</p></div>`;
+        }
+
+        $("settingsDetailPage").classList.remove("hidden");
+        core.pushNavClose(() => $("settingsDetailPage").classList.add("hidden"));
+      }
+
+      document.querySelectorAll("[data-subpage]").forEach((row) => {
+        row.addEventListener("click", () => openSettingsSubPage(row.dataset.subpage));
+      });
+
+      if ($("openProfileDetailPageBtn")) $("openProfileDetailPageBtn").addEventListener("click", () => openSettingsSubPage("editProfile"));
+      if ($("openPremiumPageBtn")) $("openPremiumPageBtn").addEventListener("click", () => openSettingsSubPage("premium"));
+      if ($("statFollowersBtn")) $("statFollowersBtn").addEventListener("click", () => openSettingsSubPage("followersList"));
+      if ($("statFriendsBtn")) $("statFriendsBtn").addEventListener("click", () => openSettingsSubPage("friendsList"));
+      if ($("statFollowingBtn")) $("statFollowingBtn").addEventListener("click", () => openSettingsSubPage("followingList"));
+      if ($("closeSettingsDetailBtn")) $("closeSettingsDetailBtn").addEventListener("click", () => $("settingsDetailPage").classList.add("hidden"));
+
+      if ($("csPeerFollowersBtn")) {
+        $("csPeerFollowersBtn").addEventListener("click", () => {
+          const peer = core.activePeerId;
+          renderSocialListForUser(peer, "followers", `${getUserDisplayName(peer)} • Followers`);
+        });
+      }
+      if ($("csPeerFriendsBtn")) {
+        $("csPeerFriendsBtn").addEventListener("click", () => {
+          const peer = core.activePeerId;
+          renderSocialListForUser(peer, "friends", `${getUserDisplayName(peer)} • Friends`);
+        });
+      }
+      if ($("csPeerFollowingBtn")) {
+        $("csPeerFollowingBtn").addEventListener("click", () => {
+          const peer = core.activePeerId;
+          renderSocialListForUser(peer, "following", `${getUserDisplayName(peer)} • Following`);
+        });
+      }
+
+      const stickerGrid = $("stickerGridBox");
+      if (stickerGrid) {
+        STICKERS.forEach((em) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "sticker-item-btn";
+          b.textContent = em;
+          b.addEventListener("click", () => {
+            $("stickerPickerTray").classList.add("hidden");
+            sendInboxMessage({ text: em, kind: "sticker" });
+          });
+          stickerGrid.appendChild(b);
+        });
+      }
+
+      if ($("openStickerBtn")) $("openStickerBtn").addEventListener("click", () => $("stickerPickerTray").classList.toggle("hidden"));
+
+      if ($("openPhotoPickerBtn")) {
+        $("openPhotoPickerBtn").addEventListener("click", () => {
+          if (!galleryPermissionGranted) $("galleryPermissionModal").classList.remove("hidden");
+          else $("galleryFileInput").click();
+        });
+      }
+      if ($("denyGalleryPermBtn")) {
+        $("denyGalleryPermBtn").addEventListener("click", () => {
+          $("galleryPermissionModal").classList.add("hidden");
+          core.showToast("Gallery permission denied");
+        });
+      }
+      if ($("allowGalleryPermBtn")) {
+        $("allowGalleryPermBtn").addEventListener("click", () => {
+          galleryPermissionGranted = true;
+          $("galleryPermissionModal").classList.add("hidden");
+          $("galleryFileInput").click();
+        });
+      }
+      if ($("galleryFileInput")) {
+        $("galleryFileInput").addEventListener("change", async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          if (file.type && file.type.startsWith("video/")) {
+            const vidData = await readFileAsDataUrl(file);
+            if (vidData) await sendInboxMessage({ kind: "video", videoData: vidData });
+          } else {
+            const imgData = await compressImageToDataUrl(file, 720, 0.8);
+            if (imgData) await sendInboxMessage({ kind: "photo", photoData: imgData });
+          }
+          e.target.value = "";
+        });
+      }
+
+      if ($("startVoiceBtn")) {
+        $("startVoiceBtn").addEventListener("click", async () => {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !AudioCtx) {
+            core.showToast("Voice recording not supported");
+            return;
+          }
+          try {
+            pcmStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            pcmAudioCtx = new AudioCtx();
+            pcmSampleRate = pcmAudioCtx.sampleRate || 16000;
+            pcmSource = pcmAudioCtx.createMediaStreamSource(pcmStream);
+            pcmProcessor = pcmAudioCtx.createScriptProcessor(4096, 1, 1);
+            pcmSamples = [];
+
+            pcmProcessor.onaudioprocess = (ev) => {
+              if (!isVoiceRecording || isVoicePaused) return;
+              const input = ev.inputBuffer.getChannelData(0);
+              pcmSamples.push(new Float32Array(input));
+            };
+
+            pcmSource.connect(pcmProcessor);
+            pcmProcessor.connect(pcmAudioCtx.destination);
+
+            $("inboxComposerBar").classList.add("hidden");
+            $("stickerPickerTray").classList.add("hidden");
+            $("messengerVoiceBar").classList.remove("hidden");
+            isVoiceRecording = true;
+            isVoicePaused = false;
+            voiceSeconds = 0;
+            pendingVoiceBase64 = "";
+            $("voiceTimerLabel").textContent = "0:00";
+            $("voicePauseBtn").textContent = "❚❚";
+
+            clearInterval(voiceTimer);
+            voiceTimer = setInterval(() => {
+              if (isVoicePaused) return;
+              voiceSeconds += 1;
+              $("voiceTimerLabel").textContent = `${Math.floor(voiceSeconds / 60)}:${String(voiceSeconds % 60).padStart(2, "0")}`;
+            }, 1000);
+          } catch (err) {
+            console.warn("Mic capture error:", err);
+            stopPcmMicrophoneCapture();
+            core.showToast("Microphone permission denied");
+          }
+        });
+      }
+
+      if ($("voiceDiscardBtn")) {
+        $("voiceDiscardBtn").addEventListener("click", () => {
+          clearInterval(voiceTimer);
+          isVoiceRecording = false;
+          isVoicePaused = false;
+          pcmSamples = [];
+          pendingVoiceBase64 = "";
+          stopPcmMicrophoneCapture();
+          $("messengerVoiceBar").classList.add("hidden");
+          $("inboxComposerBar").classList.remove("hidden");
+        });
+      }
+
+      if ($("voicePauseBtn")) {
+        $("voicePauseBtn").addEventListener("click", () => {
+          if (!isVoiceRecording) return;
+          isVoicePaused = !isVoicePaused;
+          $("voicePauseBtn").textContent = isVoicePaused ? "▶" : "❚❚";
+          $("voiceBarsLive").classList.toggle("paused", isVoicePaused);
+        });
+      }
+
+      if ($("voiceSendBtn")) {
+        $("voiceSendBtn").addEventListener("click", async () => {
+          const rawTimer = $("voiceTimerLabel").textContent || "0:00";
+          const durLabel = rawTimer === "0:00" ? "0:01" : rawTimer;
+          clearInterval(voiceTimer);
+          isVoiceRecording = false;
+          isVoicePaused = false;
+
+          const wavBase64 = encodePcmChunksToWavBase64(pcmSamples, pcmSampleRate);
+          pcmSamples = [];
+          stopPcmMicrophoneCapture();
+
+          $("messengerVoiceBar").classList.add("hidden");
+          $("inboxComposerBar").classList.remove("hidden");
+
+          if (!wavBase64) {
+            core.showToast("No voice captured");
+            return;
+          }
+
+          await sendInboxMessage({
+            kind: "voice",
+            audioData: wavBase64,
+            duration: durLabel
+          });
+        });
+      }
+
+      if ($("inboxSendBtn")) {
+        $("inboxSendBtn").addEventListener("click", async () => {
+          const inp = $("inboxMessageInput");
+          const val = (inp.value || "").trim();
+          if (!val) return;
+          inp.value = "";
+          await sendInboxMessage({ text: val, kind: "text" });
+        });
+      }
+      if ($("inboxMessageInput")) {
+        $("inboxMessageInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("inboxSendBtn").click(); });
+      }
+      if ($("backFromInboxBtn")) {
+        $("backFromInboxBtn").addEventListener("click", () => {
+          if (typeof unsubscribeActiveRoom === "function") {
+            unsubscribeActiveRoom();
+            unsubscribeActiveRoom = null;
+          }
+          $("inboxScreen").classList.add("hidden");
+        });
+      }
+
+      function openChatSettingsScreen() {
+        const cleanPeer = core.sanitizeId(core.activePeerId);
+        const name = getUserDisplayName(cleanPeer);
+        if ($("csPeerAv")) $("csPeerAv").innerHTML = renderAvatarHtml(cleanPeer, name);
+        if ($("csPeerName")) $("csPeerName").textContent = name;
+        if ($("csPeerHandle")) {
+          $("csPeerHandle").textContent = `@${cleanPeer}`;
+        }
+        if ($("csCopyUidBtn")) {
+          $("csCopyUidBtn").dataset.uid = cleanPeer;
+        }
+        renderPeerStatsInChatSettings();
+        if ($("csMuteSwitch")) $("csMuteSwitch").checked = localStorage.getItem(`duotalk_mute_${cleanPeer}`) === "1";
+        if ($("csPrivacySwitch")) $("csPrivacySwitch").checked = localStorage.getItem(`duotalk_priv_${cleanPeer}`) === "1";
+        if ($("csInvisibleSwitch")) $("csInvisibleSwitch").checked = localStorage.getItem(`duotalk_invis_${cleanPeer}`) === "1";
+        $("chatSettingsScreen").classList.remove("hidden");
+        core.pushNavClose(() => $("chatSettingsScreen").classList.add("hidden"));
+      }
+
+      if ($("openChatSettingsTrigger")) $("openChatSettingsTrigger").addEventListener("click", openChatSettingsScreen);
+      if ($("inboxMoreBtn")) $("inboxMoreBtn").addEventListener("click", openChatSettingsScreen);
+      if ($("backFromChatSettingsBtn")) $("backFromChatSettingsBtn").addEventListener("click", () => $("chatSettingsScreen").classList.add("hidden"));
+
+      if ($("csMuteSwitch")) {
+        $("csMuteSwitch").addEventListener("change", (e) => {
+          localStorage.setItem(`duotalk_mute_${core.activePeerId}`, e.target.checked ? "1" : "0");
+          core.showToast(e.target.checked ? "Chat muted" : "Chat unmuted");
+        });
+      }
+      if ($("csPrivacySwitch")) {
+        $("csPrivacySwitch").addEventListener("change", (e) => {
+          localStorage.setItem(`duotalk_priv_${core.activePeerId}`, e.target.checked ? "1" : "0");
+          core.showToast(e.target.checked ? "Privacy Chat enabled" : "Privacy Chat off");
+        });
+      }
+      if ($("csInvisibleSwitch")) {
+        $("csInvisibleSwitch").addEventListener("change", (e) => {
+          localStorage.setItem(`duotalk_invis_${core.activePeerId}`, e.target.checked ? "1" : "0");
+          core.showToast(e.target.checked ? "Invisible mode on" : "Invisible mode off");
+        });
+      }
+      if ($("csCallPrivacyBtn")) {
+        $("csCallPrivacyBtn").addEventListener("click", () => {
+          const modes = ["Everyone", "Contacts Only", "Nobody"];
+          callPrivacyMode = modes[(modes.indexOf(callPrivacyMode) + 1) % modes.length];
+          $("csCallPrivacyLabel").textContent = `Call Privacy: ${callPrivacyMode}`;
+          core.showToast(`Call Privacy set to ${callPrivacyMode}`);
+        });
+      }
+      if ($("csClearHistoryBtn")) {
+        $("csClearHistoryBtn").addEventListener("click", () => {
+          const rk = core.getRoomKey(core.currentUserId, core.activePeerId);
+          saveLocalMessages(rk, []);
+          renderInboxMessages(rk);
+          renderChatListUI();
+          $("chatSettingsScreen").classList.add("hidden");
+          core.showToast("Chat history cleared");
+        });
+      }
+
+      const wp15Grid = $("wp15ChoicesGrid");
+      if (wp15Grid) {
+        WALLPAPERS.forEach((wp) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "wp-15-tile";
+          btn.style.background = wp.css;
+          btn.style.backgroundSize = "cover";
+          btn.dataset.wpId = wp.id;
+          btn.innerHTML = `<span>${wp.name}</span>`;
+          btn.addEventListener("click", () => {
+            draftWallpaperId = wp.id;
+            updateWallpaperPreviewUI();
+          });
+          wp15Grid.appendChild(btn);
+        });
+      }
+
+      if ($("wpBrightnessSlider")) {
+        $("wpBrightnessSlider").addEventListener("input", (e) => {
+          draftBrightness = Number(e.target.value || 100);
+          updateWallpaperPreviewUI();
+        });
+      }
+
+      if ($("csOpenWallpaperBtn")) {
+        $("csOpenWallpaperBtn").addEventListener("click", () => {
+          draftWallpaperId = localStorage.getItem(`duotalk_wp_${core.activePeerId}`) || "wp01";
+          draftBrightness = Number(localStorage.getItem(`duotalk_bright_${core.activePeerId}`) || 100);
+          if ($("wpBrightnessSlider")) $("wpBrightnessSlider").value = String(draftBrightness);
+          updateWallpaperPreviewUI();
+          $("wallpaperStudioPage").classList.remove("hidden");
+          core.pushNavClose(() => $("wallpaperStudioPage").classList.add("hidden"));
+        });
+      }
+
+      if ($("backFromWallpaperStudioBtn")) {
+        $("backFromWallpaperStudioBtn").addEventListener("click", () => $("wallpaperStudioPage").classList.add("hidden"));
+      }
+
+      if ($("saveWallpaperStudioBtn")) {
+        $("saveWallpaperStudioBtn").addEventListener("click", () => {
+          localStorage.setItem(`duotalk_wp_${core.activePeerId}`, draftWallpaperId);
+          localStorage.setItem(`duotalk_bright_${core.activePeerId}`, String(draftBrightness));
+          applyWallpaperAndBrightness(core.activePeerId);
+          $("wallpaperStudioPage").classList.add("hidden");
+          core.showToast("Wallpaper & brightness saved");
+        });
+      }
+
+      function openMediaCategory(cat) {
+        const titles = { album: "Album", voice: "Voice", files: "Files", links: "Links" };
+        $("mediaCatTitle").textContent = titles[cat] || "Media";
+        const rk = core.getRoomKey(core.currentUserId, core.activePeerId);
+        const msgs = (core.messagesCache.get(rk) || []).filter((m) => !m.deletedForEveryone);
+        const box = $("mediaCatItemsBox");
+        box.innerHTML = "";
+        const urlRegex = /(https?:\/\/[^\s]+)/gi;
+        const filtered = msgs.filter((m) => {
+          if (cat === "album") return m.kind === "photo" && m.photoData;
+          if (cat === "voice") return m.kind === "voice";
+          if (cat === "files") return m.kind === "photo" || m.kind === "voice" || m.kind === "video";
+          if (cat === "links") return typeof m.text === "string" && urlRegex.test(m.text);
+          return false;
+        });
+        if (!filtered.length) {
+          box.innerHTML = `<p class="panel-muted" style="text-align:center;padding:18px 0;">No ${titles[cat].toLowerCase()} in this chat yet.</p>`;
+        } else {
+          filtered.forEach((m) => {
+            const row = document.createElement("div");
+            row.className = "media-cat-row";
+            if (m.kind === "photo" && m.photoData) row.innerHTML = `<img src="${m.photoData}" class="media-cat-img" /><span>${m.time || ""}</span>`;
+            else if (m.kind === "video") row.innerHTML = `<span>Video</span><span>${m.time || ""}</span>`;
+            else if (m.kind === "voice") row.innerHTML = `<span>Voice (${m.duration || "0:01"})</span><span>${m.time || ""}</span>`;
+            else {
+              const foundLinks = (m.text || "").match(urlRegex) || [m.text];
+              row.innerHTML = `<a href="${foundLinks[0]}" target="_blank" rel="noopener">${foundLinks[0]}</a>`;
+            }
+            box.appendChild(row);
+          });
+        }
+        $("mediaCategoryModal").classList.remove("hidden");
+        core.pushNavClose(() => $("mediaCategoryModal").classList.add("hidden"));
+      }
+
+      document.querySelectorAll("[data-media-cat]").forEach((btn) => btn.addEventListener("click", () => openMediaCategory(btn.dataset.mediaCat)));
+      if ($("csMediaHeaderBtn")) $("csMediaHeaderBtn").addEventListener("click", () => openMediaCategory("album"));
+      if ($("closeMediaCatBtn")) $("closeMediaCatBtn").addEventListener("click", () => $("mediaCategoryModal").classList.add("hidden"));
+
+      function formatHms(sec) {
+        return [Math.floor(sec / 3600), Math.floor((sec % 3600) / 60), sec % 60]
+          .map((n) => String(n).padStart(2, "0"))
+          .join(":");
+      }
+
+      async function activateCallTimer() {
+        clearInterval(callTimerInterval);
+        isCallConnected = true;
+        callElapsedSec = 0;
+        $("callStatusLabel").textContent = formatHms(callElapsedSec);
+        await recordCallLogEntry({
+          callId: activeCallRecordId,
+          peerId: activeCallPeerId,
+          mode: activeCallMode,
+          status: "connected",
+          durationSec: 0
+        });
+        callTimerInterval = setInterval(async () => {
+          callElapsedSec += 1;
+          $("callStatusLabel").textContent = formatHms(callElapsedSec);
+          if (callElapsedSec % 5 === 0) {
+            await recordCallLogEntry({
+              callId: activeCallRecordId,
+              peerId: activeCallPeerId,
+              mode: activeCallMode,
+              status: "connected",
+              durationSec: callElapsedSec
+            });
+          }
+        }, 1000);
+      }
+
+      async function openCallScreen(modeLabel) {
+        const cleanPeer = core.sanitizeId(core.activePeerId);
+        const known = core.usersCache.get(cleanPeer) || {};
+        const name = getUserDisplayName(cleanPeer);
+        const isOnline = core.isUserTrulyOnline(known);
+
+        clearInterval(callTimerInterval);
+        callElapsedSec = 0;
+        isCallConnected = false;
+        isCallMuted = false;
+        isSpeakerOn = false;
+        activeCallMode = modeLabel || "Audio Call";
+        activeCallPeerId = cleanPeer;
+        activeCallRecordId = "call_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+
+        $("callPeerName").textContent = name;
+        $("callPeerHandle").textContent = `@${cleanPeer}`;
+        $("callStatusLabel").textContent = `${activeCallMode}: ${isOnline ? "Ringing..." : "Calling..."}`;
+        $("callExtraPanel").classList.add("hidden");
+
+        $("callMuteCircle").classList.remove("active-state");
+        $("callSpeakerCircle").classList.remove("active-state");
+        $("callKeypadCircle").classList.remove("active-state");
+        $("callMoreCircle").classList.remove("active-state");
+        $("callMuteText").textContent = "Mute";
+        $("callSpeakerText").textContent = "Speaker";
+
+        $("callScreen").classList.remove("hidden");
+        core.pushNavClose(() => endActiveCall(false));
+
+        await recordCallLogEntry({
+          callId: activeCallRecordId,
+          peerId: activeCallPeerId,
+          mode: activeCallMode,
+          status: "missed",
+          durationSec: 0
+        });
+      }
+
+      async function endActiveCall(wasMissed) {
+        clearInterval(callTimerInterval);
+        const finalStatus = isCallConnected ? "connected" : "missed";
+        const finalSec = isCallConnected ? callElapsedSec : 0;
+        if (activeCallRecordId && activeCallPeerId) {
+          await recordCallLogEntry({
+            callId: activeCallRecordId,
+            peerId: activeCallPeerId,
+            mode: activeCallMode,
+            status: finalStatus,
+            durationSec: finalSec
+          });
+        }
+        isCallConnected = false;
+        callElapsedSec = 0;
+        activeCallRecordId = "";
+        $("callScreen").classList.add("hidden");
+      }
+
+      if ($("inboxCallBtn")) $("inboxCallBtn").addEventListener("click", () => openCallScreen("Audio Call"));
+      if ($("inboxVideoBtn")) $("inboxVideoBtn").addEventListener("click", () => openCallScreen("Video Call"));
+
+      if ($("callStatusPill")) {
+        $("callStatusPill").addEventListener("click", () => {
+          if (!isCallConnected) activateCallTimer();
+        });
+      }
+
+      if ($("callMuteBtn")) {
+        $("callMuteBtn").addEventListener("click", () => {
+          isCallMuted = !isCallMuted;
+          $("callMuteCircle").classList.toggle("active-state", isCallMuted);
+          $("callMuteText").textContent = isCallMuted ? "Unmute" : "Mute";
+        });
+      }
+      if ($("callSpeakerBtn")) {
+        $("callSpeakerBtn").addEventListener("click", () => {
+          isSpeakerOn = !isSpeakerOn;
+          $("callSpeakerCircle").classList.toggle("active-state", isSpeakerOn);
+          $("callSpeakerText").textContent = isSpeakerOn ? "Speaker On" : "Speaker";
+        });
+      }
+      if ($("callKeypadBtn")) {
+        $("callKeypadBtn").addEventListener("click", () => {
+          const panel = $("callExtraPanel");
+          const isOpen = !panel.classList.contains("hidden") && panel.dataset.mode === "keypad";
+          $("callKeypadCircle").classList.toggle("active-state", !isOpen);
+          $("callMoreCircle").classList.remove("active-state");
+          if (isOpen) { panel.classList.add("hidden"); panel.dataset.mode = ""; return; }
+          panel.dataset.mode = "keypad";
+          panel.classList.remove("hidden");
+          panel.innerHTML = `<div class="dialpad-grid">${["1","2","3","4","5","6","7","8","9","*","0","#"].map((k) => `<button type="button" class="dial-key-btn">${k}</button>`).join("")}</div>`;
+          panel.querySelectorAll(".dial-key-btn").forEach((kb) => kb.addEventListener("click", () => core.showToast(`Tone: ${kb.textContent}`)));
+        });
+      }
+      if ($("callMoreBtn")) {
+        $("callMoreBtn").addEventListener("click", () => {
+          const panel = $("callExtraPanel");
+          const isOpen = !panel.classList.contains("hidden") && panel.dataset.mode === "more";
+          $("callMoreCircle").classList.toggle("active-state", !isOpen);
+          $("callKeypadCircle").classList.remove("active-state");
+          if (isOpen) { panel.classList.add("hidden"); panel.dataset.mode = ""; return; }
+          panel.dataset.mode = "more";
+          panel.classList.remove("hidden");
+          panel.innerHTML = `<div class="call-more-opts"><button type="button" class="more-opt-chip" id="moreNoiseBtn">Noise Cancellation: On</button><button type="button" class="more-opt-chip" id="moreRecordBtn">Record Call</button></div>`;
+          $("moreNoiseBtn").addEventListener("click", (e) => {
+            const on = e.target.textContent.includes("On");
+            e.target.textContent = `Noise Cancellation: ${on ? "Off" : "On"}`;
+          });
+          $("moreRecordBtn").addEventListener("click", () => core.showToast("Call recording toggled"));
+        });
+      }
+      if ($("hangupCallBtn")) $("hangupCallBtn").addEventListener("click", () => endActiveCall(true));
+
+      if ($("sheetCancelBtn")) $("sheetCancelBtn").addEventListener("click", () => $("msgActionSheet").classList.add("hidden"));
+      if ($("sheetReplyBtn")) {
+        $("sheetReplyBtn").addEventListener("click", () => {
+          const m = longPressTargetMsg;
+          $("msgActionSheet").classList.add("hidden");
+          if (m) selectReplyMessage(m);
+        });
+      }
+      if ($("sheetEditBtn")) {
+        $("sheetEditBtn").addEventListener("click", () => {
+          const m = longPressTargetMsg;
+          $("msgActionSheet").classList.add("hidden");
+          if (!m || m.senderId !== core.currentUserId || m.kind !== "text") return;
+          if (Date.now() - (m.createdAt || 0) > 15 * 60 * 1000) return core.showToast("Messages can only be edited within 15 minutes");
+          replyingMsg = null;
+          editingMsg = m;
+          $("inboxContextTitle").textContent = "Edit message (within 15 min)";
+          $("inboxContextPreview").textContent = m.text || "";
+          $("inboxMessageInput").value = m.text || "";
+          $("inboxContextBar").classList.remove("hidden");
+          $("inboxSendBtn").classList.add("editing-mode");
+          $("inboxMessageInput").focus();
+        });
+      }
+      if ($("closeInboxContextBtn")) {
+        $("closeInboxContextBtn").addEventListener("click", () => {
+          replyingMsg = null;
+          editingMsg = null;
+          $("inboxContextBar").classList.add("hidden");
+          $("inboxSendBtn").classList.remove("editing-mode");
+        });
+      }
+      if ($("sheetDeleteMeBtn")) {
+        $("sheetDeleteMeBtn").addEventListener("click", async () => {
+          const m = longPressTargetMsg;
+          $("msgActionSheet").classList.add("hidden");
+          if (!m) return;
+          const rk = m.roomKey;
+          const nextDeletedFor = Array.from(new Set([...(m.deletedFor || []), core.currentUserId]));
+          const list = (core.messagesCache.get(rk) || []).map((item) =>
+            item.id === m.id ? { ...item, deletedFor: nextDeletedFor } : item
+          );
+          saveLocalMessages(rk, list);
+          renderInboxMessages(rk);
+          renderChatListUI();
+          await updateMessageInFirestore(rk, m.id, m.docId, { deletedFor: nextDeletedFor });
+        });
+      }
+      if ($("sheetDeleteBothBtn")) {
+        $("sheetDeleteBothBtn").addEventListener("click", async () => {
+          const m = longPressTargetMsg;
+          $("msgActionSheet").classList.add("hidden");
+          if (!m) return;
+          const rk = m.roomKey;
+          const patch = { deletedForEveryone: true, text: "", audioData: "", photoData: "", videoData: "" };
+          const list = (core.messagesCache.get(rk) || []).map((item) =>
+            item.id === m.id ? { ...item, ...patch } : item
+          );
+          saveLocalMessages(rk, list);
+          renderInboxMessages(rk);
+          renderChatListUI();
+          await updateMessageInFirestore(rk, m.id, m.docId, patch);
+        });
+      }
+      if ($("sheetForwardBtn")) {
+        $("sheetForwardBtn").addEventListener("click", () => {
+          forwardingTargetMsg = longPressTargetMsg;
+          $("msgActionSheet").classList.add("hidden");
+          if (!forwardingTargetMsg) return;
+          const targetsBox = $("forwardTargetsList");
+          targetsBox.innerHTML = "";
+          const peerIds = Array.from(new Set([...core.chatListIds, ...Array.from(core.usersCache.keys())]))
+            .map(core.sanitizeId)
+            .filter((id) => id && id !== core.currentUserId);
+          peerIds.forEach((uid) => {
+            const label = getUserDisplayName(uid);
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "sheet-action-btn";
+            btn.textContent = `${label} (@${uid})`;
+            btn.addEventListener("click", async () => {
+              $("forwardTargetModal").classList.add("hidden");
+              const targetRk = core.getRoomKey(core.currentUserId, uid);
+              const fwdId = "fwd_" + Date.now();
+              const fwdMsg = {
+                id: fwdId,
+                roomKey: targetRk,
+                senderId: core.currentUserId,
+                senderName: getUserDisplayName(core.currentUserId),
+                receiverId: uid,
+                kind: forwardingTargetMsg.kind || "text",
+                text: forwardingTargetMsg.text || "",
+                audioData: forwardingTargetMsg.audioData || "",
+                audioBlobUrl: forwardingTargetMsg.audioBlobUrl || "",
+                photoData: forwardingTargetMsg.photoData || "",
+                videoData: forwardingTargetMsg.videoData || "",
+                duration: forwardingTargetMsg.duration || "",
+                deletedFor: [],
+                deletedForEveryone: false,
+                time: core.formatClockNow(),
+                createdAt: Date.now()
+              };
+              addPeerToChatList(uid);
+              saveLocalMessages(targetRk, [...(core.messagesCache.get(targetRk) || []), fwdMsg]);
+              renderChatListUI();
+              if (db) {
+                const fp = { ...fwdMsg };
+                delete fp.audioBlobUrl;
+                await db.collection("messages").doc(fwdId).set(fp).catch(() => {});
+              }
+              core.showToast(`Forwarded to @${uid}`);
+            });
+            targetsBox.appendChild(btn);
+          });
+          $("forwardTargetModal").classList.remove("hidden");
+          core.pushNavClose(() => $("forwardTargetModal").classList.add("hidden"));
+        });
+      }
+      if ($("closeForwardModalBtn")) $("closeForwardModalBtn").addEventListener("click", () => $("forwardTargetModal").classList.add("hidden"));
+
+      function openSearchOverlay() {
+        $("searchUserOverlay").classList.remove("hidden");
+        $("searchUserIdInput").value = "";
+        $("searchUsersResults").innerHTML = "";
+        $("searchUserIdInput").focus();
+        core.pushNavClose(() => $("searchUserOverlay").classList.add("hidden"));
+      }
+      if ($("topAddUserBtn")) $("topAddUserBtn").addEventListener("click", openSearchOverlay);
+      if ($("fabComposeBtn")) $("fabComposeBtn").addEventListener("click", openSearchOverlay);
+      if ($("closeSearchOverlayBtn")) $("closeSearchOverlayBtn").addEventListener("click", () => $("searchUserOverlay").classList.add("hidden"));
+
+      if ($("searchUserIdInput")) {
+        $("searchUserIdInput").addEventListener("input", async (e) => {
+          const q = core.sanitizeId(e.target.value);
+          const box = $("searchUsersResults");
+          box.innerHTML = "";
+          if (!q || !db) return;
+          const myStats = computeUserSocialStats(core.currentUserId);
+          const snap = await db.collection("users").limit(25).get();
+          snap.forEach((doc) => {
+            const d = doc.data() || {};
+            const uid = core.sanitizeId(d.userId || doc.id);
+            if (uid && uid !== core.currentUserId && uid.includes(q)) {
+              core.usersCache.set(uid, { ...d, userId: uid });
+              const label = getUserDisplayName(uid);
+              const pStr = core.formatPresenceText({ ...d, userId: uid });
+              const isFriend = myStats.friends.includes(uid);
+              const isFollowing = myStats.following.includes(uid);
+              const btnLabel = isFriend ? "Friends ✓" : (isFollowing ? "Following" : "Follow");
+
+              const row = document.createElement("div");
+              row.className = "social-user-row-card";
+              row.style.marginBottom = "10px";
+              row.innerHTML = `
+                <div class="social-user-av">${renderAvatarHtml(uid, label)}</div>
+                <div class="social-user-meta search-open-chat" style="cursor:pointer;">
+                  <strong>${label}</strong>
+                  <small>@${uid} • ${pStr}</small>
+                </div>
+                <button type="button" class="mini-pill-btn follow-toggle-btn">${btnLabel}</button>
+              `;
+              row.querySelector(".search-open-chat").addEventListener("click", () => {
+                $("searchUserOverlay").classList.add("hidden");
+                openInboxRoom(uid, label);
+              });
+              row.querySelector(".follow-toggle-btn").addEventListener("click", async (ev) => {
+                ev.stopPropagation();
+                let curList = getFollowingOf(core.currentUserId);
+                const alreadySent = curList.includes(uid);
+
+                if (alreadySent) {
+                  curList = curList.filter((x) => x !== uid);
+                  ev.target.textContent = "Follow";
+                  core.showToast(`Unfollowed @${uid}`);
+                } else {
+                  curList.push(uid);
+                  addPeerToChatList(uid);
+                  const peerFollowing = getFollowingOf(uid);
+                  const mutual = peerFollowing.includes(core.currentUserId);
+                  ev.target.textContent = mutual ? "Friends ✓" : "Following";
+                  core.showToast(mutual ? `Follow back! @${uid} is now in Friends` : `Following @${uid}`);
+                }
+
+                saveMyFollowingLocal(curList);
+                renderSettingsCounts();
+
+                if (db && core.currentUserId) {
+                  await db.collection("users").doc(core.currentUserId).set({
+                    following: Array.from(new Set(curList))
+                  }, { merge: true }).catch(() => {});
+                }
+              });
+              box.appendChild(row);
+            }
+          });
+        });
+      }
+
+      window.DuoSyncHome = function () {
+        loadLocalMessages();
+        if (db) {
+          db.collection("users").onSnapshot((snap) => {
+            snap.forEach((doc) => {
+              const d = doc.data() || {};
+              const id = core.sanitizeId(d.userId || doc.id);
+              if (id) {
+                core.usersCache.set(id, { ...d, userId: id });
+                if (id === core.currentUserId && d.name) {
+                  core.currentUserName = d.name;
+                }
+              }
+            });
+            refreshPresenceLabels();
+          });
+
+          if (typeof unsubscribeCallLogs === "function") unsubscribeCallLogs();
+          unsubscribeCallLogs = db.collection("callLogs").onSnapshot((snap) => {
+            const list = [];
+            snap.forEach((doc) => {
+              const d = doc.data() || {};
+              list.push({ ...d, id: d.id || doc.id });
+            });
+            list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            core.callLogsCache = list;
+            renderCallHistoryUI();
+          });
+        }
+        refreshPresenceLabels();
+      };
+    })();
+  </script>
 </body>
-      </html>
+  </html>
