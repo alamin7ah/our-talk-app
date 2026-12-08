@@ -13,7 +13,7 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -46,7 +46,7 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Apply icon.png, solid white status bar styles, permissions and MainActivity
+      - name: Apply icon, solid status bar, permissions and MainActivity
         run: |
           if [ -f "icon.png" ]; then
             rm -rf android/app/src/main/res/mipmap-anydpi-v26
@@ -62,26 +62,7 @@ jobs:
 
           for sfile in android/app/src/main/res/values*/styles.xml; do
             if [ -f "$sfile" ]; then
-              cat <<'EOF' > "$sfile"
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <style name="AppTheme" parent="Theme.AppCompat.Light.NoActionBar">
-        <item name="colorPrimary">#FFFFFF</item>
-        <item name="colorPrimaryDark">#FFFFFF</item>
-        <item name="colorAccent">#0B74FF</item>
-        <item name="android:statusBarColor">#FFFFFF</item>
-        <item name="android:navigationBarColor">#FFFFFF</item>
-        <item name="android:windowLightStatusBar">true</item>
-    </style>
-
-    <style name="AppTheme.NoActionBarLaunch" parent="Theme.AppCompat.Light.NoActionBar">
-        <item name="android:background">#FFFFFF</item>
-        <item name="android:statusBarColor">#FFFFFF</item>
-        <item name="android:navigationBarColor">#FFFFFF</item>
-        <item name="android:windowLightStatusBar">true</item>
-    </style>
-</resources>
-EOF
+              printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<resources>' '    <style name="AppTheme" parent="Theme.AppCompat.Light.NoActionBar">' '        <item name="colorPrimary">#FFFFFF</item>' '        <item name="colorPrimaryDark">#FFFFFF</item>' '        <item name="colorAccent">#0B74FF</item>' '        <item name="android:statusBarColor">#FFFFFF</item>' '        <item name="android:navigationBarColor">#FFFFFF</item>' '        <item name="android:windowLightStatusBar">true</item>' '    </style>' '    <style name="AppTheme.NoActionBarLaunch" parent="Theme.AppCompat.Light.NoActionBar">' '        <item name="android:background">#FFFFFF</item>' '        <item name="android:statusBarColor">#FFFFFF</item>' '        <item name="android:navigationBarColor">#FFFFFF</item>' '        <item name="android:windowLightStatusBar">true</item>' '    </style>' '</resources>' > "$sfile"
             fi
           done
 
