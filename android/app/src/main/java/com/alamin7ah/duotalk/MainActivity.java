@@ -24,9 +24,9 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        forceSystemBarColors(Color.parseColor("#FFFFFF"), true);
+        applyEdgeToEdgeBars(Color.parseColor("#FFFFFF"), true);
         super.onCreate(savedInstanceState);
-        forceSystemBarColors(Color.parseColor("#FFFFFF"), true);
+        applyEdgeToEdgeBars(Color.parseColor("#FFFFFF"), true);
 
         if (this.bridge != null && this.bridge.getWebView() != null) {
             this.bridge.getWebView().setWebChromeClient(new WebChromeClient() {
@@ -49,18 +49,18 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onStart() {
         super.onStart();
-        forceSystemBarColors(Color.parseColor("#FFFFFF"), true);
+        applyEdgeToEdgeBars(Color.parseColor("#FFFFFF"), true);
     }
 
-    public void forceSystemBarColors(int solidColor, boolean lightIcons) {
+    public void applyEdgeToEdgeBars(int barColor, boolean lightIcons) {
         Window window = getWindow();
         if (window == null) return;
-        WindowCompat.setDecorFitsSystemWindows(window, true);
+        WindowCompat.setDecorFitsSystemWindows(window, false);
         window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
         window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-        window.setStatusBarColor(solidColor);
-        window.setNavigationBarColor(solidColor);
+        window.setStatusBarColor(barColor);
+        window.setNavigationBarColor(barColor);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.setStatusBarContrastEnforced(false);
