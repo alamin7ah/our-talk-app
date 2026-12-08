@@ -50,7 +50,13 @@ jobs:
         run: |
           if [ -f "icon.png" ]; then
             for dir in android/app/src/main/res/mipmap-*; do
+              case "$dir" in
+                *anydpi*)
+                  continue
+                  ;;
+              esac
               if [ -d "$dir" ]; then
+                rm -f "$dir/ic_launcher.webp" "$dir/ic_launcher_round.webp" "$dir/ic_launcher_foreground.webp"
                 cp icon.png "$dir/ic_launcher.png"
                 cp icon.png "$dir/ic_launcher_round.png"
               fi
