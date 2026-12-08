@@ -2,7 +2,8 @@ name: Build Duo Talk APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches:
+      - main
   workflow_dispatch:
 
 jobs:
@@ -27,49 +28,38 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Prepare web directory and Capacitor Android
+      - name: Prepare web directory and sync Capacitor
         run: |
-          set -e
           npm install
           mkdir -p www
           if [ -d "public" ]; then
             cp -r public/* www/
           else
-            [ -f "index.html" ] && cp index.html www/
-            [ -f "style.css" ] && cp style.css www/
+            cp index.html www/
+            if [ -f "style.css" ]; then
+              cp style.css www/
+            fi
           fi
-
           if [ ! -f "android/gradlew" ]; then
             rm -rf android
-            npx cap add android --pack-name com.alamin7ah.duotalk
+            npx cap add android
           fi
-
           npx cap sync android
 
-          if [ -f "android/app/src/main/AndroidManifest.xml" ]; then
-            python3 -c '
-p = "android/app/src/main/AndroidManifest.xml"
-txt = open(p, encoding="utf-8").read()
-perm = """    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />"""
-if "RECORD_AUDIO" not in txt:
-    txt = txt.replace("<manifest", "<manifest", 1)
-    if "<application" in txt:
-        txt = txt.replace("<application", perm + "\n\n    <application", 1)
-    open(p, "w", encoding="utf-8").write(txt)
-'
+      - name: Add microphone permission to AndroidManifest
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if [ -f "$MANIFEST" ]; then
+            if ! grep -q "RECORD_AUDIO" "$MANIFEST"; then
+              sed -i 's/<application/<uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>\n\n    <application/' "$MANIFEST"
+            fi
           fi
 
       - name: Build Debug APK
         run: |
-          set -e
           cd android
-          if [ -f "./gradlew" ]; then
-            chmod +x ./gradlew
-            ./gradlew assembleDebug
-          else
-            gradle assembleDebug
-          fi
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
