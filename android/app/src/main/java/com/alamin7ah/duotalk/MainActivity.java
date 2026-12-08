@@ -12,14 +12,14 @@ import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
-import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
+import java.util.ArrayList;
+import java.util.List;
 
 public class MainActivity extends BridgeActivity {
-    private static final int REQ_AUDIO_PERMISSION = 1001;
+    private static final int REQ_MEDIA_PERMISSIONS = 1002;
     private PermissionRequest pendingWebPermissionRequest;
 
     @Override
@@ -27,25 +27,15 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
 
         Window window = getWindow();
-        WindowCompat.setDecorFitsSystemWindows(window, false);
+        WindowCompat.setDecorFitsSystemWindows(window, true);
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-        window.setStatusBarColor(Color.TRANSPARENT);
-        window.setNavigationBarColor(Color.TRANSPARENT);
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.setStatusBarContrastEnforced(false);
-            window.setNavigationBarContrastEnforced(false);
-        }
+        window.setStatusBarColor(Color.parseColor("#FFFFFF"));
+        window.setNavigationBarColor(Color.parseColor("#FFFFFF"));
 
         View decorView = window.getDecorView();
         WindowInsetsControllerCompat controller = new WindowInsetsControllerCompat(window, decorView);
         controller.setAppearanceLightStatusBars(true);
         controller.setAppearanceLightNavigationBars(true);
-
-        ViewCompat.setOnApplyWindowInsetsListener(decorView, (v, insets) -> {
-            insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            return insets;
-        });
 
         if (this.bridge != null && this.bridge.getWebView() != null) {
             this.bridge.getWebView().setWebChromeClient(new WebChromeClient() {
@@ -57,13 +47,7 @@ public class MainActivity extends BridgeActivity {
                             request.grant(request.getResources());
                         } else {
                             pendingWebPermissionRequest = request;
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                                ActivityCompat.requestPermissions(
-                                        MainActivity.this,
-                                        new String[]{Manifest.permission.RECORD_AUDIO},
-                                        REQ_AUDIO_PERMISSION
-                                );
-                            }
+                            requestMediaAndAudioPermissions();
                         }
                     });
                 }
@@ -71,11 +55,36 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    public void requestMediaAndAudioPermissions() {
+        List<String> needed = new ArrayList<>();
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.RECORD_AUDIO);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_MEDIA_IMAGES);
+            }
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VIDEO) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_MEDIA_VIDEO);
+            }
+        } else {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_EXTERNAL_STORAGE);
+            }
+        }
+
+        if (!needed.isEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            ActivityCompat.requestPermissions(this, needed.toArray(new String[0]), REQ_MEDIA_PERMISSIONS);
+        }
+    }
+
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQ_AUDIO_PERMISSION && pendingWebPermissionRequest != null) {
-            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+        if (requestCode == REQ_MEDIA_PERMISSIONS && pendingWebPermissionRequest != null) {
+            boolean audioGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                    == PackageManager.PERMISSION_GRANTED;
+            if (audioGranted) {
                 pendingWebPermissionRequest.grant(pendingWebPermissionRequest.getResources());
             } else {
                 pendingWebPermissionRequest.deny();
