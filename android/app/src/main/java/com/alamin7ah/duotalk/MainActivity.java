@@ -24,9 +24,9 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        forceSystemBarColors(Color.parseColor("#FFFFFF"), true);
         super.onCreate(savedInstanceState);
-
-        applySolidSystemBars(Color.parseColor("#FFFFFF"), true);
+        forceSystemBarColors(Color.parseColor("#FFFFFF"), true);
 
         if (this.bridge != null && this.bridge.getWebView() != null) {
             this.bridge.getWebView().setWebChromeClient(new WebChromeClient() {
@@ -46,14 +46,21 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    public void applySolidSystemBars(int colorInt, boolean lightBars) {
+    @Override
+    protected void onStart() {
+        super.onStart();
+        forceSystemBarColors(Color.parseColor("#FFFFFF"), true);
+    }
+
+    public void forceSystemBarColors(int solidColor, boolean lightIcons) {
         Window window = getWindow();
+        if (window == null) return;
         WindowCompat.setDecorFitsSystemWindows(window, true);
         window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
         window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-        window.setStatusBarColor(colorInt);
-        window.setNavigationBarColor(colorInt);
+        window.setStatusBarColor(solidColor);
+        window.setNavigationBarColor(solidColor);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.setStatusBarContrastEnforced(false);
@@ -62,8 +69,8 @@ public class MainActivity extends BridgeActivity {
 
         View decorView = window.getDecorView();
         WindowInsetsControllerCompat controller = new WindowInsetsControllerCompat(window, decorView);
-        controller.setAppearanceLightStatusBars(lightBars);
-        controller.setAppearanceLightNavigationBars(lightBars);
+        controller.setAppearanceLightStatusBars(lightIcons);
+        controller.setAppearanceLightNavigationBars(lightIcons);
     }
 
     public void requestMediaAndAudioPermissions() {
