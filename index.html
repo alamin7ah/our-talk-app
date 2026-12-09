@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#ffffff" id="metaThemeColor" />
-  <meta name="app-version" content="1.0.6" />
+  <meta name="app-version" content="1.0.7" />
   <title>Duo Talk</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -441,7 +441,7 @@
           <span class="smenu-ico">ⓘ</span>
           <div class="smenu-texts">
             <strong>About Duo Talk</strong>
-            <small>Version 1.0.6 • Chat, Voice &amp; Video Call</small>
+            <small>Version 1.0.7 • Chat, Voice &amp; Video Call</small>
           </div>
           <span class="cs-chevron">›</span>
         </button>
@@ -954,7 +954,7 @@
     </div>
   </div>
 
-  <!-- 1. AUTH, STATUS BAR SYNC & BACK GUARD MODULE -->
+  <!-- 1. AUTH, SOLID WHITE STATUS BAR SYNC & BACK GUARD MODULE -->
   <script>
     (function () {
       const firebaseConfig = {
@@ -994,7 +994,7 @@
           const cap = window.Capacitor;
           if (cap && cap.Plugins && cap.Plugins.StatusBar) {
             cap.Plugins.StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
-            cap.Plugins.StatusBar.setBackgroundColor({ color: bgColor }).catch(() => {});
+            cap.Plugins.StatusBar.setBackgroundColor({ color: "#ffffff" }).catch(() => {});
             cap.Plugins.StatusBar.setStyle({ style: isNight ? "LIGHT" : "DARK" }).catch(() => {});
           }
         } catch {}
@@ -2824,7 +2824,7 @@
           bodyEl.innerHTML = `<div class="panel-card"><strong>Support</strong><p class="panel-muted" style="margin-top:6px;">Need help with User ID, chat, or calling? Contact Duo Talk Support.</p></div>`;
         } else {
           titleEl.textContent = "About Duo Talk";
-          bodyEl.innerHTML = `<div class="panel-card"><strong>Duo Talk</strong><p class="panel-muted" style="margin-top:6px;">Version 1.0.6 • Chat, Voice Call &amp; Video Call</p></div>`;
+          bodyEl.innerHTML = `<div class="panel-card"><strong>Duo Talk</strong><p class="panel-muted" style="margin-top:6px;">Version 1.0.7 • Chat, Voice Call &amp; Video Call</p></div>`;
         }
 
         $("settingsDetailPage").classList.remove("hidden");
@@ -3547,4 +3547,4 @@
     })();
   </script>
 </body>
-              </html>
+      </html>
