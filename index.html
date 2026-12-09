@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#f5faff" id="metaThemeColor" />
-  <meta name="app-version" content="1.0.2" />
+  <meta name="app-version" content="1.0.3" />
   <title>Duo Talk</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -441,7 +441,7 @@
           <span class="smenu-ico">ⓘ</span>
           <div class="smenu-texts">
             <strong>About Duo Talk</strong>
-            <small>Version 1.0.2 • Chat, Voice &amp; Video Call</small>
+            <small>Version 1.0.3 • Chat, Voice &amp; Video Call</small>
           </div>
           <span class="cs-chevron">›</span>
         </button>
@@ -821,17 +821,26 @@
     </div>
   </div>
 
-  <!-- INCOMING CALL BANNER -->
+  <!-- DOCKED INCOMING CALL PILL (WHEN SWIPED UP TO NOTIFICATION PANEL) -->
+  <button type="button" id="dockedCallTrayChip" class="docked-call-tray-chip hidden" title="Pull down to show call card">
+    <span>📞</span>
+    <strong id="dockedCallChipLabel">Incoming Call • Swipe down</strong>
+  </button>
+
+  <!-- FLOATING INCOMING CALL CARD (SWIPE UP -> NOTIFICATION PANEL) -->
   <div id="incomingCallBanner" class="incoming-call-banner hidden">
-    <div class="incoming-call-card">
-      <div class="incoming-call-av" id="incomingCallAv">R</div>
-      <div class="incoming-call-meta">
-        <strong id="incomingCallTitle">Incoming Call</strong>
-        <small id="incomingCallSub">@roni_123 • Audio Call</small>
-      </div>
-      <div class="incoming-call-btns">
-        <button type="button" class="inc-call-btn accept" id="acceptIncomingCallBtn" title="Accept">✓</button>
-        <button type="button" class="inc-call-btn decline" id="declineIncomingCallBtn" title="Decline">✕</button>
+    <div class="incoming-call-card" id="incomingCallCardEl">
+      <div class="inc-swipe-hint">↑ Swipe up to notification panel</div>
+      <div class="inc-card-main-row">
+        <div class="incoming-call-av" id="incomingCallAv">R</div>
+        <div class="incoming-call-meta">
+          <strong id="incomingCallTitle">Incoming Call</strong>
+          <small id="incomingCallSub">@roni_123 • Audio Call</small>
+        </div>
+        <div class="incoming-call-btns">
+          <button type="button" class="inc-call-btn accept" id="acceptIncomingCallBtn" title="Accept">✓</button>
+          <button type="button" class="inc-call-btn decline" id="declineIncomingCallBtn" title="Decline">✕</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1415,7 +1424,7 @@
     })();
   </script>
 
-  <!-- 2. SYSTEM GALLERY PERMISSION, PCM VOICE, REAL-TIME CALL CONNECT & 15 WALLPAPERS MODULE -->
+  <!-- 2. SYSTEM GALLERY PERMISSION, PCM VOICE, CALL CARD SWIPE-TO-PANEL & WEBRTC MODULE -->
   <script>
     (function () {
       const core = window.DuoCore;
@@ -1455,6 +1464,7 @@
       let activeCallRecordId = "";
       let isOutgoingCall = false;
       let incomingCallData = null;
+      let isCardDockedToNotificationPanel = false;
 
       let rtcPeerConnection = null;
       let localCallStream = null;
@@ -1467,6 +1477,99 @@
           { urls: "stun:stun1.l.google.com:19302" }
         ]
       };
+
+      function triggerNativeCallNotification(title, body, callId) {
+        try {
+          if (window.MainActivity && typeof window.MainActivity.showIncomingCallNotification === "function") {
+            window.MainActivity.showIncomingCallNotification(title || "Incoming Call", body || "Duo Talk Call", callId || "");
+          } else if (window.Android && typeof window.Android.showIncomingCallNotification === "function") {
+            window.Android.showIncomingCallNotification(title || "Incoming Call", body || "Duo Talk Call", callId || "");
+          }
+        } catch {}
+
+        try {
+          if ("Notification" in window && Notification.permission === "granted") {
+            new Notification(title || "Incoming Call", { body: body || "Tap to answer", tag: callId || "duotalk_call" });
+          } else if ("Notification" in window && Notification.permission === "default") {
+            Notification.requestPermission().catch(() => {});
+          }
+        } catch {}
+      }
+
+      function clearNativeCallNotification() {
+        try {
+          if (window.MainActivity && typeof window.MainActivity.dismissCallNotification === "function") {
+            window.MainActivity.dismissCallNotification();
+          } else if (window.Android && typeof window.Android.dismissCallNotification === "function") {
+            window.Android.dismissCallNotification();
+          }
+        } catch {}
+      }
+
+      function dockCallCardToNotificationPanel() {
+        if (!incomingCallData) return;
+        isCardDockedToNotificationPanel = true;
+        if ($("incomingCallBanner")) $("incomingCallBanner").classList.add("hidden");
+        const callerName = getUserDisplayName(incomingCallData.callerId);
+        if ($("dockedCallChipLabel")) {
+          $("dockedCallChipLabel").textContent = `${callerName} • ${incomingCallData.mode || "Call"} (Panel)`;
+        }
+        if ($("dockedCallTrayChip")) $("dockedCallTrayChip").classList.remove("hidden");
+        triggerNativeCallNotification(
+          `${callerName} • ${incomingCallData.mode || "Incoming Call"}`,
+          "Swipe down or tap Duo Talk to Answer or Decline",
+          incomingCallData.callId || ""
+        );
+      }
+
+      function restoreFloatingCallCardFromPanel() {
+        if (!incomingCallData) return;
+        isCardDockedToNotificationPanel = false;
+        if ($("dockedCallTrayChip")) $("dockedCallTrayChip").classList.add("hidden");
+        if ($("incomingCallBanner")) $("incomingCallBanner").classList.remove("hidden");
+        if ($("incomingCallCardEl")) {
+          $("incomingCallCardEl").style.transform = "";
+          $("incomingCallCardEl").style.opacity = "";
+        }
+      }
+
+      (function bindSwipeUpToNotificationPanel() {
+        const card = $("incomingCallCardEl");
+        if (!card) return;
+        let startY = 0;
+        let deltaY = 0;
+
+        card.addEventListener("touchstart", (e) => {
+          if (e.target.closest(".inc-call-btn")) return;
+          startY = e.touches[0].clientY;
+          deltaY = 0;
+        }, { passive: true });
+
+        card.addEventListener("touchmove", (e) => {
+          if (e.target.closest(".inc-call-btn")) return;
+          const dy = e.touches[0].clientY - startY;
+          if (dy < 0) {
+            deltaY = dy;
+            card.style.transform = `translateY(${Math.max(-130, dy)}px)`;
+            card.style.opacity = String(Math.max(0.25, 1 + dy / 160));
+          }
+        }, { passive: true });
+
+        card.addEventListener("touchend", () => {
+          if (deltaY < -36) {
+            dockCallCardToNotificationPanel();
+          } else {
+            card.style.transform = "";
+            card.style.opacity = "";
+          }
+          startY = 0;
+          deltaY = 0;
+        });
+      })();
+
+      if ($("dockedCallTrayChip")) {
+        $("dockedCallTrayChip").addEventListener("click", restoreFloatingCallCardFromPanel);
+      }
 
       function makePatternSvgUrl(svgInner, bgCss) {
         const encoded = encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 640">${svgInner}</svg>`);
@@ -2863,7 +2966,7 @@
           bodyEl.innerHTML = `<div class="panel-card"><strong>Support</strong><p class="panel-muted" style="margin-top:6px;">Need help with User ID, chat, or calling? Contact Duo Talk Support.</p></div>`;
         } else {
           titleEl.textContent = "About Duo Talk";
-          bodyEl.innerHTML = `<div class="panel-card"><strong>Duo Talk</strong><p class="panel-muted" style="margin-top:6px;">Version 1.0.2 • Chat, Voice Call &amp; Video Call</p></div>`;
+          bodyEl.innerHTML = `<div class="panel-card"><strong>Duo Talk</strong><p class="panel-muted" style="margin-top:6px;">Version 1.0.3 • Chat, Voice Call &amp; Video Call</p></div>`;
         }
 
         $("settingsDetailPage").classList.remove("hidden");
@@ -3247,8 +3350,8 @@
         }
       }
 
-      function attachPeerConnectionListeners(callDocId, role) {
-        if (!db || !callDocId || typeof RTCPeerConnection === "undefined") return;
+      function attachPeerConnectionListeners(callDocId) {
+        if (!db || !callDocId || typeof RTCPeerConnection === "undefined") return null;
         const pc = new RTCPeerConnection(RTC_CONFIG);
         rtcPeerConnection = pc;
 
@@ -3399,7 +3502,7 @@
         await prepareLocalCallMedia(isVideo);
 
         if (db && typeof RTCPeerConnection !== "undefined") {
-          const pc = attachPeerConnectionListeners(activeCallRecordId, "caller");
+          const pc = attachPeerConnectionListeners(activeCallRecordId);
           try {
             const offer = await pc.createOffer();
             await pc.setLocalDescription(offer);
@@ -3431,7 +3534,10 @@
       async function acceptIncomingCall() {
         if (!incomingCallData) return;
         const callDoc = incomingCallData;
-        $("incomingCallBanner").classList.add("hidden");
+        isCardDockedToNotificationPanel = false;
+        if ($("incomingCallBanner")) $("incomingCallBanner").classList.add("hidden");
+        if ($("dockedCallTrayChip")) $("dockedCallTrayChip").classList.add("hidden");
+        clearNativeCallNotification();
         incomingCallData = null;
 
         const callerUid = core.sanitizeId(callDoc.callerId);
@@ -3455,7 +3561,7 @@
         await prepareLocalCallMedia(isVideo);
 
         if (db && typeof RTCPeerConnection !== "undefined") {
-          const pc = attachPeerConnectionListeners(callDoc.callId, "callee");
+          const pc = attachPeerConnectionListeners(callDoc.callId);
           try {
             if (callDoc.offer) {
               await pc.setRemoteDescription(new RTCSessionDescription(callDoc.offer));
@@ -3481,7 +3587,10 @@
       async function declineIncomingCall() {
         if (!incomingCallData) return;
         const callDoc = incomingCallData;
-        $("incomingCallBanner").classList.add("hidden");
+        isCardDockedToNotificationPanel = false;
+        if ($("incomingCallBanner")) $("incomingCallBanner").classList.add("hidden");
+        if ($("dockedCallTrayChip")) $("dockedCallTrayChip").classList.add("hidden");
+        clearNativeCallNotification();
         incomingCallData = null;
 
         if (db && callDoc.callId) {
@@ -3531,10 +3640,13 @@
         }
 
         cleanupRtcMedia();
+        clearNativeCallNotification();
         isCallConnected = false;
         isOutgoingCall = false;
+        isCardDockedToNotificationPanel = false;
         callElapsedSec = 0;
         activeCallRecordId = "";
+        if ($("dockedCallTrayChip")) $("dockedCallTrayChip").classList.add("hidden");
         $("callScreen").classList.add("hidden");
       }
 
@@ -3847,9 +3959,24 @@
                 if ($("incomingCallAv")) $("incomingCallAv").innerHTML = renderAvatarHtml(foundIncoming.callerId, callerName);
                 if ($("incomingCallTitle")) $("incomingCallTitle").textContent = callerName;
                 if ($("incomingCallSub")) $("incomingCallSub").textContent = `@${foundIncoming.callerId} • ${foundIncoming.mode || "Audio Call"}`;
-                if ($("incomingCallBanner")) $("incomingCallBanner").classList.remove("hidden");
-              } else if (!foundIncoming && $("incomingCallBanner")) {
-                $("incomingCallBanner").classList.add("hidden");
+                if ($("incomingCallCardEl")) {
+                  $("incomingCallCardEl").style.transform = "";
+                  $("incomingCallCardEl").style.opacity = "";
+                }
+                if (!isCardDockedToNotificationPanel && $("incomingCallBanner")) {
+                  $("incomingCallBanner").classList.remove("hidden");
+                }
+                triggerNativeCallNotification(
+                  `${callerName} • ${foundIncoming.mode || "Incoming Call"}`,
+                  "Swipe up to panel or tap Duo Talk to answer",
+                  foundIncoming.callId || ""
+                );
+              } else if (!foundIncoming) {
+                incomingCallData = null;
+                isCardDockedToNotificationPanel = false;
+                if ($("incomingCallBanner")) $("incomingCallBanner").classList.add("hidden");
+                if ($("dockedCallTrayChip")) $("dockedCallTrayChip").classList.add("hidden");
+                clearNativeCallNotification();
               }
             });
         }
@@ -3858,4 +3985,4 @@
     })();
   </script>
 </body>
-        </html>
+          </html>
