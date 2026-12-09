@@ -1,4 +1,4 @@
-name: Build Duo Talk APK v1.0.4
+name: Build Duo Talk APK v1.0.5
 
 on:
   push:
@@ -46,7 +46,7 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Force replace app icon from icon.png and bump version to 1.0.4
+      - name: Force replace app icon from icon.png and bump version to 1.0.5
         run: |
           if [ -f "icon.png" ]; then
             rm -rf android/app/src/main/res/mipmap-anydpi-v26
@@ -62,8 +62,8 @@ jobs:
 
           GRADLE_FILE="android/app/build.gradle"
           if [ -f "$GRADLE_FILE" ]; then
-            sed -i 's/versionName "[^"]*"/versionName "1.0.4"/' "$GRADLE_FILE"
-            sed -i 's/versionCode [0-9]*/versionCode 5/' "$GRADLE_FILE"
+            sed -i 's/versionName "[^"]*"/versionName "1.0.5"/' "$GRADLE_FILE"
+            sed -i 's/versionCode [0-9]*/versionCode 6/' "$GRADLE_FILE"
           fi
 
           MANIFEST="android/app/src/main/AndroidManifest.xml"
@@ -87,5 +87,5 @@ jobs:
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DuoTalk-Debug-APK-v1.0.4
+          name: DuoTalk-Debug-APK-v1.0.5
           path: android/app/build/outputs/apk/debug/app-debug.apk
