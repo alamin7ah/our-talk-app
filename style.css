@@ -1,4 +1,4 @@
-/* Duo Talk Version: 1.0.2 */
+/* Duo Talk Version: 1.0.3 */
 :root {
   --bg-top: #f5faff;
   --bg-mid: #eef6ff;
@@ -377,11 +377,31 @@ body.dark-mode .corner-shadow {
 .call-log-badge.missed { color: #ef4444; }
 .call-log-badge.ok { color: #0b74ff; }
 
+.docked-call-tray-chip {
+  position: fixed;
+  top: calc(8px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 116;
+  border: 1px solid #0b74ff;
+  border-radius: 999px;
+  background: #0b74ff;
+  color: #ffffff;
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 8px 20px rgba(11, 116, 255, 0.35);
+  cursor: pointer;
+}
+
 .incoming-call-banner {
   position: fixed;
-  top: calc(14px + env(safe-area-inset-top, 0px));
-  left: 12px;
-  right: 12px;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  left: 10px;
+  right: 10px;
   z-index: 115;
 }
 
@@ -389,11 +409,27 @@ body.dark-mode .corner-shadow {
   background: var(--surface);
   border: 1.5px solid #0b74ff;
   border-radius: 22px;
-  padding: 12px 14px;
+  padding: 8px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 0 14px 32px rgba(11, 116, 255, 0.28);
+  touch-action: none;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
+.inc-swipe-hint {
+  align-self: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.2px;
+}
+
+.inc-card-main-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  box-shadow: 0 14px 32px rgba(11, 116, 255, 0.25);
 }
 
 .incoming-call-av {
