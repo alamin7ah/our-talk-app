@@ -41,8 +41,16 @@ jobs:
             fi
           fi
           if [ ! -f "android/gradlew" ]; then
+            mkdir -p /tmp/duotalk-native-backup
+            if [ -f "android/app/src/main/java/com/alamin7ah/duotalk/MainActivity.java" ]; then
+              cp "android/app/src/main/java/com/alamin7ah/duotalk/MainActivity.java" /tmp/duotalk-native-backup/MainActivity.java
+            fi
             rm -rf android
             npx cap add android
+            if [ -f "/tmp/duotalk-native-backup/MainActivity.java" ]; then
+              mkdir -p android/app/src/main/java/com/alamin7ah/duotalk
+              cp /tmp/duotalk-native-backup/MainActivity.java android/app/src/main/java/com/alamin7ah/duotalk/MainActivity.java
+            fi
           fi
           npx cap sync android
 
