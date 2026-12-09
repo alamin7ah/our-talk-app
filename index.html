@@ -1581,7 +1581,7 @@
       }
 
       function triggerNativeCallNotification(title, body, callId, callerUid) {
-        if (localStorage.getItem("duotalk_notif_call") === "0") return;
+        if (localStorage.getItem("duotalk_notif_call") === "0" || document.visibilityState !== "visible") return;
         const photoUrl = getUserPhotoURL(callerUid);
         const sentNative = callNativeBridge("showIncomingCallNotification", [
           title || "Incoming Call",
@@ -1642,7 +1642,7 @@
       }
 
       function triggerNativeMessageNotification(senderName, previewText, msgId, senderUid) {
-        if (localStorage.getItem("duotalk_notif_msg") === "0") return;
+        if (localStorage.getItem("duotalk_notif_msg") === "0" || document.visibilityState !== "visible") return;
         const cleanTitle = senderName || "New Message";
         const cleanBody = previewText || "Sent a message";
         const photoUrl = getUserPhotoURL(senderUid);
