@@ -1543,19 +1543,33 @@
           if (incomingCallData) {
             acceptIncomingCall();
           } else if (callId && db) {
-            db.collection("callSessions").doc(callId).get().then((snap) => {
-              if (snap.exists) {
-                incomingCallData = { ...snap.data(), callId: snap.id };
-                acceptIncomingCall();
+            const loadCall = (tries = 0) => {
+              if (auth && !auth.currentUser && tries < 20) {
+                setTimeout(() => loadCall(tries + 1), 300);
+                return;
               }
-            }).catch(() => {});
+              db.collection("callSessions").doc(callId).get().then((snap) => {
+                if (snap.exists) {
+                  incomingCallData = { ...snap.data(), callId: snap.id };
+                  acceptIncomingCall();
+                }
+              }).catch(() => {});
+            };
+            loadCall();
           }
         } else if (actionName === "decline") {
           if (incomingCallData) {
             declineIncomingCall();
           } else if (callId && db) {
-            db.collection("callSessions").doc(callId).set({ status: "declined", endedAt: Date.now() }, { merge: true }).catch(() => {});
-            clearNativeCallNotification();
+            const declineCall = (tries = 0) => {
+              if (auth && !auth.currentUser && tries < 20) {
+                setTimeout(() => declineCall(tries + 1), 300);
+                return;
+              }
+              db.collection("callSessions").doc(callId).set({ status: "declined", endedAt: Date.now() }, { merge: true }).catch(() => {});
+              clearNativeCallNotification();
+            };
+            declineCall();
           }
         } else if (actionName === "redial" && callId) {
           const cleanPeer = core.sanitizeId(callId);
