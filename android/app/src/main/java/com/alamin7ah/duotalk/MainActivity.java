@@ -24,9 +24,23 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        applyEdgeToEdgeBars(Color.parseColor("#FFFFFF"), true);
         super.onCreate(savedInstanceState);
-        applyEdgeToEdgeBars(Color.parseColor("#FFFFFF"), true);
+
+        Window window = getWindow();
+        WindowCompat.setDecorFitsSystemWindows(window, true);
+        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        window.setStatusBarColor(Color.parseColor("#FFFFFF"));
+        window.setNavigationBarColor(Color.parseColor("#FFFFFF"));
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.setStatusBarContrastEnforced(false);
+            window.setNavigationBarContrastEnforced(false);
+        }
+
+        View decorView = window.getDecorView();
+        WindowInsetsControllerCompat controller = new WindowInsetsControllerCompat(window, decorView);
+        controller.setAppearanceLightStatusBars(true);
+        controller.setAppearanceLightNavigationBars(true);
 
         if (this.bridge != null && this.bridge.getWebView() != null) {
             this.bridge.getWebView().setWebChromeClient(new WebChromeClient() {
@@ -44,33 +58,6 @@ public class MainActivity extends BridgeActivity {
                 }
             });
         }
-    }
-
-    @Override
-    protected void onStart() {
-        super.onStart();
-        applyEdgeToEdgeBars(Color.parseColor("#FFFFFF"), true);
-    }
-
-    public void applyEdgeToEdgeBars(int barColor, boolean lightIcons) {
-        Window window = getWindow();
-        if (window == null) return;
-        WindowCompat.setDecorFitsSystemWindows(window, false);
-        window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
-        window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
-        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-        window.setStatusBarColor(barColor);
-        window.setNavigationBarColor(barColor);
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.setStatusBarContrastEnforced(false);
-            window.setNavigationBarContrastEnforced(false);
-        }
-
-        View decorView = window.getDecorView();
-        WindowInsetsControllerCompat controller = new WindowInsetsControllerCompat(window, decorView);
-        controller.setAppearanceLightStatusBars(lightIcons);
-        controller.setAppearanceLightNavigationBars(lightIcons);
     }
 
     public void requestMediaAndAudioPermissions() {
