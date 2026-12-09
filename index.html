@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#f5faff" id="metaThemeColor" />
-  <meta name="app-version" content="1.0.3" />
+  <meta name="app-version" content="1.0.4" />
   <title>Duo Talk</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -441,7 +441,7 @@
           <span class="smenu-ico">ⓘ</span>
           <div class="smenu-texts">
             <strong>About Duo Talk</strong>
-            <small>Version 1.0.3 • Chat, Voice &amp; Video Call</small>
+            <small>Version 1.0.4 • Chat, Voice &amp; Video Call</small>
           </div>
           <span class="cs-chevron">›</span>
         </button>
@@ -990,7 +990,7 @@
     </div>
   </div>
 
-  <!-- 1. AUTH, FIRST-TIME PERMISSION TRIGGERS, STATUS BAR & BACK GUARD MODULE -->
+  <!-- 1. AUTH, SEPARATE PERMISSION PROMPTS (UNTIL ALLOWED), STATUS BAR & BACK GUARD MODULE -->
   <script>
     (function () {
       const firebaseConfig = {
@@ -1002,8 +1002,6 @@
         appId: "1:601502509760:web:abe3062f943e87e60c5b25",
         measurementId: "G-BBLVMT32KF"
       };
-
-      const APP_BUILD_TAG = "v1.0.3";
 
       let auth = null;
       let db = null;
@@ -1056,36 +1054,49 @@
         });
       }
 
-      function requestSystemNotificationOnceOnLogin() {
-        const key = `duotalk_notif_perm_prompted_${APP_BUILD_TAG}`;
-        if (localStorage.getItem(key) === "1") return;
-        localStorage.setItem(key, "1");
-
+      function requestSystemNotificationIfNotAllowed() {
         try {
-          if (window.MainActivity && typeof window.MainActivity.requestNotificationPermissionOnce === "function") {
-            window.MainActivity.requestNotificationPermissionOnce();
-          } else if (window.Android && typeof window.Android.requestNotificationPermissionOnce === "function") {
-            window.Android.requestNotificationPermissionOnce();
+          if (window.MainActivity && typeof window.MainActivity.requestNotificationPermissionIfNeeded === "function") {
+            window.MainActivity.requestNotificationPermissionIfNeeded();
+          } else if (window.Android && typeof window.Android.requestNotificationPermissionIfNeeded === "function") {
+            window.Android.requestNotificationPermissionIfNeeded();
           }
         } catch {}
 
         try {
-          if ("Notification" in window && Notification.permission === "default") {
+          if ("Notification" in window && Notification.permission !== "granted") {
             Notification.requestPermission().catch(() => {});
           }
         } catch {}
       }
 
-      function requestSystemMediaVoiceOnce() {
-        const key = `duotalk_media_voice_perm_prompted_${APP_BUILD_TAG}`;
-        if (localStorage.getItem(key) === "1") return;
-        localStorage.setItem(key, "1");
-
+      function requestSystemVoiceIfNotAllowed() {
         try {
-          if (window.MainActivity && typeof window.MainActivity.requestMediaAndVoicePermissionsOnce === "function") {
-            window.MainActivity.requestMediaAndVoicePermissionsOnce();
-          } else if (window.Android && typeof window.Android.requestMediaAndVoicePermissionsOnce === "function") {
-            window.Android.requestMediaAndVoicePermissionsOnce();
+          if (window.MainActivity && typeof window.MainActivity.requestVoicePermissionIfNeeded === "function") {
+            window.MainActivity.requestVoicePermissionIfNeeded();
+          } else if (window.Android && typeof window.Android.requestVoicePermissionIfNeeded === "function") {
+            window.Android.requestVoicePermissionIfNeeded();
+          }
+        } catch {}
+      }
+
+      function requestSystemPhotosIfNotAllowed() {
+        try {
+          if (window.MainActivity && typeof window.MainActivity.requestPhotosPermissionIfNeeded === "function") {
+            window.MainActivity.requestPhotosPermissionIfNeeded();
+          } else if (window.Android && typeof window.Android.requestPhotosPermissionIfNeeded === "function") {
+            window.Android.requestPhotosPermissionIfNeeded();
+          }
+        } catch {}
+      }
+
+      function requestSystemCallPermissionsIfNotAllowed() {
+        requestSystemNotificationIfNotAllowed();
+        try {
+          if (window.MainActivity && typeof window.MainActivity.requestCallPermissionsIfNeeded === "function") {
+            window.MainActivity.requestCallPermissionsIfNeeded();
+          } else if (window.Android && typeof window.Android.requestCallPermissionsIfNeeded === "function") {
+            window.Android.requestCallPermissionsIfNeeded();
           }
         } catch {}
       }
@@ -1192,7 +1203,10 @@
         isUserTrulyOnline,
         formatPresenceText,
         setMyPresence,
-        requestSystemMediaVoiceOnce,
+        requestSystemNotificationIfNotAllowed,
+        requestSystemVoiceIfNotAllowed,
+        requestSystemPhotosIfNotAllowed,
+        requestSystemCallPermissionsIfNotAllowed,
         showToast(msg) {
           const el = $("appToast");
           if (!el) return;
@@ -1239,7 +1253,6 @@
         window.DuoCore.currentUserId = uid;
         window.DuoCore.currentUserName = fullName;
         startRealTimePresenceWatcher();
-        requestSystemNotificationOnceOnLogin();
 
         try {
           window.DuoCore.chatListIds = JSON.parse(localStorage.getItem(`duotalk_chats_${uid}`) || "[]") || [];
@@ -1264,6 +1277,10 @@
         if ($("authScreen")) $("authScreen").classList.add("hidden");
         if ($("mainAppShell")) $("mainAppShell").classList.remove("hidden");
         switchTab("viewHome");
+
+        setTimeout(() => {
+          requestSystemNotificationIfNotAllowed();
+        }, 280);
       }
 
       window.DuoCore.openHomeWithUser = openHomeWithUser;
@@ -1467,7 +1484,7 @@
     })();
   </script>
 
-  <!-- 2. SYSTEM GALLERY PERMISSION, PCM VOICE, CALL CARD SWIPE-TO-PANEL, MSG NOTIFICATIONS & WEBRTC MODULE -->
+  <!-- 2. SYSTEM GALLERY PERMISSION, PCM VOICE, SENT/DELIVERED/SEEN TICKS, CALL CARD & WEBRTC MODULE -->
   <script>
     (function () {
       const core = window.DuoCore;
@@ -1511,6 +1528,7 @@
       let isOutgoingCall = false;
       let incomingCallData = null;
       let isCardDockedToNotificationPanel = false;
+      let firstCallPrompted = false;
 
       let rtcPeerConnection = null;
       let localCallStream = null;
@@ -1854,7 +1872,7 @@
       }
 
       function triggerGalleryPhotoForProfile(cb) {
-        core.requestSystemMediaVoiceOnce();
+        core.requestSystemPhotosIfNotAllowed();
         onProfilePhotoPickedCallback = cb;
         const inp = $("profilePhotoFileInput");
         if (inp) {
@@ -2123,6 +2141,17 @@
         });
       }
 
+      function renderReceiptTicksHtml(m) {
+        if (!m || m.senderId !== core.currentUserId || m.deletedForEveryone) return "";
+        if (m.seenAt || m.deliveryStatus === "seen") {
+          return `<span class="msg-tick-mark seen" title="Seen">✓✓</span>`;
+        }
+        if (m.deliveredAt || m.deliveryStatus === "delivered") {
+          return `<span class="msg-tick-mark delivered" title="Delivered">✓✓</span>`;
+        }
+        return `<span class="msg-tick-mark sent" title="Sent">✓</span>`;
+      }
+
       function loadLocalMessages() {
         try {
           const raw = JSON.parse(localStorage.getItem("duotalk_inbox_msgs_v1") || "{}");
@@ -2364,13 +2393,14 @@
               else if (lastMsg.kind === "sticker") preview = lastMsg.text || "Sticker";
               else preview = lastMsg.text || preview;
             }
+            const tickHtml = lastMsg ? renderReceiptTicksHtml(lastMsg) : "";
             const card = document.createElement("div");
             card.className = "chat-thread-card";
             card.innerHTML = `
               <div class="chat-thread-av">${renderAvatarHtml(uid, label)}</div>
               <div class="chat-thread-info">
                 <strong>${label}</strong>
-                <small>${preview}</small>
+                <small>${tickHtml} ${preview}</small>
               </div>
               <span class="thread-status-tag ${online ? "online" : "offline"}">${presenceStr}</span>
             `;
@@ -2445,6 +2475,7 @@
 
           const bubble = document.createElement("div");
           bubble.className = "msg-bubble-box";
+          const ticksHtml = mine ? renderReceiptTicksHtml(m) : "";
 
           if (m.deletedForEveryone) {
             bubble.innerHTML = `<span class="msg-deleted-ital">Message deleted</span><span class="msg-meta-time">${m.time || ""}</span>`;
@@ -2457,7 +2488,7 @@
                 </div>
                 <span class="voice-dur-label">${m.duration || "0:01"}</span>
               </div>
-              <span class="msg-meta-time">${m.time || ""}</span>
+              <span class="msg-meta-time">${m.time || ""} ${ticksHtml}</span>
             `;
             const playBtn = bubble.querySelector(".voice-play-circle");
             const waveEl = bubble.querySelector(".voice-play-wave");
@@ -2466,14 +2497,14 @@
               playVoiceMessage(m, waveEl, playBtn);
             });
           } else if (m.kind === "video" && m.videoData) {
-            bubble.innerHTML = `<video src="${m.videoData}" controls playsinline class="msg-video-thumb"></video><span class="msg-meta-time">${m.time || ""}</span>`;
+            bubble.innerHTML = `<video src="${m.videoData}" controls playsinline class="msg-video-thumb"></video><span class="msg-meta-time">${m.time || ""} ${ticksHtml}</span>`;
           } else if (m.kind === "photo" && m.photoData) {
-            bubble.innerHTML = `<img src="${m.photoData}" alt="Sent photo" class="msg-photo-thumb" /><span class="msg-meta-time">${m.time || ""}</span>`;
+            bubble.innerHTML = `<img src="${m.photoData}" alt="Sent photo" class="msg-photo-thumb" /><span class="msg-meta-time">${m.time || ""} ${ticksHtml}</span>`;
           } else if (m.kind === "sticker") {
-            bubble.innerHTML = `<span class="msg-sticker-big">${m.text || "😊"}</span><span class="msg-meta-time">${m.time || ""}</span>`;
+            bubble.innerHTML = `<span class="msg-sticker-big">${m.text || "😊"}</span><span class="msg-meta-time">${m.time || ""} ${ticksHtml}</span>`;
           } else {
             const editedTag = m.editedAt ? ` <em class="msg-edited-tag">(edited)</em>` : "";
-            bubble.innerHTML = `<span>${m.text || ""}</span>${editedTag}<span class="msg-meta-time">${m.time || ""}</span>`;
+            bubble.innerHTML = `<span>${m.text || ""}</span>${editedTag}<span class="msg-meta-time">${m.time || ""} ${ticksHtml}</span>`;
           }
 
           let startX = 0;
@@ -2563,9 +2594,16 @@
 
         remoteList.forEach((rm) => {
           const prev = localById.get(rm.id) || {};
+          const resolvedSeenAt = rm.seenAt || prev.seenAt || null;
+          const resolvedDeliveredAt = rm.deliveredAt || prev.deliveredAt || resolvedSeenAt || null;
+          const resolvedStatus = resolvedSeenAt ? "seen" : (resolvedDeliveredAt ? "delivered" : (rm.deliveryStatus || prev.deliveryStatus || "sent"));
+
           localById.set(rm.id, {
             ...prev,
             ...rm,
+            deliveredAt: resolvedDeliveredAt,
+            seenAt: resolvedSeenAt,
+            deliveryStatus: resolvedStatus,
             audioData: rm.audioData || prev.audioData || "",
             photoData: rm.photoData || prev.photoData || "",
             videoData: rm.videoData || prev.videoData || "",
@@ -2586,6 +2624,24 @@
         return merged;
       }
 
+      async function markIncomingRoomMessagesSeen(roomKey, msgs) {
+        if (!db || !core.currentUserId || document.visibilityState !== "visible") return;
+        const now = Date.now();
+        for (const m of msgs) {
+          if (m.receiverId === core.currentUserId && m.kind !== "call_log" && !m.seenAt) {
+            m.seenAt = now;
+            m.deliveredAt = m.deliveredAt || now;
+            m.deliveryStatus = "seen";
+            await updateMessageInFirestore(roomKey, m.id, m.docId, {
+              deliveredAt: m.deliveredAt,
+              seenAt: now,
+              deliveryStatus: "seen"
+            });
+          }
+        }
+        saveLocalMessages(roomKey, msgs);
+      }
+
       function openInboxRoom(peerId, peerName) {
         const cleanPeer = core.sanitizeId(peerId);
         if (!cleanPeer) return;
@@ -2601,6 +2657,8 @@
 
         addPeerToChatList(cleanPeer);
         const rk = core.getRoomKey(core.currentUserId, cleanPeer);
+        const initialCached = core.messagesCache.get(rk) || [];
+        markIncomingRoomMessagesSeen(rk, initialCached);
         renderInboxMessages(rk);
 
         $("inboxScreen").classList.remove("hidden");
@@ -2620,7 +2678,7 @@
         if (db) {
           unsubscribeActiveRoom = db.collection("messages")
             .where("roomKey", "==", rk)
-            .onSnapshot((snap) => {
+            .onSnapshot(async (snap) => {
               const remoteList = [];
               snap.forEach((doc) => {
                 const d = doc.data() || {};
@@ -2631,9 +2689,10 @@
                 });
               });
 
-              mergeRealtimeMessages(rk, remoteList);
+              const merged = mergeRealtimeMessages(rk, remoteList);
 
               if (core.getRoomKey(core.currentUserId, core.activePeerId) === rk && !$("inboxScreen").classList.contains("hidden")) {
+                await markIncomingRoomMessagesSeen(rk, merged);
                 renderInboxMessages(rk);
               }
               renderChatListUI();
@@ -2684,6 +2743,7 @@
         }
 
         const msgId = "m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        const now = Date.now();
         const payload = {
           id: msgId,
           roomKey: rk,
@@ -2698,11 +2758,14 @@
           videoData,
           duration,
           replyPreview: replyingMsg ? (replyingMsg.text || (replyingMsg.kind === "voice" ? "Voice message" : "Media")) : "",
+          deliveryStatus: "sent",
+          deliveredAt: null,
+          seenAt: null,
           deletedFor: [],
           deletedForEveryone: false,
           editedAt: null,
           time: core.formatClockNow(),
-          createdAt: Date.now()
+          createdAt: now
         };
 
         replyingMsg = null;
@@ -3031,7 +3094,7 @@
           bodyEl.innerHTML = `<div class="panel-card"><strong>Support</strong><p class="panel-muted" style="margin-top:6px;">Need help with User ID, chat, or calling? Contact Duo Talk Support.</p></div>`;
         } else {
           titleEl.textContent = "About Duo Talk";
-          bodyEl.innerHTML = `<div class="panel-card"><strong>Duo Talk</strong><p class="panel-muted" style="margin-top:6px;">Version 1.0.3 • Chat, Voice Call &amp; Video Call</p></div>`;
+          bodyEl.innerHTML = `<div class="panel-card"><strong>Duo Talk</strong><p class="panel-muted" style="margin-top:6px;">Version 1.0.4 • Chat, Voice Call &amp; Video Call</p></div>`;
         }
 
         $("settingsDetailPage").classList.remove("hidden");
@@ -3087,7 +3150,7 @@
 
       if ($("openPhotoPickerBtn")) {
         $("openPhotoPickerBtn").addEventListener("click", () => {
-          core.requestSystemMediaVoiceOnce();
+          core.requestSystemPhotosIfNotAllowed();
           if ($("galleryFileInput")) {
             $("galleryFileInput").value = "";
             $("galleryFileInput").click();
@@ -3112,7 +3175,7 @@
 
       if ($("startVoiceBtn")) {
         $("startVoiceBtn").addEventListener("click", async () => {
-          core.requestSystemMediaVoiceOnce();
+          core.requestSystemVoiceIfNotAllowed();
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
           if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !AudioCtx) {
             core.showToast("Voice recording not supported");
@@ -3153,7 +3216,7 @@
           } catch (err) {
             console.warn("Mic capture error:", err);
             stopPcmMicrophoneCapture();
-            core.showToast("Microphone permission denied");
+            core.showToast("Microphone permission required");
           }
         });
       }
@@ -3401,7 +3464,7 @@
       }
 
       async function prepareLocalCallMedia(isVideo) {
-        core.requestSystemMediaVoiceOnce();
+        core.requestSystemCallPermissionsIfNotAllowed();
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return null;
         try {
           const stream = await navigator.mediaDevices.getUserMedia({
@@ -3537,6 +3600,11 @@
         const name = getUserDisplayName(cleanPeer);
         const isOnline = core.isUserTrulyOnline(known);
         const isVideo = (modeLabel || "").toLowerCase().includes("video");
+
+        if (!firstCallPrompted) {
+          firstCallPrompted = true;
+          core.requestSystemCallPermissionsIfNotAllowed();
+        }
 
         cleanupRtcMedia();
         clearInterval(callTimerInterval);
@@ -3879,6 +3947,9 @@
                 photoData: forwardingTargetMsg.photoData || "",
                 videoData: forwardingTargetMsg.videoData || "",
                 duration: forwardingTargetMsg.duration || "",
+                deliveryStatus: "sent",
+                deliveredAt: null,
+                seenAt: null,
                 deletedFor: [],
                 deletedForEveryone: false,
                 time: core.formatClockNow(),
@@ -4022,6 +4093,10 @@
                 }
               });
               if (foundIncoming && !isCallConnected && $("callScreen").classList.contains("hidden")) {
+                if (!firstCallPrompted) {
+                  firstCallPrompted = true;
+                  core.requestSystemCallPermissionsIfNotAllowed();
+                }
                 incomingCallData = foundIncoming;
                 const callerName = getUserDisplayName(foundIncoming.callerId);
                 if ($("incomingCallAv")) $("incomingCallAv").innerHTML = renderAvatarHtml(foundIncoming.callerId, callerName);
@@ -4053,31 +4128,47 @@
           initialMsgSnapshotDone = false;
           unsubscribeIncomingMessages = db.collection("messages")
             .where("receiverId", "==", core.currentUserId)
-            .onSnapshot((snap) => {
+            .onSnapshot(async (snap) => {
               if (!initialMsgSnapshotDone) {
-                snap.forEach((doc) => seenIncomingMsgIds.add(doc.id));
+                snap.forEach((doc) => {
+                  const d = doc.data() || {};
+                  seenIncomingMsgIds.add(d.id || doc.id);
+                  if (!d.deliveredAt && d.kind !== "call_log") {
+                    db.collection("messages").doc(doc.id).set({
+                      deliveredAt: Date.now(),
+                      deliveryStatus: d.seenAt ? "seen" : "delivered"
+                    }, { merge: true }).catch(() => {});
+                  }
+                });
                 initialMsgSnapshotDone = true;
                 return;
               }
-              snap.docChanges().forEach((ch) => {
-                if (ch.type !== "added") return;
+              for (const ch of snap.docChanges()) {
+                if (ch.type !== "added") continue;
                 const m = ch.doc.data() || {};
                 const mid = m.id || ch.doc.id;
-                if (seenIncomingMsgIds.has(mid)) return;
+                if (seenIncomingMsgIds.has(mid)) continue;
                 seenIncomingMsgIds.add(mid);
-                if (m.kind === "call_log") return;
-                if (Date.now() - (m.createdAt || 0) > 60000) return;
+                if (m.kind === "call_log") continue;
 
                 const senderUid = core.sanitizeId(m.senderId);
                 const senderName = getUserDisplayName(senderUid);
                 const rk = m.roomKey || core.getRoomKey(core.currentUserId, senderUid);
-                mergeRealtimeMessages(rk, [{ ...m, id: mid, docId: ch.doc.id }]);
+                const activeRoomOpen = !$("inboxScreen").classList.contains("hidden") &&
+                  core.getRoomKey(core.currentUserId, core.activePeerId) === rk &&
+                  document.visibilityState === "visible";
+
+                const now = Date.now();
+                const statusPatch = activeRoomOpen
+                  ? { deliveredAt: now, seenAt: now, deliveryStatus: "seen" }
+                  : { deliveredAt: now, deliveryStatus: m.seenAt ? "seen" : "delivered" };
+
+                await db.collection("messages").doc(ch.doc.id).set(statusPatch, { merge: true }).catch(() => {});
+
+                mergeRealtimeMessages(rk, [{ ...m, ...statusPatch, id: mid, docId: ch.doc.id }]);
                 renderChatListUI();
 
-                const activeRoomOpen = !$("inboxScreen").classList.contains("hidden") &&
-                  core.getRoomKey(core.currentUserId, core.activePeerId) === rk;
-
-                if (!activeRoomOpen) {
+                if (!activeRoomOpen && now - (m.createdAt || 0) < 60000) {
                   let preview = m.text || "New message";
                   if (m.kind === "voice") preview = `🎤 Voice message (${m.duration || "0:01"})`;
                   else if (m.kind === "photo") preview = "📷 Photo";
@@ -4085,7 +4176,7 @@
                   else if (m.kind === "sticker") preview = m.text || "😊";
                   triggerNativeMessageNotification(senderName, preview, mid);
                 }
-              });
+              }
             });
         }
         refreshPresenceLabels();
@@ -4093,4 +4184,4 @@
     })();
   </script>
 </body>
-  </html>
+                </html>
