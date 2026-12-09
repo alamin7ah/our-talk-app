@@ -1263,8 +1263,20 @@
 
         setTimeout(() => {
           requestSystemNotificationIfNotAllowed();
+          callNativeBridge("registerFcmToken", []);
         }, 280);
       }
+
+      window.DuoTalkOnFcmToken = async function (token) {
+        try {
+          if (!token || !db || !core.currentUserId || !firebase.firestore.FieldValue) return;
+          await db.collection("users").doc(core.currentUserId).set({
+            fcmTokens: firebase.firestore.FieldValue.arrayUnion(token)
+          }, { merge: true });
+        } catch (err) {
+          console.warn("FCM token registration warning:", err);
+        }
+      };
 
       window.DuoCore.openHomeWithUser = openHomeWithUser;
 
@@ -1607,6 +1619,25 @@
               new Notification(title, { body, tag: "duotalk_missed_" + (callId || Date.now()) });
             }
           } catch {}
+        }
+      }
+
+      const DUO_PUSH_ENDPOINT = "https://duotalk-notifications.alamin-7ah.workers.dev/notify";
+
+      async function sendDuoPush(kind, documentId) {
+        try {
+          if (!auth || !auth.currentUser || !documentId) return;
+          const idToken = await auth.currentUser.getIdToken();
+          await fetch(DUO_PUSH_ENDPOINT, {
+            method: "POST",
+            headers: {
+              "Authorization": "Bearer " + idToken,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ kind, documentId })
+          });
+        } catch (err) {
+          console.warn("Duo Talk push send warning:", err);
         }
       }
 
@@ -2764,6 +2795,7 @@
             const firestorePayload = { ...payload };
             delete firestorePayload.audioBlobUrl;
             await db.collection("messages").doc(msgId).set(firestorePayload);
+            sendDuoPush("message", msgId);
             payload.docId = msgId;
             saveLocalMessages(rk, next);
           } catch (err) {
@@ -3636,6 +3668,7 @@
               offer: { type: offer.type, sdp: offer.sdp },
               createdAt: Date.now()
             });
+            sendDuoPush("call", activeCallRecordId);
             listenToCallSession(activeCallRecordId);
           } catch {}
         }
