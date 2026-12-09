@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#f5faff" id="metaThemeColor" />
-  <meta name="app-version" content="1.0.1" />
+  <meta name="app-version" content="1.0.2" />
   <title>Duo Talk</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -441,7 +441,7 @@
           <span class="smenu-ico">ⓘ</span>
           <div class="smenu-texts">
             <strong>About Duo Talk</strong>
-            <small>Version 1.0.1 • Chat, Voice &amp; Video Call</small>
+            <small>Version 1.0.2 • Chat, Voice &amp; Video Call</small>
           </div>
           <span class="cs-chevron">›</span>
         </button>
@@ -821,6 +821,21 @@
     </div>
   </div>
 
+  <!-- INCOMING CALL BANNER -->
+  <div id="incomingCallBanner" class="incoming-call-banner hidden">
+    <div class="incoming-call-card">
+      <div class="incoming-call-av" id="incomingCallAv">R</div>
+      <div class="incoming-call-meta">
+        <strong id="incomingCallTitle">Incoming Call</strong>
+        <small id="incomingCallSub">@roni_123 • Audio Call</small>
+      </div>
+      <div class="incoming-call-btns">
+        <button type="button" class="inc-call-btn accept" id="acceptIncomingCallBtn" title="Accept">✓</button>
+        <button type="button" class="inc-call-btn decline" id="declineIncomingCallBtn" title="Decline">✕</button>
+      </div>
+    </div>
+  </div>
+
   <!-- CALLING SCREEN -->
   <section id="callScreen" class="call-screen hidden">
     <div class="corner-shadow top-left" aria-hidden="true"></div>
@@ -850,7 +865,12 @@
       <span id="callStatusLabel">Audio Call: Ringing...</span>
     </div>
 
-    <div class="call-avatar-halo">
+    <div class="call-video-stage hidden" id="callVideoStage">
+      <video id="remoteCallVideo" autoplay playsinline class="remote-call-video"></video>
+      <video id="localCallVideo" autoplay playsinline muted class="local-call-video"></video>
+    </div>
+
+    <div class="call-avatar-halo" id="callAvatarHaloBox">
       <div class="call-main-avatar" id="callMainAvatar">
         <svg viewBox="0 0 24 24" width="54" height="54" fill="currentColor">
           <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
@@ -862,6 +882,8 @@
         </svg>
       </span>
     </div>
+
+    <audio id="remoteCallAudio" autoplay playsinline></audio>
 
     <div class="call-identity-block">
       <h2 id="callPeerName">Ronj</h2>
@@ -1393,7 +1415,7 @@
     })();
   </script>
 
-  <!-- 2. SYSTEM GALLERY PERMISSION, PCM VOICE, CALL LOGS & 15 WALLPAPERS MODULE -->
+  <!-- 2. SYSTEM GALLERY PERMISSION, PCM VOICE, REAL-TIME CALL CONNECT & 15 WALLPAPERS MODULE -->
   <script>
     (function () {
       const core = window.DuoCore;
@@ -1405,6 +1427,8 @@
       let forwardingTargetMsg = null;
       let unsubscribeActiveRoom = null;
       let unsubscribeCallLogs = null;
+      let unsubscribeIncomingCalls = null;
+      let unsubscribeActiveCallDoc = null;
       let pendingProfilePhotoDataUrl = "";
       let onProfilePhotoPickedCallback = null;
       let selectedListMenuUid = "";
@@ -1429,6 +1453,20 @@
       let activeCallMode = "Audio Call";
       let activeCallPeerId = "";
       let activeCallRecordId = "";
+      let isOutgoingCall = false;
+      let incomingCallData = null;
+
+      let rtcPeerConnection = null;
+      let localCallStream = null;
+      let remoteCallStream = null;
+      const processedCandidateIds = new Set();
+
+      const RTC_CONFIG = {
+        iceServers: [
+          { urls: "stun:stun.l.google.com:19302" },
+          { urls: "stun:stun1.l.google.com:19302" }
+        ]
+      };
 
       function makePatternSvgUrl(svgInner, bgCss) {
         const encoded = encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 640">${svgInner}</svg>`);
@@ -1947,10 +1985,11 @@
         return `${m}:${String(rem).padStart(2, "0")}`;
       }
 
-      async function recordCallLogEntry({ callId, peerId, mode, status, durationSec }) {
-        const cleanPeer = core.sanitizeId(peerId);
-        if (!cleanPeer || !core.currentUserId) return;
-        const rk = core.getRoomKey(core.currentUserId, cleanPeer);
+      async function recordCallLogEntry({ callId, callerId, receiverId, mode, status, durationSec }) {
+        const cleanCaller = core.sanitizeId(callerId || core.currentUserId);
+        const cleanReceiver = core.sanitizeId(receiverId || core.activePeerId);
+        if (!cleanCaller || !cleanReceiver) return;
+        const rk = core.getRoomKey(cleanCaller, cleanReceiver);
         const durText = formatDurationLabel(durationSec);
         const isVideo = (mode || "").toLowerCase().includes("video");
         const callTypeLabel = isVideo ? "Video call" : "Audio call";
@@ -1961,10 +2000,10 @@
         const entry = {
           id: callId,
           roomKey: rk,
-          callerId: core.currentUserId,
-          callerName: getUserDisplayName(core.currentUserId),
-          receiverId: cleanPeer,
-          receiverName: getUserDisplayName(cleanPeer),
+          callerId: cleanCaller,
+          callerName: getUserDisplayName(cleanCaller),
+          receiverId: cleanReceiver,
+          receiverName: getUserDisplayName(cleanReceiver),
           mode: isVideo ? "Video Call" : "Audio Call",
           status,
           durationSec: Number(durationSec || 0),
@@ -1983,9 +2022,9 @@
         const callMsgObj = {
           id: "callmsg_" + callId,
           roomKey: rk,
-          senderId: core.currentUserId,
-          senderName: getUserDisplayName(core.currentUserId),
-          receiverId: cleanPeer,
+          senderId: cleanCaller,
+          senderName: getUserDisplayName(cleanCaller),
+          receiverId: cleanReceiver,
           kind: "call_log",
           text: logText,
           callMode: isVideo ? "Video Call" : "Audio Call",
@@ -2046,11 +2085,11 @@
 
           card.querySelector(".call-action-mini-btn.audio").addEventListener("click", () => {
             core.activePeerId = otherId;
-            openCallScreen("Audio Call");
+            startOutgoingCall("Audio Call");
           });
           card.querySelector(".call-action-mini-btn.video").addEventListener("click", () => {
             core.activePeerId = otherId;
-            openCallScreen("Video Call");
+            startOutgoingCall("Video Call");
           });
 
           box.appendChild(card);
@@ -2219,7 +2258,7 @@
             `;
             callRow.addEventListener("click", () => {
               core.activePeerId = m.senderId === core.currentUserId ? m.receiverId : m.senderId;
-              openCallScreen(isVideo ? "Video Call" : "Audio Call");
+              startOutgoingCall(isVideo ? "Video Call" : "Audio Call");
             });
             box.appendChild(callRow);
             return;
@@ -2824,7 +2863,7 @@
           bodyEl.innerHTML = `<div class="panel-card"><strong>Support</strong><p class="panel-muted" style="margin-top:6px;">Need help with User ID, chat, or calling? Contact Duo Talk Support.</p></div>`;
         } else {
           titleEl.textContent = "About Duo Talk";
-          bodyEl.innerHTML = `<div class="panel-card"><strong>Duo Talk</strong><p class="panel-muted" style="margin-top:6px;">Version 1.0.1 • Chat, Voice Call &amp; Video Call</p></div>`;
+          bodyEl.innerHTML = `<div class="panel-card"><strong>Duo Talk</strong><p class="panel-muted" style="margin-top:6px;">Version 1.0.2 • Chat, Voice Call &amp; Video Call</p></div>`;
         }
 
         $("settingsDetailPage").classList.remove("hidden");
@@ -2878,7 +2917,6 @@
 
       if ($("openStickerBtn")) $("openStickerBtn").addEventListener("click", () => $("stickerPickerTray").classList.toggle("hidden"));
 
-      // Directly open system gallery picker (triggers Android system permission automatically in APK)
       if ($("openPhotoPickerBtn")) {
         $("openPhotoPickerBtn").addEventListener("click", () => {
           if ($("galleryFileInput")) {
@@ -3176,25 +3214,120 @@
           .join(":");
       }
 
+      function cleanupRtcMedia() {
+        try {
+          if (localCallStream) localCallStream.getTracks().forEach((t) => t.stop());
+        } catch {}
+        localCallStream = null;
+        remoteCallStream = null;
+        try {
+          if (rtcPeerConnection) rtcPeerConnection.close();
+        } catch {}
+        rtcPeerConnection = null;
+        processedCandidateIds.clear();
+        if ($("localCallVideo")) $("localCallVideo").srcObject = null;
+        if ($("remoteCallVideo")) $("remoteCallVideo").srcObject = null;
+        if ($("remoteCallAudio")) $("remoteCallAudio").srcObject = null;
+      }
+
+      async function prepareLocalCallMedia(isVideo) {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return null;
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            audio: true,
+            video: isVideo ? { facingMode: "user" } : false
+          });
+          localCallStream = stream;
+          if (isVideo && $("localCallVideo")) {
+            $("localCallVideo").srcObject = stream;
+          }
+          return stream;
+        } catch {
+          return null;
+        }
+      }
+
+      function attachPeerConnectionListeners(callDocId, role) {
+        if (!db || !callDocId || typeof RTCPeerConnection === "undefined") return;
+        const pc = new RTCPeerConnection(RTC_CONFIG);
+        rtcPeerConnection = pc;
+
+        if (localCallStream) {
+          localCallStream.getTracks().forEach((track) => {
+            pc.addTrack(track, localCallStream);
+          });
+        }
+
+        pc.ontrack = (ev) => {
+          const stream = ev.streams && ev.streams[0];
+          if (!stream) return;
+          remoteCallStream = stream;
+          if ($("remoteCallAudio")) {
+            $("remoteCallAudio").srcObject = stream;
+            $("remoteCallAudio").play().catch(() => {});
+          }
+          if ($("remoteCallVideo")) {
+            $("remoteCallVideo").srcObject = stream;
+            $("remoteCallVideo").play().catch(() => {});
+          }
+        };
+
+        pc.onicecandidate = async (ev) => {
+          if (!ev.candidate || !db) return;
+          try {
+            await db.collection("callSessions").doc(callDocId).collection("candidates").add({
+              from: core.currentUserId,
+              candidate: ev.candidate.toJSON(),
+              createdAt: Date.now()
+            });
+          } catch {}
+        };
+
+        db.collection("callSessions").doc(callDocId).collection("candidates").onSnapshot(async (snap) => {
+          for (const ch of snap.docChanges()) {
+            if (ch.type !== "added") continue;
+            const cData = ch.doc.data() || {};
+            if (processedCandidateIds.has(ch.doc.id)) continue;
+            if (core.sanitizeId(cData.from) === core.currentUserId) continue;
+            processedCandidateIds.add(ch.doc.id);
+            if (cData.candidate && pc.remoteDescription) {
+              try {
+                await pc.addIceCandidate(new RTCIceCandidate(cData.candidate));
+              } catch {}
+            }
+          }
+        });
+
+        return pc;
+      }
+
       async function activateCallTimer() {
+        if (isCallConnected) return;
         clearInterval(callTimerInterval);
         isCallConnected = true;
         callElapsedSec = 0;
         $("callStatusLabel").textContent = formatHms(callElapsedSec);
+
+        const callerUid = isOutgoingCall ? core.currentUserId : ((incomingCallData && incomingCallData.callerId) || activeCallPeerId);
+        const receiverUid = isOutgoingCall ? activeCallPeerId : core.currentUserId;
+
         await recordCallLogEntry({
           callId: activeCallRecordId,
-          peerId: activeCallPeerId,
+          callerId: callerUid,
+          receiverId: receiverUid,
           mode: activeCallMode,
           status: "connected",
           durationSec: 0
         });
+
         callTimerInterval = setInterval(async () => {
           callElapsedSec += 1;
           $("callStatusLabel").textContent = formatHms(callElapsedSec);
           if (callElapsedSec % 5 === 0) {
             await recordCallLogEntry({
               callId: activeCallRecordId,
-              peerId: activeCallPeerId,
+              callerId: callerUid,
+              receiverId: receiverUid,
               mode: activeCallMode,
               status: "connected",
               durationSec: callElapsedSec
@@ -3203,18 +3336,46 @@
         }, 1000);
       }
 
-      async function openCallScreen(modeLabel) {
+      function listenToCallSession(callDocId) {
+        if (typeof unsubscribeActiveCallDoc === "function") {
+          unsubscribeActiveCallDoc();
+          unsubscribeActiveCallDoc = null;
+        }
+        if (!db || !callDocId) return;
+
+        unsubscribeActiveCallDoc = db.collection("callSessions").doc(callDocId).onSnapshot(async (snap) => {
+          if (!snap.exists) return;
+          const d = snap.data() || {};
+          if (d.status === "accepted") {
+            if (rtcPeerConnection && d.answer && !rtcPeerConnection.currentRemoteDescription) {
+              try {
+                await rtcPeerConnection.setRemoteDescription(new RTCSessionDescription(d.answer));
+              } catch {}
+            }
+            activateCallTimer();
+          } else if (d.status === "declined" || d.status === "ended") {
+            endActiveCall(true, false);
+          }
+        });
+      }
+
+      async function startOutgoingCall(modeLabel) {
         const cleanPeer = core.sanitizeId(core.activePeerId);
+        if (!cleanPeer) return;
         const known = core.usersCache.get(cleanPeer) || {};
         const name = getUserDisplayName(cleanPeer);
         const isOnline = core.isUserTrulyOnline(known);
+        const isVideo = (modeLabel || "").toLowerCase().includes("video");
 
+        cleanupRtcMedia();
         clearInterval(callTimerInterval);
         callElapsedSec = 0;
         isCallConnected = false;
         isCallMuted = false;
         isSpeakerOn = false;
-        activeCallMode = modeLabel || "Audio Call";
+        isOutgoingCall = true;
+        incomingCallData = null;
+        activeCallMode = isVideo ? "Video Call" : "Audio Call";
         activeCallPeerId = cleanPeer;
         activeCallRecordId = "call_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
 
@@ -3222,6 +3383,8 @@
         $("callPeerHandle").textContent = `@${cleanPeer}`;
         $("callStatusLabel").textContent = `${activeCallMode}: ${isOnline ? "Ringing..." : "Calling..."}`;
         $("callExtraPanel").classList.add("hidden");
+        $("callVideoStage").classList.toggle("hidden", !isVideo);
+        $("callAvatarHaloBox").classList.toggle("hidden", isVideo);
 
         $("callMuteCircle").classList.remove("active-state");
         $("callSpeakerCircle").classList.remove("active-state");
@@ -3231,38 +3394,155 @@
         $("callSpeakerText").textContent = "Speaker";
 
         $("callScreen").classList.remove("hidden");
-        core.pushNavClose(() => endActiveCall(false));
+        core.pushNavClose(() => endActiveCall(true, true));
+
+        await prepareLocalCallMedia(isVideo);
+
+        if (db && typeof RTCPeerConnection !== "undefined") {
+          const pc = attachPeerConnectionListeners(activeCallRecordId, "caller");
+          try {
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            await db.collection("callSessions").doc(activeCallRecordId).set({
+              callId: activeCallRecordId,
+              callerId: core.currentUserId,
+              callerName: getUserDisplayName(core.currentUserId),
+              receiverId: cleanPeer,
+              receiverName: name,
+              mode: activeCallMode,
+              status: "ringing",
+              offer: { type: offer.type, sdp: offer.sdp },
+              createdAt: Date.now()
+            });
+            listenToCallSession(activeCallRecordId);
+          } catch {}
+        }
 
         await recordCallLogEntry({
           callId: activeCallRecordId,
-          peerId: activeCallPeerId,
+          callerId: core.currentUserId,
+          receiverId: cleanPeer,
           mode: activeCallMode,
           status: "missed",
           durationSec: 0
         });
       }
 
-      async function endActiveCall(wasMissed) {
+      async function acceptIncomingCall() {
+        if (!incomingCallData) return;
+        const callDoc = incomingCallData;
+        $("incomingCallBanner").classList.add("hidden");
+        incomingCallData = null;
+
+        const callerUid = core.sanitizeId(callDoc.callerId);
+        const isVideo = (callDoc.mode || "").toLowerCase().includes("video");
+        core.activePeerId = callerUid;
+        activeCallPeerId = callerUid;
+        activeCallMode = isVideo ? "Video Call" : "Audio Call";
+        activeCallRecordId = callDoc.callId;
+        isOutgoingCall = false;
+        isCallConnected = false;
+        callElapsedSec = 0;
+
+        $("callPeerName").textContent = getUserDisplayName(callerUid);
+        $("callPeerHandle").textContent = `@${callerUid}`;
+        $("callStatusLabel").textContent = "Connecting...";
+        $("callVideoStage").classList.toggle("hidden", !isVideo);
+        $("callAvatarHaloBox").classList.toggle("hidden", isVideo);
+        $("callScreen").classList.remove("hidden");
+        core.pushNavClose(() => endActiveCall(true, true));
+
+        await prepareLocalCallMedia(isVideo);
+
+        if (db && typeof RTCPeerConnection !== "undefined") {
+          const pc = attachPeerConnectionListeners(callDoc.callId, "callee");
+          try {
+            if (callDoc.offer) {
+              await pc.setRemoteDescription(new RTCSessionDescription(callDoc.offer));
+              const answer = await pc.createAnswer();
+              await pc.setLocalDescription(answer);
+              await db.collection("callSessions").doc(callDoc.callId).set({
+                status: "accepted",
+                answer: { type: answer.type, sdp: answer.sdp },
+                answeredAt: Date.now()
+              }, { merge: true });
+            } else {
+              await db.collection("callSessions").doc(callDoc.callId).set({
+                status: "accepted",
+                answeredAt: Date.now()
+              }, { merge: true });
+            }
+          } catch {}
+        }
+
+        activateCallTimer();
+      }
+
+      async function declineIncomingCall() {
+        if (!incomingCallData) return;
+        const callDoc = incomingCallData;
+        $("incomingCallBanner").classList.add("hidden");
+        incomingCallData = null;
+
+        if (db && callDoc.callId) {
+          await db.collection("callSessions").doc(callDoc.callId).set({
+            status: "declined",
+            endedAt: Date.now()
+          }, { merge: true }).catch(() => {});
+        }
+        await recordCallLogEntry({
+          callId: callDoc.callId,
+          callerId: callDoc.callerId,
+          receiverId: core.currentUserId,
+          mode: callDoc.mode || "Audio Call",
+          status: "missed",
+          durationSec: 0
+        });
+      }
+
+      async function endActiveCall(wasMissed, notifyRemote) {
         clearInterval(callTimerInterval);
         const finalStatus = isCallConnected ? "connected" : "missed";
         const finalSec = isCallConnected ? callElapsedSec : 0;
+        const callerUid = isOutgoingCall ? core.currentUserId : ((incomingCallData && incomingCallData.callerId) || activeCallPeerId);
+        const receiverUid = isOutgoingCall ? activeCallPeerId : core.currentUserId;
+
+        if (typeof unsubscribeActiveCallDoc === "function") {
+          unsubscribeActiveCallDoc();
+          unsubscribeActiveCallDoc = null;
+        }
+
+        if (notifyRemote && db && activeCallRecordId) {
+          await db.collection("callSessions").doc(activeCallRecordId).set({
+            status: "ended",
+            endedAt: Date.now()
+          }, { merge: true }).catch(() => {});
+        }
+
         if (activeCallRecordId && activeCallPeerId) {
           await recordCallLogEntry({
             callId: activeCallRecordId,
-            peerId: activeCallPeerId,
+            callerId: callerUid,
+            receiverId: receiverUid,
             mode: activeCallMode,
             status: finalStatus,
             durationSec: finalSec
           });
         }
+
+        cleanupRtcMedia();
         isCallConnected = false;
+        isOutgoingCall = false;
         callElapsedSec = 0;
         activeCallRecordId = "";
         $("callScreen").classList.add("hidden");
       }
 
-      if ($("inboxCallBtn")) $("inboxCallBtn").addEventListener("click", () => openCallScreen("Audio Call"));
-      if ($("inboxVideoBtn")) $("inboxVideoBtn").addEventListener("click", () => openCallScreen("Video Call"));
+      if ($("acceptIncomingCallBtn")) $("acceptIncomingCallBtn").addEventListener("click", acceptIncomingCall);
+      if ($("declineIncomingCallBtn")) $("declineIncomingCallBtn").addEventListener("click", declineIncomingCall);
+
+      if ($("inboxCallBtn")) $("inboxCallBtn").addEventListener("click", () => startOutgoingCall("Audio Call"));
+      if ($("inboxVideoBtn")) $("inboxVideoBtn").addEventListener("click", () => startOutgoingCall("Video Call"));
 
       if ($("callStatusPill")) {
         $("callStatusPill").addEventListener("click", () => {
@@ -3273,6 +3553,9 @@
       if ($("callMuteBtn")) {
         $("callMuteBtn").addEventListener("click", () => {
           isCallMuted = !isCallMuted;
+          if (localCallStream) {
+            localCallStream.getAudioTracks().forEach((t) => { t.enabled = !isCallMuted; });
+          }
           $("callMuteCircle").classList.toggle("active-state", isCallMuted);
           $("callMuteText").textContent = isCallMuted ? "Unmute" : "Mute";
         });
@@ -3280,6 +3563,9 @@
       if ($("callSpeakerBtn")) {
         $("callSpeakerBtn").addEventListener("click", () => {
           isSpeakerOn = !isSpeakerOn;
+          if ($("remoteCallAudio")) {
+            $("remoteCallAudio").volume = isSpeakerOn ? 1.0 : 0.75;
+          }
           $("callSpeakerCircle").classList.toggle("active-state", isSpeakerOn);
           $("callSpeakerText").textContent = isSpeakerOn ? "Speaker On" : "Speaker";
         });
@@ -3314,7 +3600,7 @@
           $("moreRecordBtn").addEventListener("click", () => core.showToast("Call recording toggled"));
         });
       }
-      if ($("hangupCallBtn")) $("hangupCallBtn").addEventListener("click", () => endActiveCall(true));
+      if ($("hangupCallBtn")) $("hangupCallBtn").addEventListener("click", () => endActiveCall(true, true));
 
       if ($("sheetCancelBtn")) $("sheetCancelBtn").addEventListener("click", () => $("msgActionSheet").classList.add("hidden"));
       if ($("sheetReplyBtn")) {
@@ -3542,10 +3828,34 @@
             core.callLogsCache = list;
             renderCallHistoryUI();
           });
+
+          if (typeof unsubscribeIncomingCalls === "function") unsubscribeIncomingCalls();
+          unsubscribeIncomingCalls = db.collection("callSessions")
+            .where("receiverId", "==", core.currentUserId)
+            .where("status", "==", "ringing")
+            .onSnapshot((snap) => {
+              let foundIncoming = null;
+              snap.forEach((doc) => {
+                const d = doc.data() || {};
+                if (Date.now() - (d.createdAt || 0) < 90000) {
+                  foundIncoming = { ...d, callId: d.callId || doc.id };
+                }
+              });
+              if (foundIncoming && !isCallConnected && $("callScreen").classList.contains("hidden")) {
+                incomingCallData = foundIncoming;
+                const callerName = getUserDisplayName(foundIncoming.callerId);
+                if ($("incomingCallAv")) $("incomingCallAv").innerHTML = renderAvatarHtml(foundIncoming.callerId, callerName);
+                if ($("incomingCallTitle")) $("incomingCallTitle").textContent = callerName;
+                if ($("incomingCallSub")) $("incomingCallSub").textContent = `@${foundIncoming.callerId} • ${foundIncoming.mode || "Audio Call"}`;
+                if ($("incomingCallBanner")) $("incomingCallBanner").classList.remove("hidden");
+              } else if (!foundIncoming && $("incomingCallBanner")) {
+                $("incomingCallBanner").classList.add("hidden");
+              }
+            });
         }
         refreshPresenceLabels();
       };
     })();
   </script>
 </body>
-            </html>
+        </html>
