@@ -1,17 +1,24 @@
 package com.alamin7ah.duotalk;
 
 import android.Manifest;
+import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.media.AudioAttributes;
 import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Base64;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
@@ -35,9 +42,52 @@ public class MainActivity extends BridgeActivity {
     private static final int REQ_CALL_PERM = 2004;
     private static final String CALL_CHANNEL_ID = "duotalk_incoming_call_channel";
     private static final String MSG_CHANNEL_ID = "duotalk_messages_channel";
+    private static final String ACTION_CALL_ANSWER = "com.alamin7ah.duotalk.ACTION_CALL_ANSWER";
+    private static final String ACTION_CALL_DECLINE = "com.alamin7ah.duotalk.ACTION_CALL_DECLINE";
+    private static final String ACTION_CALL_REDIAL = "com.alamin7ah.duotalk.ACTION_CALL_REDIAL";
     private static final int CALL_NOTIFICATION_ID = 9001;
     private static final int MSG_NOTIFICATION_ID = 9002;
+    private static final int MISSED_CALL_NOTIFICATION_ID = 9003;
     private PermissionRequest pendingWebPermissionRequest;
+    private boolean callActionReceiverRegistered = false;
+
+    private final BroadcastReceiver callActionReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent == null || intent.getAction() == null) return;
+            String act = intent.getAction();
+            String callId = intent.getStringExtra("callId");
+            String peerUid = intent.getStringExtra("peerUid");
+
+            NotificationManagerCompat.from(context).cancel(CALL_NOTIFICATION_ID);
+            NotificationManagerCompat.from(context).cancel(MISSED_CALL_NOTIFICATION_ID);
+
+            Intent launchIntent = new Intent(context, MainActivity.class);
+            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            context.startActivity(launchIntent);
+
+            if (ACTION_CALL_ANSWER.equals(act)) {
+                dispatchJsCallAction("answer", callId != null ? callId : "");
+            } else if (ACTION_CALL_DECLINE.equals(act)) {
+                dispatchJsCallAction("decline", callId != null ? callId : "");
+            } else if (ACTION_CALL_REDIAL.equals(act)) {
+                dispatchJsCallAction("redial", peerUid != null ? peerUid : "");
+            }
+        }
+    };
+
+    private void dispatchJsCallAction(final String action, final String param) {
+        runOnUiThread(() -> {
+            if (this.bridge != null && this.bridge.getWebView() != null) {
+                String safeAction = action != null ? action.replace("'", "") : "";
+                String safeParam = param != null ? param.replace("'", "") : "";
+                this.bridge.getWebView().evaluateJavascript(
+                        "if(typeof window.DuoNativeCallAction==='function'){window.DuoNativeCallAction('" + safeAction + "','" + safeParam + "');}",
+                        null
+                );
+            }
+        });
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -59,6 +109,7 @@ public class MainActivity extends BridgeActivity {
         controller.setAppearanceLightStatusBars(true);
         controller.setAppearanceLightNavigationBars(true);
 
+        registerCallActionReceiver();
         createNotificationChannels();
 
         if (this.bridge != null && this.bridge.getWebView() != null) {
@@ -80,6 +131,32 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    private void registerCallActionReceiver() {
+        if (callActionReceiverRegistered) return;
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(ACTION_CALL_ANSWER);
+        filter.addAction(ACTION_CALL_DECLINE);
+        filter.addAction(ACTION_CALL_REDIAL);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(callActionReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(callActionReceiver, filter);
+        }
+        callActionReceiverRegistered = true;
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (callActionReceiverRegistered) {
+            try {
+                unregisterReceiver(callActionReceiver);
+            } catch (Exception ignored) {
+            }
+            callActionReceiverRegistered = false;
+        }
+        super.onDestroy();
+    }
+
     private void createNotificationChannels() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationManager manager = getSystemService(NotificationManager.class);
@@ -98,7 +175,7 @@ public class MainActivity extends BridgeActivity {
             );
             callChannel.setDescription("Incoming audio and video call alerts");
             callChannel.enableVibration(true);
-            callChannel.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
+            callChannel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             if (ringtoneUri != null) {
                 callChannel.setSound(ringtoneUri, callAudioAttrs);
             }
@@ -112,11 +189,24 @@ public class MainActivity extends BridgeActivity {
             );
             msgChannel.setDescription("Incoming chat message notifications");
             msgChannel.enableVibration(true);
-            msgChannel.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
+            msgChannel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             if (msgSoundUri != null) {
-                msgChannel.setSound(msgSoundUri, android.app.Notification.AUDIO_ATTRIBUTES_DEFAULT);
+                msgChannel.setSound(msgSoundUri, Notification.AUDIO_ATTRIBUTES_DEFAULT);
             }
             manager.createNotificationChannel(msgChannel);
+        }
+    }
+
+    private Bitmap decodeAvatarBitmap(String photoData) {
+        if (photoData == null || !photoData.startsWith("data:image/")) return null;
+        try {
+            int commaIdx = photoData.indexOf(",");
+            if (commaIdx < 0) return null;
+            String b64 = photoData.substring(commaIdx + 1);
+            byte[] decoded = Base64.decode(b64, Base64.DEFAULT);
+            return BitmapFactory.decodeByteArray(decoded, 0, decoded.length);
+        } catch (Exception ignored) {
+            return null;
         }
     }
 
@@ -202,30 +292,50 @@ public class MainActivity extends BridgeActivity {
     }
 
     @JavascriptInterface
-    public void showIncomingCallNotification(final String title, final String message, final String callId) {
+    public void showIncomingCallNotification(final String title, final String message, final String callId, final String photoData) {
         runOnUiThread(() -> {
             Intent openIntent = new Intent(this, MainActivity.class);
             openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             openIntent.putExtra("callId", callId);
 
-            PendingIntent pendingIntent = PendingIntent.getActivity(
+            int pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT
+                    | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+
+            PendingIntent contentPendingIntent = PendingIntent.getActivity(
                     this,
                     CALL_NOTIFICATION_ID,
                     openIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0)
+                    pendingFlags
             );
+
+            Intent answerIntent = new Intent(ACTION_CALL_ANSWER);
+            answerIntent.setPackage(getPackageName());
+            answerIntent.putExtra("callId", callId != null ? callId : "");
+            PendingIntent answerPendingIntent = PendingIntent.getBroadcast(this, 9101, answerIntent, pendingFlags);
+
+            Intent declineIntent = new Intent(ACTION_CALL_DECLINE);
+            declineIntent.setPackage(getPackageName());
+            declineIntent.putExtra("callId", callId != null ? callId : "");
+            PendingIntent declinePendingIntent = PendingIntent.getBroadcast(this, 9102, declineIntent, pendingFlags);
 
             NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CALL_CHANNEL_ID)
                     .setSmallIcon(android.R.drawable.sym_call_incoming)
                     .setContentTitle(title != null ? title : "Incoming Call")
-                    .setContentText(message != null ? message : "Tap to answer or decline")
+                    .setContentText(message != null ? message : "Incoming call on Duo Talk")
                     .setPriority(NotificationCompat.PRIORITY_MAX)
                     .setCategory(NotificationCompat.CATEGORY_CALL)
                     .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                     .setDefaults(NotificationCompat.DEFAULT_ALL)
-                    .setFullScreenIntent(pendingIntent, true)
+                    .setFullScreenIntent(contentPendingIntent, true)
+                    .addAction(android.R.drawable.sym_call_outgoing, "Answer", answerPendingIntent)
+                    .addAction(android.R.drawable.sym_call_missed, "Decline", declinePendingIntent)
                     .setAutoCancel(true)
-                    .setContentIntent(pendingIntent);
+                    .setContentIntent(contentPendingIntent);
+
+            Bitmap av = decodeAvatarBitmap(photoData);
+            if (av != null) {
+                builder.setLargeIcon(av);
+            }
 
             try {
                 NotificationManagerCompat.from(this).notify(CALL_NOTIFICATION_ID, builder.build());
@@ -235,7 +345,41 @@ public class MainActivity extends BridgeActivity {
     }
 
     @JavascriptInterface
-    public void showMessageNotification(final String senderName, final String messageBody, final String msgId) {
+    public void showMissedCallNotification(final String title, final String message, final String peerUid, final String photoData) {
+        runOnUiThread(() -> {
+            int pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT
+                    | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+
+            Intent redialIntent = new Intent(ACTION_CALL_REDIAL);
+            redialIntent.setPackage(getPackageName());
+            redialIntent.putExtra("peerUid", peerUid != null ? peerUid : "");
+            PendingIntent redialPendingIntent = PendingIntent.getBroadcast(this, 9103, redialIntent, pendingFlags);
+
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CALL_CHANNEL_ID)
+                    .setSmallIcon(android.R.drawable.sym_call_missed)
+                    .setContentTitle(title != null ? title : "Duo Talk")
+                    .setContentText(message != null ? message : "Missed Call • Tap to call")
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)
+                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                    .addAction(android.R.drawable.sym_call_outgoing, "Tap to call", redialPendingIntent)
+                    .setAutoCancel(true)
+                    .setContentIntent(redialPendingIntent);
+
+            Bitmap av = decodeAvatarBitmap(photoData);
+            if (av != null) {
+                builder.setLargeIcon(av);
+            }
+
+            try {
+                NotificationManagerCompat.from(this).notify(MISSED_CALL_NOTIFICATION_ID, builder.build());
+            } catch (SecurityException ignored) {
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void showMessageNotification(final String senderName, final String messageBody, final String msgId, final String photoData) {
         runOnUiThread(() -> {
             Intent openIntent = new Intent(this, MainActivity.class);
             openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -258,6 +402,11 @@ public class MainActivity extends BridgeActivity {
                     .setDefaults(NotificationCompat.DEFAULT_ALL)
                     .setAutoCancel(true)
                     .setContentIntent(pendingIntent);
+
+            Bitmap av = decodeAvatarBitmap(photoData);
+            if (av != null) {
+                builder.setLargeIcon(av);
+            }
 
             try {
                 NotificationManagerCompat.from(this).notify(MSG_NOTIFICATION_ID, builder.build());
@@ -290,4 +439,4 @@ public class MainActivity extends BridgeActivity {
             pendingWebPermissionRequest = null;
         }
     }
-    }
+}
