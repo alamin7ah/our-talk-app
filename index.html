@@ -831,11 +831,16 @@
   <div id="incomingCallBanner" class="incoming-call-banner hidden">
     <div class="incoming-call-card" id="incomingCallCardEl">
       <div class="inc-swipe-hint">↑ Swipe up to notification panel</div>
+      <div class="inc-card-top-brand">
+        <span class="inc-purple-logo" aria-hidden="true">💜</span>
+        <strong>Duo Talk</strong>
+        <small id="incomingCallTypeTag">• Incoming Audio Call</small>
+      </div>
       <div class="inc-card-main-row">
         <div class="incoming-call-av" id="incomingCallAv">R</div>
         <div class="incoming-call-meta">
           <strong id="incomingCallTitle">Incoming Call</strong>
-          <small id="incomingCallSub">@roni_123 • Audio Call</small>
+          <small id="incomingCallSub">@roni_123</small>
         </div>
         <div class="incoming-call-btns">
           <button type="button" class="inc-call-btn accept" id="acceptIncomingCallBtn" title="Accept">✓</button>
@@ -985,7 +990,7 @@
     </div>
   </div>
 
-  <!-- 1. AUTH, THEME-MATCHED STATUS BAR & BACK GUARD MODULE -->
+  <!-- 1. AUTH, FIRST-TIME PERMISSION TRIGGERS, STATUS BAR & BACK GUARD MODULE -->
   <script>
     (function () {
       const firebaseConfig = {
@@ -997,6 +1002,8 @@
         appId: "1:601502509760:web:abe3062f943e87e60c5b25",
         measurementId: "G-BBLVMT32KF"
       };
+
+      const APP_BUILD_TAG = "v1.0.3";
 
       let auth = null;
       let db = null;
@@ -1047,6 +1054,40 @@
         $("quickLightNightSwitch").addEventListener("change", (e) => {
           applyAppTheme(e.target.checked);
         });
+      }
+
+      function requestSystemNotificationOnceOnLogin() {
+        const key = `duotalk_notif_perm_prompted_${APP_BUILD_TAG}`;
+        if (localStorage.getItem(key) === "1") return;
+        localStorage.setItem(key, "1");
+
+        try {
+          if (window.MainActivity && typeof window.MainActivity.requestNotificationPermissionOnce === "function") {
+            window.MainActivity.requestNotificationPermissionOnce();
+          } else if (window.Android && typeof window.Android.requestNotificationPermissionOnce === "function") {
+            window.Android.requestNotificationPermissionOnce();
+          }
+        } catch {}
+
+        try {
+          if ("Notification" in window && Notification.permission === "default") {
+            Notification.requestPermission().catch(() => {});
+          }
+        } catch {}
+      }
+
+      function requestSystemMediaVoiceOnce() {
+        const key = `duotalk_media_voice_perm_prompted_${APP_BUILD_TAG}`;
+        if (localStorage.getItem(key) === "1") return;
+        localStorage.setItem(key, "1");
+
+        try {
+          if (window.MainActivity && typeof window.MainActivity.requestMediaAndVoicePermissionsOnce === "function") {
+            window.MainActivity.requestMediaAndVoicePermissionsOnce();
+          } else if (window.Android && typeof window.Android.requestMediaAndVoicePermissionsOnce === "function") {
+            window.Android.requestMediaAndVoicePermissionsOnce();
+          }
+        } catch {}
       }
 
       function sanitizeId(raw) {
@@ -1151,6 +1192,7 @@
         isUserTrulyOnline,
         formatPresenceText,
         setMyPresence,
+        requestSystemMediaVoiceOnce,
         showToast(msg) {
           const el = $("appToast");
           if (!el) return;
@@ -1197,6 +1239,7 @@
         window.DuoCore.currentUserId = uid;
         window.DuoCore.currentUserName = fullName;
         startRealTimePresenceWatcher();
+        requestSystemNotificationOnceOnLogin();
 
         try {
           window.DuoCore.chatListIds = JSON.parse(localStorage.getItem(`duotalk_chats_${uid}`) || "[]") || [];
@@ -1424,7 +1467,7 @@
     })();
   </script>
 
-  <!-- 2. SYSTEM GALLERY PERMISSION, PCM VOICE, CALL CARD SWIPE-TO-PANEL & WEBRTC MODULE -->
+  <!-- 2. SYSTEM GALLERY PERMISSION, PCM VOICE, CALL CARD SWIPE-TO-PANEL, MSG NOTIFICATIONS & WEBRTC MODULE -->
   <script>
     (function () {
       const core = window.DuoCore;
@@ -1437,10 +1480,13 @@
       let unsubscribeActiveRoom = null;
       let unsubscribeCallLogs = null;
       let unsubscribeIncomingCalls = null;
+      let unsubscribeIncomingMessages = null;
       let unsubscribeActiveCallDoc = null;
       let pendingProfilePhotoDataUrl = "";
       let onProfilePhotoPickedCallback = null;
       let selectedListMenuUid = "";
+      const seenIncomingMsgIds = new Set();
+      let initialMsgSnapshotDone = false;
 
       let pcmAudioCtx = null;
       let pcmStream = null;
@@ -1490,8 +1536,26 @@
         try {
           if ("Notification" in window && Notification.permission === "granted") {
             new Notification(title || "Incoming Call", { body: body || "Tap to answer", tag: callId || "duotalk_call" });
-          } else if ("Notification" in window && Notification.permission === "default") {
-            Notification.requestPermission().catch(() => {});
+          }
+        } catch {}
+      }
+
+      function triggerNativeMessageNotification(senderName, previewText, msgId) {
+        if (localStorage.getItem("duotalk_notif_msg") === "0") return;
+        const cleanTitle = senderName || "New Message";
+        const cleanBody = previewText || "Sent a message";
+
+        try {
+          if (window.MainActivity && typeof window.MainActivity.showMessageNotification === "function") {
+            window.MainActivity.showMessageNotification(cleanTitle, cleanBody, msgId || "");
+          } else if (window.Android && typeof window.Android.showMessageNotification === "function") {
+            window.Android.showMessageNotification(cleanTitle, cleanBody, msgId || "");
+          }
+        } catch {}
+
+        try {
+          if ("Notification" in window && Notification.permission === "granted") {
+            new Notification(cleanTitle, { body: cleanBody, tag: "duotalk_msg_" + (msgId || Date.now()) });
           }
         } catch {}
       }
@@ -1790,6 +1854,7 @@
       }
 
       function triggerGalleryPhotoForProfile(cb) {
+        core.requestSystemMediaVoiceOnce();
         onProfilePhotoPickedCallback = cb;
         const inp = $("profilePhotoFileInput");
         if (inp) {
@@ -3022,6 +3087,7 @@
 
       if ($("openPhotoPickerBtn")) {
         $("openPhotoPickerBtn").addEventListener("click", () => {
+          core.requestSystemMediaVoiceOnce();
           if ($("galleryFileInput")) {
             $("galleryFileInput").value = "";
             $("galleryFileInput").click();
@@ -3046,6 +3112,7 @@
 
       if ($("startVoiceBtn")) {
         $("startVoiceBtn").addEventListener("click", async () => {
+          core.requestSystemMediaVoiceOnce();
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
           if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !AudioCtx) {
             core.showToast("Voice recording not supported");
@@ -3334,6 +3401,7 @@
       }
 
       async function prepareLocalCallMedia(isVideo) {
+        core.requestSystemMediaVoiceOnce();
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return null;
         try {
           const stream = await navigator.mediaDevices.getUserMedia({
@@ -3958,7 +4026,8 @@
                 const callerName = getUserDisplayName(foundIncoming.callerId);
                 if ($("incomingCallAv")) $("incomingCallAv").innerHTML = renderAvatarHtml(foundIncoming.callerId, callerName);
                 if ($("incomingCallTitle")) $("incomingCallTitle").textContent = callerName;
-                if ($("incomingCallSub")) $("incomingCallSub").textContent = `@${foundIncoming.callerId} • ${foundIncoming.mode || "Audio Call"}`;
+                if ($("incomingCallSub")) $("incomingCallSub").textContent = `@${foundIncoming.callerId}`;
+                if ($("incomingCallTypeTag")) $("incomingCallTypeTag").textContent = `• ${foundIncoming.mode || "Incoming Call"}`;
                 if ($("incomingCallCardEl")) {
                   $("incomingCallCardEl").style.transform = "";
                   $("incomingCallCardEl").style.opacity = "";
@@ -3979,10 +4048,49 @@
                 clearNativeCallNotification();
               }
             });
+
+          if (typeof unsubscribeIncomingMessages === "function") unsubscribeIncomingMessages();
+          initialMsgSnapshotDone = false;
+          unsubscribeIncomingMessages = db.collection("messages")
+            .where("receiverId", "==", core.currentUserId)
+            .onSnapshot((snap) => {
+              if (!initialMsgSnapshotDone) {
+                snap.forEach((doc) => seenIncomingMsgIds.add(doc.id));
+                initialMsgSnapshotDone = true;
+                return;
+              }
+              snap.docChanges().forEach((ch) => {
+                if (ch.type !== "added") return;
+                const m = ch.doc.data() || {};
+                const mid = m.id || ch.doc.id;
+                if (seenIncomingMsgIds.has(mid)) return;
+                seenIncomingMsgIds.add(mid);
+                if (m.kind === "call_log") return;
+                if (Date.now() - (m.createdAt || 0) > 60000) return;
+
+                const senderUid = core.sanitizeId(m.senderId);
+                const senderName = getUserDisplayName(senderUid);
+                const rk = m.roomKey || core.getRoomKey(core.currentUserId, senderUid);
+                mergeRealtimeMessages(rk, [{ ...m, id: mid, docId: ch.doc.id }]);
+                renderChatListUI();
+
+                const activeRoomOpen = !$("inboxScreen").classList.contains("hidden") &&
+                  core.getRoomKey(core.currentUserId, core.activePeerId) === rk;
+
+                if (!activeRoomOpen) {
+                  let preview = m.text || "New message";
+                  if (m.kind === "voice") preview = `🎤 Voice message (${m.duration || "0:01"})`;
+                  else if (m.kind === "photo") preview = "📷 Photo";
+                  else if (m.kind === "video") preview = "🎥 Video";
+                  else if (m.kind === "sticker") preview = m.text || "😊";
+                  triggerNativeMessageNotification(senderName, preview, mid);
+                }
+              });
+            });
         }
         refreshPresenceLabels();
       };
     })();
   </script>
 </body>
-          </html>
+  </html>
