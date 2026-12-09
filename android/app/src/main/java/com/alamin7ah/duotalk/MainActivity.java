@@ -29,9 +29,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class MainActivity extends BridgeActivity {
-    private static final int REQ_MEDIA_PERMISSIONS = 1002;
+    private static final int REQ_NOTIF_ONCE = 2001;
+    private static final int REQ_MEDIA_VOICE_ONCE = 2002;
     private static final String CALL_CHANNEL_ID = "duotalk_incoming_call_channel";
+    private static final String MSG_CHANNEL_ID = "duotalk_messages_channel";
     private static final int CALL_NOTIFICATION_ID = 9001;
+    private static final int MSG_NOTIFICATION_ID = 9002;
     private PermissionRequest pendingWebPermissionRequest;
 
     @Override
@@ -54,8 +57,7 @@ public class MainActivity extends BridgeActivity {
         controller.setAppearanceLightStatusBars(true);
         controller.setAppearanceLightNavigationBars(true);
 
-        createIncomingCallChannel();
-        requestNotificationAndMediaPermissions();
+        createNotificationChannels();
 
         if (this.bridge != null && this.bridge.getWebView() != null) {
             this.bridge.getWebView().addJavascriptInterface(this, "MainActivity");
@@ -68,7 +70,7 @@ public class MainActivity extends BridgeActivity {
                             request.grant(request.getResources());
                         } else {
                             pendingWebPermissionRequest = request;
-                            requestNotificationAndMediaPermissions();
+                            requestMediaAndVoicePermissionsOnce();
                         }
                     });
                 }
@@ -76,30 +78,88 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    private void createIncomingCallChannel() {
+    private void createNotificationChannels() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager == null) return;
+
             Uri ringtoneUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
-            AudioAttributes audioAttrs = new AudioAttributes.Builder()
+            AudioAttributes callAudioAttrs = new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build();
 
-            NotificationChannel channel = new NotificationChannel(
+            NotificationChannel callChannel = new NotificationChannel(
                     CALL_CHANNEL_ID,
                     "Incoming Calls",
                     NotificationManager.IMPORTANCE_HIGH
             );
-            channel.setDescription("Incoming audio and video call alerts");
-            channel.enableVibration(true);
+            callChannel.setDescription("Incoming audio and video call alerts");
+            callChannel.enableVibration(true);
             if (ringtoneUri != null) {
-                channel.setSound(ringtoneUri, audioAttrs);
+                callChannel.setSound(ringtoneUri, callAudioAttrs);
+            }
+            manager.createNotificationChannel(callChannel);
+
+            Uri msgSoundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+            NotificationChannel msgChannel = new NotificationChannel(
+                    MSG_CHANNEL_ID,
+                    "Messages",
+                    NotificationManager.IMPORTANCE_HIGH
+            );
+            msgChannel.setDescription("Incoming chat message notifications");
+            msgChannel.enableVibration(true);
+            if (msgSoundUri != null) {
+                msgChannel.setSound(msgSoundUri, Notification.AUDIO_ATTRIBUTES_DEFAULT);
+            }
+            manager.createNotificationChannel(msgChannel);
+        }
+    }
+
+    @JavascriptInterface
+    public void requestNotificationPermissionOnce() {
+        runOnUiThread(() -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    ActivityCompat.requestPermissions(
+                            this,
+                            new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                            REQ_NOTIF_ONCE
+                    );
+                }
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void requestMediaAndVoicePermissionsOnce() {
+        runOnUiThread(() -> {
+            List<String> needed = new ArrayList<>();
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                    != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.RECORD_AUDIO);
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    needed.add(Manifest.permission.READ_MEDIA_IMAGES);
+                }
+                if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VIDEO)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    needed.add(Manifest.permission.READ_MEDIA_VIDEO);
+                }
+            } else {
+                if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    needed.add(Manifest.permission.READ_EXTERNAL_STORAGE);
+                }
             }
 
-            NotificationManager manager = getSystemService(NotificationManager.class);
-            if (manager != null) {
-                manager.createNotificationChannel(channel);
+            if (!needed.isEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                ActivityCompat.requestPermissions(this, needed.toArray(new String[0]), REQ_MEDIA_VOICE_ONCE);
             }
-        }
+        });
     }
 
     @JavascriptInterface
@@ -133,6 +193,36 @@ public class MainActivity extends BridgeActivity {
     }
 
     @JavascriptInterface
+    public void showMessageNotification(final String senderName, final String messageBody, final String msgId) {
+        runOnUiThread(() -> {
+            Intent openIntent = new Intent(this, MainActivity.class);
+            openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            openIntent.putExtra("msgId", msgId);
+
+            PendingIntent pendingIntent = PendingIntent.getActivity(
+                    this,
+                    MSG_NOTIFICATION_ID,
+                    openIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0)
+            );
+
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(this, MSG_CHANNEL_ID)
+                    .setSmallIcon(android.R.drawable.sym_action_chat)
+                    .setContentTitle(senderName != null ? senderName : "Duo Talk")
+                    .setContentText(messageBody != null ? messageBody : "New message")
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                    .setAutoCancel(true)
+                    .setContentIntent(pendingIntent);
+
+            try {
+                NotificationManagerCompat.from(this).notify(MSG_NOTIFICATION_ID, builder.build());
+            } catch (SecurityException ignored) {
+            }
+        });
+    }
+
+    @JavascriptInterface
     public void dismissCallNotification() {
         runOnUiThread(() -> {
             try {
@@ -142,36 +232,10 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
-    public void requestNotificationAndMediaPermissions() {
-        List<String> needed = new ArrayList<>();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                needed.add(Manifest.permission.POST_NOTIFICATIONS);
-            }
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED) {
-                needed.add(Manifest.permission.READ_MEDIA_IMAGES);
-            }
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VIDEO) != PackageManager.PERMISSION_GRANTED) {
-                needed.add(Manifest.permission.READ_MEDIA_VIDEO);
-            }
-        } else {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-                needed.add(Manifest.permission.READ_EXTERNAL_STORAGE);
-            }
-        }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            needed.add(Manifest.permission.RECORD_AUDIO);
-        }
-
-        if (!needed.isEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            ActivityCompat.requestPermissions(this, needed.toArray(new String[0]), REQ_MEDIA_PERMISSIONS);
-        }
-    }
-
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQ_MEDIA_PERMISSIONS && pendingWebPermissionRequest != null) {
+        if (requestCode == REQ_MEDIA_VOICE_ONCE && pendingWebPermissionRequest != null) {
             boolean audioGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
                     == PackageManager.PERMISSION_GRANTED;
             if (audioGranted) {
@@ -182,4 +246,4 @@ public class MainActivity extends BridgeActivity {
             pendingWebPermissionRequest = null;
         }
     }
-}
+                }
