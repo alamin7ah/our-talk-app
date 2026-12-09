@@ -29,8 +29,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class MainActivity extends BridgeActivity {
-    private static final int REQ_NOTIF_ONCE = 2001;
-    private static final int REQ_MEDIA_VOICE_ONCE = 2002;
+    private static final int REQ_NOTIF_PERM = 2001;
+    private static final int REQ_VOICE_PERM = 2002;
+    private static final int REQ_PHOTOS_PERM = 2003;
+    private static final int REQ_CALL_PERM = 2004;
     private static final String CALL_CHANNEL_ID = "duotalk_incoming_call_channel";
     private static final String MSG_CHANNEL_ID = "duotalk_messages_channel";
     private static final int CALL_NOTIFICATION_ID = 9001;
@@ -70,7 +72,7 @@ public class MainActivity extends BridgeActivity {
                             request.grant(request.getResources());
                         } else {
                             pendingWebPermissionRequest = request;
-                            requestMediaAndVoicePermissionsOnce();
+                            requestVoicePermissionIfNeeded();
                         }
                     });
                 }
@@ -96,6 +98,7 @@ public class MainActivity extends BridgeActivity {
             );
             callChannel.setDescription("Incoming audio and video call alerts");
             callChannel.enableVibration(true);
+            callChannel.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
             if (ringtoneUri != null) {
                 callChannel.setSound(ringtoneUri, callAudioAttrs);
             }
@@ -109,15 +112,16 @@ public class MainActivity extends BridgeActivity {
             );
             msgChannel.setDescription("Incoming chat message notifications");
             msgChannel.enableVibration(true);
+            msgChannel.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
             if (msgSoundUri != null) {
-                msgChannel.setSound(msgSoundUri, Notification.AUDIO_ATTRIBUTES_DEFAULT);
+                msgChannel.setSound(msgSoundUri, android.app.Notification.AUDIO_ATTRIBUTES_DEFAULT);
             }
             manager.createNotificationChannel(msgChannel);
         }
     }
 
     @JavascriptInterface
-    public void requestNotificationPermissionOnce() {
+    public void requestNotificationPermissionIfNeeded() {
         runOnUiThread(() -> {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
@@ -125,7 +129,7 @@ public class MainActivity extends BridgeActivity {
                     ActivityCompat.requestPermissions(
                             this,
                             new String[]{Manifest.permission.POST_NOTIFICATIONS},
-                            REQ_NOTIF_ONCE
+                            REQ_NOTIF_PERM
                     );
                 }
             }
@@ -133,13 +137,23 @@ public class MainActivity extends BridgeActivity {
     }
 
     @JavascriptInterface
-    public void requestMediaAndVoicePermissionsOnce() {
+    public void requestVoicePermissionIfNeeded() {
+        runOnUiThread(() -> {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                    != PackageManager.PERMISSION_GRANTED && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                ActivityCompat.requestPermissions(
+                        this,
+                        new String[]{Manifest.permission.RECORD_AUDIO},
+                        REQ_VOICE_PERM
+                );
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void requestPhotosPermissionIfNeeded() {
         runOnUiThread(() -> {
             List<String> needed = new ArrayList<>();
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-                    != PackageManager.PERMISSION_GRANTED) {
-                needed.add(Manifest.permission.RECORD_AUDIO);
-            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES)
                         != PackageManager.PERMISSION_GRANTED) {
@@ -157,7 +171,32 @@ public class MainActivity extends BridgeActivity {
             }
 
             if (!needed.isEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                ActivityCompat.requestPermissions(this, needed.toArray(new String[0]), REQ_MEDIA_VOICE_ONCE);
+                ActivityCompat.requestPermissions(this, needed.toArray(new String[0]), REQ_PHOTOS_PERM);
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void requestCallPermissionsIfNeeded() {
+        runOnUiThread(() -> {
+            List<String> needed = new ArrayList<>();
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                    != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.RECORD_AUDIO);
+            }
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+                    != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.CAMERA);
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    needed.add(Manifest.permission.POST_NOTIFICATIONS);
+                }
+            }
+
+            if (!needed.isEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                ActivityCompat.requestPermissions(this, needed.toArray(new String[0]), REQ_CALL_PERM);
             }
         });
     }
@@ -179,9 +218,12 @@ public class MainActivity extends BridgeActivity {
             NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CALL_CHANNEL_ID)
                     .setSmallIcon(android.R.drawable.sym_call_incoming)
                     .setContentTitle(title != null ? title : "Incoming Call")
-                    .setContentText(message != null ? message : "Tap to open Duo Talk")
-                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setContentText(message != null ? message : "Tap to answer or decline")
+                    .setPriority(NotificationCompat.PRIORITY_MAX)
                     .setCategory(NotificationCompat.CATEGORY_CALL)
+                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                    .setDefaults(NotificationCompat.DEFAULT_ALL)
+                    .setFullScreenIntent(pendingIntent, true)
                     .setAutoCancel(true)
                     .setContentIntent(pendingIntent);
 
@@ -212,6 +254,8 @@ public class MainActivity extends BridgeActivity {
                     .setContentText(messageBody != null ? messageBody : "New message")
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
                     .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                    .setDefaults(NotificationCompat.DEFAULT_ALL)
                     .setAutoCancel(true)
                     .setContentIntent(pendingIntent);
 
@@ -235,7 +279,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQ_MEDIA_VOICE_ONCE && pendingWebPermissionRequest != null) {
+        if ((requestCode == REQ_VOICE_PERM || requestCode == REQ_CALL_PERM) && pendingWebPermissionRequest != null) {
             boolean audioGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
                     == PackageManager.PERMISSION_GRANTED;
             if (audioGranted) {
@@ -246,4 +290,4 @@ public class MainActivity extends BridgeActivity {
             pendingWebPermissionRequest = null;
         }
     }
-                }
+    }
