@@ -4,6 +4,8 @@ import android.app.ActivityManager;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -66,6 +68,13 @@ public class DuoTalkFirebaseMessagingService extends FirebaseMessagingService {
         NotificationChannel call = new NotificationChannel(CALL_CHANNEL, "Call notifications", NotificationManager.IMPORTANCE_HIGH);
         call.setDescription("Incoming Duo Talk calls");
         call.enableVibration(true);
+        call.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
+        android.net.Uri ringtone = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
+        AudioAttributes callAudio = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
+        if (ringtone != null) call.setSound(ringtone, callAudio);
         NotificationChannel message = new NotificationChannel(MESSAGE_CHANNEL, "Message notifications", NotificationManager.IMPORTANCE_HIGH);
         message.setDescription("Incoming Duo Talk messages");
         manager.createNotificationChannel(call);
