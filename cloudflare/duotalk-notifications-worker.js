@@ -1,0 +1,184 @@
+const PROJECT_ID = "duo-talks";
+const FIREBASE_API_KEY = "AIzaSyAQEKQRnBsBWdaQ72dy0o325mMGdfwO8t4";
+
+export default {
+  async fetch(request, env) {
+    const cors = {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "POST, OPTIONS, GET",
+      "Access-Control-Allow-Headers": "Authorization, Content-Type",
+      "Content-Type": "application/json"
+    };
+    if (request.method === "OPTIONS") return new Response(null, { headers: cors });
+    const url = new URL(request.url);
+    if (request.method === "GET" && url.pathname === "/") {
+      return Response.json({ service: "Duo Talk notification gateway", status: "ready" }, { headers: cors });
+    }
+    if (request.method !== "POST" || url.pathname !== "/notify") {
+      return Response.json({ error: "Not found" }, { status: 404, headers: cors });
+    }
+
+    try {
+      if (!env.FIREBASE_SERVICE_ACCOUNT) {
+        return Response.json({ error: "Missing FIREBASE_SERVICE_ACCOUNT secret" }, { status: 500, headers: cors });
+      }
+      const authHeader = request.headers.get("Authorization") || "";
+      const idToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+      if (!idToken) return Response.json({ error: "Authentication required" }, { status: 401, headers: cors });
+
+      const identity = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FIREBASE_API_KEY}`,
+        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ idToken }) }
+      );
+      if (!identity.ok) return Response.json({ error: "Invalid Firebase session" }, { status: 401, headers: cors });
+      const identityData = await identity.json();
+      const callerUid = identityData.users && identityData.users[0] && identityData.users[0].localId;
+      if (!callerUid) return Response.json({ error: "Invalid Firebase user" }, { status: 401, headers: cors });
+
+      const body = await request.json();
+      const kind = body.kind === "call" ? "call" : body.kind === "message" ? "message" : "";
+      const documentId = String(body.documentId || "").trim();
+      if (!kind || !/^[A-Za-z0-9_-]{1,160}$/.test(documentId)) {
+        return Response.json({ error: "Invalid notification request" }, { status: 400, headers: cors });
+      }
+
+      const serviceAccount = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);
+      if (serviceAccount.project_id !== PROJECT_ID) {
+        return Response.json({ error: "Service account project mismatch" }, { status: 500, headers: cors });
+      }
+      const accessToken = await getGoogleAccessToken(serviceAccount);
+      const collection = kind === "message" ? "messages" : "callSessions";
+      const eventDoc = await firestoreGet(accessToken, `${collection}/${encodeURIComponent(documentId)}`);
+      if (!eventDoc) return Response.json({ error: "Event not found" }, { status: 404, headers: cors });
+      const fields = eventDoc.fields || {};
+      const senderUid = readString(fields.senderId || fields.callerId);
+      const receiverUid = readString(fields.receiverId);
+      if (!senderUid || senderUid !== callerUid || !receiverUid || receiverUid === callerUid) {
+        return Response.json({ error: "Not authorized for this notification" }, { status: 403, headers: cors });
+      }
+      if (kind === "call" && readString(fields.status) !== "ringing") {
+        return Response.json({ sent: 0, reason: "Call is no longer ringing" }, { headers: cors });
+      }
+
+      const recipient = await firestoreGet(accessToken, `users/${encodeURIComponent(receiverUid)}`);
+      const sender = await firestoreGet(accessToken, `users/${encodeURIComponent(senderUid)}`);
+      const tokens = readStringArray(recipient && recipient.fields && recipient.fields.fcmTokens);
+      if (!tokens.length) return Response.json({ sent: 0, reason: "Recipient has no registered devices" }, { headers: cors });
+
+      const senderName = kind === "message"
+        ? readString(fields.senderName) || "New Message"
+        : readString(fields.callerName) || "Incoming Call";
+      const avatar = readString(sender && sender.fields && sender.fields.photoURL);
+      const preview = kind === "call"
+        ? (readString(fields.mode) || "Audio Call") + " • Incoming call"
+        : messagePreview(fields);
+      const notification = kind === "call"
+        ? { title: senderName, body: preview }
+        : { title: senderName, body: preview };
+
+      let sent = 0;
+      const stale = [];
+      for (const token of tokens) {
+        const result = await fetch(`https://fcm.googleapis.com/v1/projects/${PROJECT_ID}/messages:send`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: {
+              token,
+              notification,
+              data: {
+                type: kind,
+                senderId: senderUid,
+                senderName,
+                avatarUrl: avatar,
+                preview,
+                messageId: kind === "message" ? documentId : "",
+                callId: kind === "call" ? documentId : ""
+              },
+              android: { priority: "HIGH", ttl: "60s", notification: { channel_id: kind === "call" ? "duotalk_incoming_call_channel" : "duotalk_messages_channel", sound: "default" } }
+            }
+          })
+        });
+        if (result.ok) sent++;
+        else {
+          const err = await result.json().catch(() => ({}));
+          const errorText = JSON.stringify(err);
+          if (errorText.includes("UNREGISTERED") || errorText.includes("registration-token-not-registered")) stale.push(token);
+        }
+      }
+      return Response.json({ sent, staleTokens: stale.length }, { headers: cors });
+    } catch (error) {
+      return Response.json({ error: "Notification gateway error", detail: String(error && error.message || error) }, { status: 500, headers: cors });
+    }
+  }
+};
+
+function readString(value) {
+  if (!value) return "";
+  return value.stringValue || value.integerValue || value.doubleValue || "";
+}
+function readStringArray(value) {
+  const values = value && value.arrayValue && value.arrayValue.values || [];
+  return values.map(v => v.stringValue).filter(Boolean);
+}
+function messagePreview(fields) {
+  const kind = readString(fields.kind);
+  const text = readString(fields.text);
+  if (text) return text.slice(0, 180);
+  if (kind === "voice") return "🎤 Voice message";
+  if (kind === "image" || readString(fields.photoData)) return "📷 Photo";
+  if (kind === "video" || readString(fields.videoData)) return "🎬 Video";
+  return "Sent a message";
+}
+async function firestoreGet(accessToken, path) {
+  const response = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/${path}`, {
+    headers: { Authorization: `Bearer ${accessToken}` }
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error("Firestore read failed: " + response.status);
+  return response.json();
+}
+async function getGoogleAccessToken(sa) {
+  const now = Math.floor(Date.now() / 1000);
+  const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claim = base64url(JSON.stringify({
+    iss: sa.client_email,
+    scope: "https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: now,
+    exp: now + 3600
+  }));
+  const unsigned = header + "." + claim;
+  const key = await crypto.subtle.importKey(
+    "pkcs8",
+    pemToArrayBuffer(sa.private_key),
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(unsigned));
+  const assertion = unsigned + "." + base64urlBytes(new Uint8Array(signature));
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion })
+  });
+  const data = await response.json();
+  if (!response.ok || !data.access_token) throw new Error("Google OAuth token exchange failed");
+  return data.access_token;
+}
+function pemToArrayBuffer(pem) {
+  const b64 = pem.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes.buffer;
+}
+function base64url(value) {
+  return btoa(unescape(encodeURIComponent(value))).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+function base64urlBytes(bytes) {
+  let binary = "";
+  bytes.forEach(b => binary += String.fromCharCode(b));
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
