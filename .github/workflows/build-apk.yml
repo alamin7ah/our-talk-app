@@ -1,9 +1,10 @@
-name: Build Duo Talk APK v1.0.6
+name: Build Duo Talk APK v1.0.7
 
 on:
   push:
     branches:
       - main
+      - duotalk-notifications
   workflow_dispatch:
 
 jobs:
@@ -45,16 +46,26 @@ jobs:
             if [ -f "android/app/src/main/java/com/alamin7ah/duotalk/MainActivity.java" ]; then
               cp "android/app/src/main/java/com/alamin7ah/duotalk/MainActivity.java" /tmp/duotalk-native-backup/MainActivity.java
             fi
+            if [ -f "android/app/src/main/AndroidManifest.xml" ]; then
+              cp "android/app/src/main/AndroidManifest.xml" /tmp/duotalk-native-backup/AndroidManifest.xml
+            fi
             rm -rf android
             npx cap add android
             if [ -f "/tmp/duotalk-native-backup/MainActivity.java" ]; then
               mkdir -p android/app/src/main/java/com/alamin7ah/duotalk
               cp /tmp/duotalk-native-backup/MainActivity.java android/app/src/main/java/com/alamin7ah/duotalk/MainActivity.java
             fi
+            if [ -f "/tmp/duotalk-native-backup/AndroidManifest.xml" ]; then
+              cp /tmp/duotalk-native-backup/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+            fi
           fi
           npx cap sync android
 
-      - name: Force replace app icon from icon.png and bump version to 1.0.6
+      - name: Configure Firebase Messaging SDK
+        run: |
+          sed -i '/^dependencies[[:space:]]*{/a\    implementation "com.google.firebase:firebase-messaging:24.1.0"' android/app/build.gradle
+
+      - name: Force replace app icon from icon.png and bump version to 1.0.7
         run: |
           if [ -f "icon.png" ]; then
             rm -rf android/app/src/main/res/mipmap-anydpi-v26
@@ -70,8 +81,8 @@ jobs:
 
           GRADLE_FILE="android/app/build.gradle"
           if [ -f "$GRADLE_FILE" ]; then
-            sed -i 's/versionName "[^"]*"/versionName "1.0.6"/' "$GRADLE_FILE"
-            sed -i 's/versionCode [0-9]*/versionCode 7/' "$GRADLE_FILE"
+            sed -i 's/versionName "[^"]*"/versionName "1.0.7"/' "$GRADLE_FILE"
+            sed -i 's/versionCode [0-9]*/versionCode 8/' "$GRADLE_FILE"
           fi
 
           MANIFEST="android/app/src/main/AndroidManifest.xml"
@@ -95,5 +106,5 @@ jobs:
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DuoTalk-Debug-APK-v1.0.6
+          name: DuoTalk-Debug-APK-v1.0.7
           path: android/app/build/outputs/apk/debug/app-debug.apk
