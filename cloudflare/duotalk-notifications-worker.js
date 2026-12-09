@@ -51,17 +51,20 @@ export default {
       const eventDoc = await firestoreGet(accessToken, `${collection}/${encodeURIComponent(documentId)}`);
       if (!eventDoc) return Response.json({ error: "Event not found" }, { status: 404, headers: cors });
       const fields = eventDoc.fields || {};
-      const senderUid = readString(fields.senderId || fields.callerId);
+      const senderUserId = readString(fields.senderId || fields.callerId);
       const receiverUid = readString(fields.receiverId);
-      if (!senderUid || senderUid !== callerUid || !receiverUid || receiverUid === callerUid) {
+      if (!senderUserId || !receiverUid || receiverUid === senderUserId) {
         return Response.json({ error: "Not authorized for this notification" }, { status: 403, headers: cors });
+      }
+      const sender = await firestoreGet(accessToken, `users/${encodeURIComponent(senderUserId)}`);
+      if (!sender || readString(sender.fields && sender.fields.uid) !== callerUid) {
+        return Response.json({ error: "Authenticated user does not own this event" }, { status: 403, headers: cors });
       }
       if (kind === "call" && readString(fields.status) !== "ringing") {
         return Response.json({ sent: 0, reason: "Call is no longer ringing" }, { headers: cors });
       }
 
       const recipient = await firestoreGet(accessToken, `users/${encodeURIComponent(receiverUid)}`);
-      const sender = await firestoreGet(accessToken, `users/${encodeURIComponent(senderUid)}`);
       const tokens = readStringArray(recipient && recipient.fields && recipient.fields.fcmTokens);
       if (!tokens.length) return Response.json({ sent: 0, reason: "Recipient has no registered devices" }, { headers: cors });
 
@@ -72,10 +75,6 @@ export default {
       const preview = kind === "call"
         ? (readString(fields.mode) || "Audio Call") + " • Incoming call"
         : messagePreview(fields);
-      const notification = kind === "call"
-        ? { title: senderName, body: preview }
-        : { title: senderName, body: preview };
-
       let sent = 0;
       const stale = [];
       for (const token of tokens) {
@@ -85,17 +84,16 @@ export default {
           body: JSON.stringify({
             message: {
               token,
-              notification,
               data: {
                 type: kind,
-                senderId: senderUid,
+                senderId: senderUserId,
                 senderName,
                 avatarUrl: avatar,
                 preview,
                 messageId: kind === "message" ? documentId : "",
                 callId: kind === "call" ? documentId : ""
               },
-              android: { priority: "HIGH", ttl: "60s", notification: { channel_id: kind === "call" ? "duotalk_incoming_call_channel" : "duotalk_messages_channel", sound: "default" } }
+              android: { priority: "HIGH", ttl: "60s" }
             }
           })
         });
