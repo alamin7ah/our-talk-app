@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#f5faff" id="metaThemeColor" />
-  <meta name="app-version" content="1.0.4" />
+  <meta name="app-version" content="1.0.5" />
   <title>Duo Talk</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -441,7 +441,7 @@
           <span class="smenu-ico">ⓘ</span>
           <div class="smenu-texts">
             <strong>About Duo Talk</strong>
-            <small>Version 1.0.4 • Chat, Voice &amp; Video Call</small>
+            <small>Version 1.0.5 • Chat, Voice &amp; Video Call</small>
           </div>
           <span class="cs-chevron">›</span>
         </button>
@@ -1484,7 +1484,7 @@
     })();
   </script>
 
-  <!-- 2. SYSTEM GALLERY PERMISSION, PCM VOICE, SENT/DELIVERED/SEEN TICKS, CALL CARD & WEBRTC MODULE -->
+  <!-- 2. SYSTEM GALLERY PERMISSION, PCM VOICE, SENT/DELIVERED/SEEN TICKS, REAL CALL & MISSED NOTIFICATIONS MODULE -->
   <script>
     (function () {
       const core = window.DuoCore;
@@ -1503,6 +1503,7 @@
       let onProfilePhotoPickedCallback = null;
       let selectedListMenuUid = "";
       const seenIncomingMsgIds = new Set();
+      const notifiedMissedCallIds = new Set();
       let initialMsgSnapshotDone = false;
 
       let pcmAudioCtx = null;
@@ -1542,12 +1543,52 @@
         ]
       };
 
-      function triggerNativeCallNotification(title, body, callId) {
+      window.DuoNativeCallAction = function (actionName, callId) {
+        if (actionName === "answer") {
+          if (incomingCallData) {
+            acceptIncomingCall();
+          } else if (callId && db) {
+            db.collection("callSessions").doc(callId).get().then((snap) => {
+              if (snap.exists) {
+                incomingCallData = { ...snap.data(), callId: snap.id };
+                acceptIncomingCall();
+              }
+            }).catch(() => {});
+          }
+        } else if (actionName === "decline") {
+          if (incomingCallData) {
+            declineIncomingCall();
+          } else if (callId && db) {
+            db.collection("callSessions").doc(callId).set({ status: "declined", endedAt: Date.now() }, { merge: true }).catch(() => {});
+            clearNativeCallNotification();
+          }
+        } else if (actionName === "redial" && callId) {
+          const cleanPeer = core.sanitizeId(callId);
+          if (cleanPeer) {
+            core.activePeerId = cleanPeer;
+            startOutgoingCall("Audio Call");
+          }
+        }
+      };
+
+      function triggerNativeCallNotification(title, body, callId, callerUid) {
+        if (localStorage.getItem("duotalk_notif_call") === "0") return;
+        const photoUrl = getUserPhotoURL(callerUid);
         try {
           if (window.MainActivity && typeof window.MainActivity.showIncomingCallNotification === "function") {
-            window.MainActivity.showIncomingCallNotification(title || "Incoming Call", body || "Duo Talk Call", callId || "");
+            window.MainActivity.showIncomingCallNotification(
+              title || "Incoming Call",
+              body || "Incoming call on Duo Talk",
+              callId || "",
+              photoUrl || ""
+            );
           } else if (window.Android && typeof window.Android.showIncomingCallNotification === "function") {
-            window.Android.showIncomingCallNotification(title || "Incoming Call", body || "Duo Talk Call", callId || "");
+            window.Android.showIncomingCallNotification(
+              title || "Incoming Call",
+              body || "Incoming call on Duo Talk",
+              callId || "",
+              photoUrl || ""
+            );
           }
         } catch {}
 
@@ -1558,16 +1599,39 @@
         } catch {}
       }
 
-      function triggerNativeMessageNotification(senderName, previewText, msgId) {
+      function triggerNativeMissedCallNotification(callerName, modeLabel, callerUid, callId) {
+        if (localStorage.getItem("duotalk_notif_call") === "0") return;
+        const isVideo = (modeLabel || "").toLowerCase().includes("video");
+        const title = callerName || "Duo Talk";
+        const body = isVideo ? "Missed Video Call • Tap to call" : "Missed Audio Call • Tap to call";
+        const photoUrl = getUserPhotoURL(callerUid);
+
+        try {
+          if (window.MainActivity && typeof window.MainActivity.showMissedCallNotification === "function") {
+            window.MainActivity.showMissedCallNotification(title, body, callerUid || "", photoUrl || "");
+          } else if (window.Android && typeof window.Android.showMissedCallNotification === "function") {
+            window.Android.showMissedCallNotification(title, body, callerUid || "", photoUrl || "");
+          }
+        } catch {}
+
+        try {
+          if ("Notification" in window && Notification.permission === "granted") {
+            new Notification(title, { body, tag: "duotalk_missed_" + (callId || Date.now()) });
+          }
+        } catch {}
+      }
+
+      function triggerNativeMessageNotification(senderName, previewText, msgId, senderUid) {
         if (localStorage.getItem("duotalk_notif_msg") === "0") return;
         const cleanTitle = senderName || "New Message";
         const cleanBody = previewText || "Sent a message";
+        const photoUrl = getUserPhotoURL(senderUid);
 
         try {
           if (window.MainActivity && typeof window.MainActivity.showMessageNotification === "function") {
-            window.MainActivity.showMessageNotification(cleanTitle, cleanBody, msgId || "");
+            window.MainActivity.showMessageNotification(cleanTitle, cleanBody, msgId || "", photoUrl || "");
           } else if (window.Android && typeof window.Android.showMessageNotification === "function") {
-            window.Android.showMessageNotification(cleanTitle, cleanBody, msgId || "");
+            window.Android.showMessageNotification(cleanTitle, cleanBody, msgId || "", photoUrl || "");
           }
         } catch {}
 
@@ -1600,7 +1664,8 @@
         triggerNativeCallNotification(
           `${callerName} • ${incomingCallData.mode || "Incoming Call"}`,
           "Swipe down or tap Duo Talk to Answer or Decline",
-          incomingCallData.callId || ""
+          incomingCallData.callId || "",
+          incomingCallData.callerId || ""
         );
       }
 
@@ -3094,7 +3159,7 @@
           bodyEl.innerHTML = `<div class="panel-card"><strong>Support</strong><p class="panel-muted" style="margin-top:6px;">Need help with User ID, chat, or calling? Contact Duo Talk Support.</p></div>`;
         } else {
           titleEl.textContent = "About Duo Talk";
-          bodyEl.innerHTML = `<div class="panel-card"><strong>Duo Talk</strong><p class="panel-muted" style="margin-top:6px;">Version 1.0.4 • Chat, Voice Call &amp; Video Call</p></div>`;
+          bodyEl.innerHTML = `<div class="panel-card"><strong>Duo Talk</strong><p class="panel-muted" style="margin-top:6px;">Version 1.0.5 • Chat, Voice Call &amp; Video Call</p></div>`;
         }
 
         $("settingsDetailPage").classList.remove("hidden");
@@ -4083,13 +4148,19 @@
           if (typeof unsubscribeIncomingCalls === "function") unsubscribeIncomingCalls();
           unsubscribeIncomingCalls = db.collection("callSessions")
             .where("receiverId", "==", core.currentUserId)
-            .where("status", "==", "ringing")
             .onSnapshot((snap) => {
               let foundIncoming = null;
               snap.forEach((doc) => {
                 const d = doc.data() || {};
-                if (Date.now() - (d.createdAt || 0) < 90000) {
-                  foundIncoming = { ...d, callId: d.callId || doc.id };
+                const cid = d.callId || doc.id;
+                if (d.status === "ringing" && Date.now() - (d.createdAt || 0) < 90000) {
+                  foundIncoming = { ...d, callId: cid };
+                } else if ((d.status === "declined" || d.status === "ended") && Date.now() - (d.createdAt || 0) < 90000) {
+                  if (!notifiedMissedCallIds.has(cid)) {
+                    notifiedMissedCallIds.add(cid);
+                    const callerName = getUserDisplayName(d.callerId);
+                    triggerNativeMissedCallNotification(callerName, d.mode || "Audio Call", d.callerId || "", cid);
+                  }
                 }
               });
               if (foundIncoming && !isCallConnected && $("callScreen").classList.contains("hidden")) {
@@ -4112,8 +4183,9 @@
                 }
                 triggerNativeCallNotification(
                   `${callerName} • ${foundIncoming.mode || "Incoming Call"}`,
-                  "Swipe up to panel or tap Duo Talk to answer",
-                  foundIncoming.callId || ""
+                  "Swipe up to panel or tap Answer / Decline",
+                  foundIncoming.callId || "",
+                  foundIncoming.callerId || ""
                 );
               } else if (!foundIncoming) {
                 incomingCallData = null;
@@ -4174,7 +4246,7 @@
                   else if (m.kind === "photo") preview = "📷 Photo";
                   else if (m.kind === "video") preview = "🎥 Video";
                   else if (m.kind === "sticker") preview = m.text || "😊";
-                  triggerNativeMessageNotification(senderName, preview, mid);
+                  triggerNativeMessageNotification(senderName, preview, mid, senderUid);
                 }
               }
             });
@@ -4184,4 +4256,4 @@
     })();
   </script>
 </body>
-                </html>
+              </html>
