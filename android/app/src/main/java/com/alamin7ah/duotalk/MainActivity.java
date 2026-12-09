@@ -18,6 +18,8 @@ import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Base64;
 import android.view.View;
 import android.view.Window;
@@ -32,6 +34,8 @@ import androidx.core.content.ContextCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
+import com.google.firebase.messaging.FirebaseMessaging;
+import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -47,6 +51,8 @@ public class MainActivity extends BridgeActivity {
     private static final String ACTION_CALL_ANSWER = "com.alamin7ah.duotalk.ACTION_CALL_ANSWER";
     private static final String ACTION_CALL_DECLINE = "com.alamin7ah.duotalk.ACTION_CALL_DECLINE";
     private static final String ACTION_CALL_REDIAL = "com.alamin7ah.duotalk.ACTION_CALL_REDIAL";
+    private static final String ACTION_PUSH_ANSWER = "com.alamin7ah.duotalk.PUSH_ANSWER";
+    private static final String ACTION_PUSH_DECLINE = "com.alamin7ah.duotalk.PUSH_DECLINE";
     private static final int CALL_NOTIFICATION_ID = 9001;
     private static final int MSG_NOTIFICATION_ID = 9002;
     private static final int MISSED_CALL_NOTIFICATION_ID = 9003;
@@ -83,10 +89,8 @@ public class MainActivity extends BridgeActivity {
             if (this.bridge != null && this.bridge.getWebView() != null) {
                 String safeAction = action != null ? action.replace("'", "") : "";
                 String safeParam = param != null ? param.replace("'", "") : "";
-                this.bridge.getWebView().evaluateJavascript(
-                        "if(typeof window.DuoNativeCallAction==='function'){window.DuoNativeCallAction('" + safeAction + "','" + safeParam + "');}",
-                        null
-                );
+                String js = "(function(){var n=0;var t=setInterval(function(){if(typeof window.DuoNativeCallAction==='function'){clearInterval(t);window.DuoNativeCallAction('" + safeAction + "','" + safeParam + "');}else if(++n>24){clearInterval(t);}},500);})();";
+                this.bridge.getWebView().evaluateJavascript(js, null);
             }
         });
     }
@@ -131,6 +135,41 @@ public class MainActivity extends BridgeActivity {
                 }
             });
         }
+        handlePushAction(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handlePushAction(intent);
+    }
+
+    private void handlePushAction(Intent intent) {
+        if (intent == null) return;
+        String action = intent.getAction();
+        String callId = intent.getStringExtra("callId");
+        if (ACTION_PUSH_ANSWER.equals(action)) {
+            new Handler(Looper.getMainLooper()).postDelayed(() -> dispatchJsCallAction("answer", callId == null ? "" : callId), 900);
+        } else if (ACTION_PUSH_DECLINE.equals(action)) {
+            new Handler(Looper.getMainLooper()).postDelayed(() -> dispatchJsCallAction("decline", callId == null ? "" : callId), 900);
+        }
+    }
+
+    @JavascriptInterface
+    public void registerFcmToken() {
+        try {
+            FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
+                if (!task.isSuccessful() || task.getResult() == null) return;
+                final String token = task.getResult();
+                runOnUiThread(() -> {
+                    if (this.bridge != null && this.bridge.getWebView() != null) {
+                        String js = "if(window.DuoTalkOnFcmToken){window.DuoTalkOnFcmToken(" + JSONObject.quote(token) + ");}";
+                        this.bridge.getWebView().evaluateJavascript(js, null);
+                    }
+                });
+            });
+        } catch (Exception ignored) { }
     }
 
     private void registerCallActionReceiver() {
