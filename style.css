@@ -1,4 +1,4 @@
-/* Duo Talk Version: 1.0.1 */
+/* Duo Talk Version: 1.0.2 */
 :root {
   --bg-top: #f5faff;
   --bg-mid: #eef6ff;
@@ -376,6 +376,89 @@ body.dark-mode .corner-shadow {
 .messenger-call-log-pill small { font-size: 10.5px; opacity: 0.72; }
 .call-log-badge.missed { color: #ef4444; }
 .call-log-badge.ok { color: #0b74ff; }
+
+.incoming-call-banner {
+  position: fixed;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  left: 12px;
+  right: 12px;
+  z-index: 115;
+}
+
+.incoming-call-card {
+  background: var(--surface);
+  border: 1.5px solid #0b74ff;
+  border-radius: 22px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 14px 32px rgba(11, 116, 255, 0.25);
+}
+
+.incoming-call-av {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #18c8ff, #0b74ff);
+  color: #fff;
+  font-weight: 800;
+  font-size: 18px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.incoming-call-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.incoming-call-meta strong { font-size: 15px; color: var(--text-main); }
+.incoming-call-meta small { font-size: 12px; color: var(--text-muted); }
+
+.incoming-call-btns { display: flex; align-items: center; gap: 8px; }
+.inc-call-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: none;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.inc-call-btn.accept { background: #16a34a; }
+.inc-call-btn.decline { background: #ef4444; }
+
+.call-video-stage {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 340px;
+  height: 210px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #0b1322;
+  border: 1.5px solid var(--border-soft);
+}
+.remote-call-video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.local-call-video {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: 82px;
+  height: 110px;
+  border-radius: 12px;
+  object-fit: cover;
+  border: 2px solid #ffffff;
+}
 
 .row-menu-dots-btn {
   width: 34px;
@@ -879,7 +962,6 @@ body.dark-mode .corner-shadow {
 .voice-timer-txt { font-size: 13.5px; font-weight: 700; color: #ffffff; }
 .voice-send-arrow { border: none; background: transparent; color: #2f5df5; font-size: 21px; cursor: pointer; padding: 4px 6px; }
 
-/* Lowered messaging bar with minimal bottom gap */
 .bar-2101-wrap { position: relative; z-index: 2; padding: 3px 10px calc(5px + env(safe-area-inset-bottom, 0px)); }
 .bar-2101-pill { display: flex; align-items: center; gap: 5px; padding: 5px 6px 5px 9px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border-soft); box-shadow: 0 8px 22px rgba(15, 76, 168, 0.1); }
 .ico-2101-btn { width: 33px; height: 34px; border: none; background: transparent; color: #0b74ff; display: grid; place-items: center; cursor: pointer; flex-shrink: 0; }
