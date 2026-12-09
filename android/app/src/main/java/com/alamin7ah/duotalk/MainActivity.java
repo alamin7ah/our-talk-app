@@ -187,7 +187,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
-    protected void onDestroy() {
+    public void onDestroy() {
         if (callActionReceiverRegistered) {
             try {
                 unregisterReceiver(callActionReceiver);
