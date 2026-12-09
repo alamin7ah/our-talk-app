@@ -56,7 +56,7 @@ jobs:
             npx cap add android
             if [ -d "/tmp/duotalk-native-backup/duotalk-java" ]; then
               mkdir -p android/app/src/main/java/com/alamin7ah
-              cp -R /tmp/duotalk-native-backup/duotalk-java android/app/src/main/java/com/alamin7ah/duotalk
+              cp -R /tmp/duotalk-native-backup/duotalk-java/. android/app/src/main/java/com/alamin7ah/duotalk/
             elif [ -f "/tmp/duotalk-native-backup/MainActivity.java" ]; then
               mkdir -p android/app/src/main/java/com/alamin7ah/duotalk
               cp /tmp/duotalk-native-backup/MainActivity.java android/app/src/main/java/com/alamin7ah/duotalk/MainActivity.java
