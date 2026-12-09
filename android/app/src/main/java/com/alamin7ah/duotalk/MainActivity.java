@@ -41,7 +41,9 @@ public class MainActivity extends BridgeActivity {
     private static final int REQ_PHOTOS_PERM = 2003;
     private static final int REQ_CALL_PERM = 2004;
     private static final String CALL_CHANNEL_ID = "duotalk_incoming_call_channel";
+    private static final String MISSED_CALL_CHANNEL_ID = "duotalk_missed_call_channel";
     private static final String MSG_CHANNEL_ID = "duotalk_messages_channel";
+    private static final String GROUP_CHANNEL_ID = "duotalk_group_alerts_channel";
     private static final String ACTION_CALL_ANSWER = "com.alamin7ah.duotalk.ACTION_CALL_ANSWER";
     private static final String ACTION_CALL_DECLINE = "com.alamin7ah.duotalk.ACTION_CALL_DECLINE";
     private static final String ACTION_CALL_REDIAL = "com.alamin7ah.duotalk.ACTION_CALL_REDIAL";
@@ -110,7 +112,7 @@ public class MainActivity extends BridgeActivity {
         controller.setAppearanceLightNavigationBars(true);
 
         registerCallActionReceiver();
-        createNotificationChannels();
+        ensureSystemChannelsRegistered();
 
         if (this.bridge != null && this.bridge.getWebView() != null) {
             this.bridge.getWebView().addJavascriptInterface(this, "MainActivity");
@@ -157,7 +159,8 @@ public class MainActivity extends BridgeActivity {
         super.onDestroy();
     }
 
-    private void createNotificationChannels() {
+    @JavascriptInterface
+    public void ensureSystemChannelsRegistered() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationManager manager = getSystemService(NotificationManager.class);
             if (manager == null) return;
@@ -170,10 +173,10 @@ public class MainActivity extends BridgeActivity {
 
             NotificationChannel callChannel = new NotificationChannel(
                     CALL_CHANNEL_ID,
-                    "Incoming Calls",
+                    "Call notifications",
                     NotificationManager.IMPORTANCE_HIGH
             );
-            callChannel.setDescription("Incoming audio and video call alerts");
+            callChannel.setDescription("Incoming audio and video call notifications");
             callChannel.enableVibration(true);
             callChannel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             if (ringtoneUri != null) {
@@ -181,10 +184,20 @@ public class MainActivity extends BridgeActivity {
             }
             manager.createNotificationChannel(callChannel);
 
+            NotificationChannel missedChannel = new NotificationChannel(
+                    MISSED_CALL_CHANNEL_ID,
+                    "Missed call alerts",
+                    NotificationManager.IMPORTANCE_HIGH
+            );
+            missedChannel.setDescription("Missed call alerts with quick redial");
+            missedChannel.enableVibration(true);
+            missedChannel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            manager.createNotificationChannel(missedChannel);
+
             Uri msgSoundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
             NotificationChannel msgChannel = new NotificationChannel(
                     MSG_CHANNEL_ID,
-                    "Messages",
+                    "Message notifications",
                     NotificationManager.IMPORTANCE_HIGH
             );
             msgChannel.setDescription("Incoming chat message notifications");
@@ -194,6 +207,15 @@ public class MainActivity extends BridgeActivity {
                 msgChannel.setSound(msgSoundUri, Notification.AUDIO_ATTRIBUTES_DEFAULT);
             }
             manager.createNotificationChannel(msgChannel);
+
+            NotificationChannel groupChannel = new NotificationChannel(
+                    GROUP_CHANNEL_ID,
+                    "Group & system notifications",
+                    NotificationManager.IMPORTANCE_DEFAULT
+            );
+            groupChannel.setDescription("Group updates and system alerts");
+            groupChannel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            manager.createNotificationChannel(groupChannel);
         }
     }
 
@@ -213,6 +235,7 @@ public class MainActivity extends BridgeActivity {
     @JavascriptInterface
     public void requestNotificationPermissionIfNeeded() {
         runOnUiThread(() -> {
+            ensureSystemChannelsRegistered();
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
                         != PackageManager.PERMISSION_GRANTED) {
@@ -294,6 +317,7 @@ public class MainActivity extends BridgeActivity {
     @JavascriptInterface
     public void showIncomingCallNotification(final String title, final String message, final String callId, final String photoData) {
         runOnUiThread(() -> {
+            ensureSystemChannelsRegistered();
             Intent openIntent = new Intent(this, MainActivity.class);
             openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             openIntent.putExtra("callId", callId);
@@ -324,8 +348,8 @@ public class MainActivity extends BridgeActivity {
                     .setContentText(message != null ? message : "Incoming call on Duo Talk")
                     .setPriority(NotificationCompat.PRIORITY_MAX)
                     .setCategory(NotificationCompat.CATEGORY_CALL)
-                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                    .setDefaults(NotificationCompat.DEFAULT_ALL)
+                    .setVisibility(Notification.VISIBILITY_PUBLIC)
+                    .setDefaults(Notification.DEFAULT_ALL)
                     .setFullScreenIntent(contentPendingIntent, true)
                     .addAction(android.R.drawable.sym_call_outgoing, "Answer", answerPendingIntent)
                     .addAction(android.R.drawable.sym_call_missed, "Decline", declinePendingIntent)
@@ -347,6 +371,7 @@ public class MainActivity extends BridgeActivity {
     @JavascriptInterface
     public void showMissedCallNotification(final String title, final String message, final String peerUid, final String photoData) {
         runOnUiThread(() -> {
+            ensureSystemChannelsRegistered();
             int pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT
                     | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
 
@@ -355,13 +380,13 @@ public class MainActivity extends BridgeActivity {
             redialIntent.putExtra("peerUid", peerUid != null ? peerUid : "");
             PendingIntent redialPendingIntent = PendingIntent.getBroadcast(this, 9103, redialIntent, pendingFlags);
 
-            NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CALL_CHANNEL_ID)
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(this, MISSED_CALL_CHANNEL_ID)
                     .setSmallIcon(android.R.drawable.sym_call_missed)
                     .setContentTitle(title != null ? title : "Duo Talk")
                     .setContentText(message != null ? message : "Missed Call • Tap to call")
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
                     .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)
-                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                    .setVisibility(Notification.VISIBILITY_PUBLIC)
                     .addAction(android.R.drawable.sym_call_outgoing, "Tap to call", redialPendingIntent)
                     .setAutoCancel(true)
                     .setContentIntent(redialPendingIntent);
@@ -381,6 +406,7 @@ public class MainActivity extends BridgeActivity {
     @JavascriptInterface
     public void showMessageNotification(final String senderName, final String messageBody, final String msgId, final String photoData) {
         runOnUiThread(() -> {
+            ensureSystemChannelsRegistered();
             Intent openIntent = new Intent(this, MainActivity.class);
             openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             openIntent.putExtra("msgId", msgId);
@@ -398,8 +424,8 @@ public class MainActivity extends BridgeActivity {
                     .setContentText(messageBody != null ? messageBody : "New message")
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
                     .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                    .setDefaults(NotificationCompat.DEFAULT_ALL)
+                    .setVisibility(Notification.VISIBILITY_PUBLIC)
+                    .setDefaults(Notification.DEFAULT_ALL)
                     .setAutoCancel(true)
                     .setContentIntent(pendingIntent);
 
