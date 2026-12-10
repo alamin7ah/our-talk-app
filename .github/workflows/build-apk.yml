@@ -40,6 +40,7 @@ jobs:
               cp style.css www/
             fi
           fi
+          if [ -f "icon.png" ]; then cp icon.png www/icon.png; fi
           if [ ! -f "android/gradlew" ]; then
             mkdir -p /tmp/duotalk-native-backup
             if [ -d "android/app/src/main/java/com/alamin7ah/duotalk" ]; then
