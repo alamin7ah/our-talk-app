@@ -1298,3 +1298,27 @@ body.dark-mode .corner-shadow {
 .call-identity-block > div { font-size: 14px; }
 .call-screen > * { position: relative; z-index: 1; }
 
+.call-incoming-actions {
+  position: relative;
+  z-index: 2;
+  width: min(100%, 340px);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+  align-items: center;
+  margin-top: 8px;
+}
+.call-incoming-actions button {
+  min-height: 58px;
+  border: 0;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.1px;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+  cursor: pointer;
+}
+.call-answer-btn { background: linear-gradient(135deg, #16c784, #08a85f); }
+.call-decline-btn { background: linear-gradient(135deg, #fb5360, #e52d3b); }
+.call-incoming-actions button:active { transform: scale(0.97); }
