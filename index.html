@@ -3753,7 +3753,7 @@
         callNativeBridge("showOutgoingCallNotification", [name, `${activeCallMode}: Calling…`, activeCallRecordId, getUserPhotoURL(cleanPeer) || ""]);
 
         await prepareLocalCallMedia(isVideo);
-        callNativeBridge("startCallForegroundService", [isVideo]);
+        if (activeCallRecordId) callNativeBridge("startCallForegroundService", [isVideo]);
 
         if (db && typeof RTCPeerConnection !== "undefined") {
           const pc = attachPeerConnectionListeners(activeCallRecordId);
