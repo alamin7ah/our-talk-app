@@ -1269,6 +1269,7 @@
         setTimeout(() => {
           requestSystemNotificationIfNotAllowed();
           callNativeBridge("registerFcmToken", []);
+          callNativeBridge("requestFullScreenIntentPermissionIfNeeded", []);
         }, 280);
       }
 
