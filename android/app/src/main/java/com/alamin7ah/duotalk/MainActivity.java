@@ -489,10 +489,12 @@ public class MainActivity extends BridgeActivity {
             int pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT
                     | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
 
-            Intent redialIntent = new Intent(ACTION_CALL_REDIAL);
-            redialIntent.setPackage(getPackageName());
+            Intent redialIntent = new Intent(this, MainActivity.class);
+            redialIntent.setAction("com.alamin7ah.duotalk.PUSH_REDIAL");
+            redialIntent.setData(Uri.parse("duotalk://call/redial/" + (peerUid != null ? peerUid : "")));
+            redialIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             redialIntent.putExtra("peerUid", peerUid != null ? peerUid : "");
-            PendingIntent redialPendingIntent = PendingIntent.getBroadcast(this, 9103, redialIntent, pendingFlags);
+            PendingIntent redialPendingIntent = PendingIntent.getActivity(this, 9105, redialIntent, pendingFlags);
 
             Intent openCallsIntent = new Intent(this, MainActivity.class);
             openCallsIntent.setAction("com.alamin7ah.duotalk.PUSH_OPEN_CALLS");
