@@ -1610,6 +1610,29 @@
         }
       }
 
+      const DUO_PUSH_ENDPOINT = "https://duotalk-notifications.alamin-7ah.workers.dev/notify";
+
+      async function sendDuoPush(kind, documentId) {
+        try {
+          if (!auth || !auth.currentUser || !documentId) return;
+          const idToken = await auth.currentUser.getIdToken();
+          const response = await fetch(DUO_PUSH_ENDPOINT, {
+            method: "POST",
+            headers: {
+              "Authorization": "Bearer " + idToken,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ kind, documentId })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok || !result.sent) {
+            console.warn("Duo Talk push gateway response:", response.status, result);
+          }
+        } catch (err) {
+          console.warn("Duo Talk push send warning:", err);
+        }
+      }
+
       function triggerNativeMessageNotification(senderName, previewText, msgId, senderUid) {
         if (localStorage.getItem("duotalk_notif_msg") === "0") return;
         const cleanTitle = senderName || "New Message";
@@ -2764,6 +2787,7 @@
             const firestorePayload = { ...payload };
             delete firestorePayload.audioBlobUrl;
             await db.collection("messages").doc(msgId).set(firestorePayload);
+            sendDuoPush("message", msgId);
             payload.docId = msgId;
             saveLocalMessages(rk, next);
           } catch (err) {
@@ -3636,6 +3660,7 @@
               offer: { type: offer.type, sdp: offer.sdp },
               createdAt: Date.now()
             });
+            sendDuoPush("call", activeCallRecordId);
             listenToCallSession(activeCallRecordId);
           } catch {}
         }
