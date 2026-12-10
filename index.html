@@ -1235,6 +1235,9 @@
 
         window.DuoCore.currentUserId = uid;
         window.DuoCore.currentUserName = fullName;
+        if (typeof window.DuoTalkSavePendingFcmToken === "function") {
+          window.DuoTalkSavePendingFcmToken();
+        }
         startRealTimePresenceWatcher();
 
         try {
@@ -1267,15 +1270,29 @@
         }, 280);
       }
 
-      window.DuoTalkOnFcmToken = async function (token) {
+      window.__duoPendingFcmToken = "";
+
+      window.DuoTalkSavePendingFcmToken = async function () {
+        const token = window.__duoPendingFcmToken;
+        const uid = window.DuoCore && window.DuoCore.currentUserId;
+        if (!token || !db || !uid || !firebase.firestore.FieldValue) return false;
         try {
-          if (!token || !db || !window.DuoCore.currentUserId || !firebase.firestore.FieldValue) return;
-          await db.collection("users").doc(window.DuoCore.currentUserId).set({
+          await db.collection("users").doc(uid).set({
             fcmTokens: firebase.firestore.FieldValue.arrayUnion(token)
           }, { merge: true });
+          window.__duoPendingFcmToken = "";
+          console.log("FCM token saved for user:", uid);
+          return true;
         } catch (err) {
           console.warn("FCM token registration warning:", err);
+          return false;
         }
+      };
+
+      window.DuoTalkOnFcmToken = async function (token) {
+        if (!token) return;
+        window.__duoPendingFcmToken = token;
+        await window.DuoTalkSavePendingFcmToken();
       };
 
       window.DuoCore.openHomeWithUser = openHomeWithUser;
