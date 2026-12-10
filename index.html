@@ -3649,6 +3649,7 @@
         if (isCallConnected) return;
         clearInterval(callTimerInterval);
         isCallConnected = true;
+        clearNativeCallNotification();
         callElapsedSec = 0;
         $("callStatusLabel").textContent = formatHms(callElapsedSec);
 
