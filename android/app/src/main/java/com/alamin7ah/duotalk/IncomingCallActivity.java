@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Color;
+import android.graphics.BitmapFactory;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
@@ -13,9 +14,11 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.core.app.NotificationManagerCompat;
+import java.io.InputStream;
 
 public class IncomingCallActivity extends Activity {
     public static final String ACTION_CALL_CANCELLED = "com.alamin7ah.duotalk.CALL_CANCELLED";
@@ -50,13 +53,14 @@ public class IncomingCallActivity extends Activity {
         root.setPadding(dp(28), dp(36), dp(28), dp(36));
         root.setBackgroundColor(Color.rgb(9, 18, 34));
 
-        TextView brand = new TextView(this);
-        brand.setText("DUO TALK");
-        brand.setTextColor(Color.rgb(95, 174, 255));
-        brand.setTextSize(15);
-        brand.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        brand.setGravity(Gravity.CENTER);
-        root.addView(brand, new LinearLayout.LayoutParams(-1, dp(36)));
+        ImageView brandLogo = new ImageView(this);
+        try (InputStream logoStream = getAssets().open("public/icon.png")) {
+            brandLogo.setImageBitmap(BitmapFactory.decodeStream(logoStream));
+        } catch (Exception ignored) { }
+        brandLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams brandLogoParams = new LinearLayout.LayoutParams(dp(92), dp(92));
+        brandLogoParams.gravity = Gravity.CENTER;
+        root.addView(brandLogo, brandLogoParams);
 
         TextView title = new TextView(this);
         title.setText(callerTitle);
