@@ -13,16 +13,16 @@
 }
 
 body.dark-mode {
-  --bg-top: #0b1322;
-  --bg-mid: #0e182b;
-  --bg-bot: #111e36;
-  --surface: rgba(19, 31, 52, 0.97);
-  --surface-soft: rgba(24, 39, 65, 0.96);
-  --header-bar-bg: #0b1322;
+  --bg-top: #000000;
+  --bg-mid: #000000;
+  --bg-bot: #000000;
+  --surface: rgba(0, 0, 0, 0.97);
+  --surface-soft: rgba(8, 8, 8, 0.96);
+  --header-bar-bg: #000000;
   --text-main: #f1f5f9;
   --text-muted: #94a3b8;
   --border-soft: rgba(148, 163, 184, 0.16);
-  --shadow-glow: rgba(37, 150, 255, 0.78);
+  --shadow-glow: rgba(0, 0, 0, 0);
 }
 
 * {
