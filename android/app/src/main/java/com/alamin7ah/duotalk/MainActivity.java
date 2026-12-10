@@ -489,7 +489,6 @@ public class MainActivity extends BridgeActivity {
             replyIntent.putExtra(DuoTalkNotificationActionReceiver.EXTRA_PEER_UID, senderUid);
             int replyFlags = PendingIntent.FLAG_UPDATE_CURRENT;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) replyFlags |= PendingIntent.FLAG_MUTABLE;
-            else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) replyFlags |= PendingIntent.FLAG_IMMUTABLE;
             PendingIntent replyPending = PendingIntent.getBroadcast(this, (msgId == null ? 0 : msgId.hashCode()) ^ 0x51A7, replyIntent, replyFlags);
             androidx.core.app.RemoteInput remoteInput = new androidx.core.app.RemoteInput.Builder(DuoTalkNotificationActionReceiver.EXTRA_REPLY)
                     .setLabel("Type a reply…").build();
