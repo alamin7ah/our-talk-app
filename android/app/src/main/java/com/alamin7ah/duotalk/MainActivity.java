@@ -604,6 +604,12 @@ public class MainActivity extends BridgeActivity {
     }
 
     private boolean hasProfilePhotoPermission() {
+        if (Build.VERSION.SDK_INT >= 34) {
+            return ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES)
+                    == PackageManager.PERMISSION_GRANTED
+                    || ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+                    == PackageManager.PERMISSION_GRANTED;
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             return ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES)
                     == PackageManager.PERMISSION_GRANTED;
@@ -614,17 +620,17 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void requestProfilePhotoPermissionThenOpen() {
-        if (hasProfilePhotoPermission()) {
-            launchProfileGallery();
-            return;
-        }
-        String permission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                ? Manifest.permission.READ_MEDIA_IMAGES : Manifest.permission.READ_EXTERNAL_STORAGE;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            ActivityCompat.requestPermissions(this, new String[]{permission}, REQ_PROFILE_PHOTO);
-        } else {
-            launchProfileGallery();
-        }
+        if (hasProfilePhotoPermission()) { launchProfileGallery(); return; }
+        if (Build.VERSION.SDK_INT >= 34) {
+            ActivityCompat.requestPermissions(this, new String[]{
+                    Manifest.permission.READ_MEDIA_IMAGES,
+                    Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+            }, REQ_PROFILE_PHOTO);
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.READ_MEDIA_IMAGES}, REQ_PROFILE_PHOTO);
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, REQ_PROFILE_PHOTO);
+        } else { launchProfileGallery(); }
     }
 
     private void launchProfileGallery() {
