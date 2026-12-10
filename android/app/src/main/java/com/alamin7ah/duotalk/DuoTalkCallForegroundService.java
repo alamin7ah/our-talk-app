@@ -58,7 +58,7 @@ public class DuoTalkCallForegroundService extends Service {
         } else {
             startForeground(NOTIFICATION_ID, notification);
         }
-        return START_STICKY;
+        return START_NOT_STICKY;
     }
 
     @Override
