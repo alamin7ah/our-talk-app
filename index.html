@@ -4235,7 +4235,7 @@
                 mergeRealtimeMessages(rk, [{ ...m, ...statusPatch, id: mid, docId: ch.doc.id }]);
                 renderChatListUI();
 
-                if (!activeRoomOpen && now - (m.createdAt || 0) < 60000) {
+                if (!activeRoomOpen && now - (m.createdAt || 0) < 60000 && document.visibilityState === "visible") {
                   let preview = m.text || "New message";
                   if (m.kind === "voice") preview = `🎤 Voice message (${m.duration || "0:01"})`;
                   else if (m.kind === "photo") preview = "📷 Photo";
