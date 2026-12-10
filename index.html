@@ -1227,6 +1227,7 @@
           window.DuoRenderCallHistory();
         }
       }
+      window.DuoOpenCallsTab = function () { switchTab("viewCalls"); };
 
       function openHomeWithUser(profile) {
         const uid = sanitizeId((profile && profile.userId) || "alamin_7ah");
@@ -1601,6 +1602,16 @@
             core.activePeerId = cleanPeer;
             startOutgoingCall("Audio Call");
           }
+        } else if (actionName === "openCalls") {
+          clearNativeCallNotification();
+          if (typeof window.DuoOpenCallsTab === "function") window.DuoOpenCallsTab();
+        } else if (actionName === "open" && callId && db) {
+          db.collection("callSessions").doc(callId).get().then((snap) => {
+            if (!snap.exists) return;
+            const data = snap.data() || {};
+            if (data.status !== "ringing") { clearNativeCallNotification(); return; }
+            incomingCallData = { ...data, callId: snap.id };
+          }).catch(() => {});
         }
       };
 
@@ -3819,6 +3830,9 @@
             status: "ended",
             endedAt: Date.now()
           }, { merge: true }).catch(() => {});
+          if (isOutgoingCall && !isCallConnected) {
+            await sendDuoPush("call_cancel", activeCallRecordId);
+          }
         }
 
         if (activeCallRecordId && activeCallPeerId) {
@@ -4160,14 +4174,16 @@
                 }
                 incomingCallData = foundIncoming;
                 const callerName = getUserDisplayName(foundIncoming.callerId);
-                triggerNativeCallNotification(
-                  `${callerName} • ${foundIncoming.mode || "Incoming Call"}`,
-                  "Answer or Decline incoming call on Duo Talk",
-                  foundIncoming.callId || "",
-                  foundIncoming.callerId || ""
-                );
                 if (!notifiedIncomingCallIds.has(foundIncoming.callId)) {
                   notifiedIncomingCallIds.add(foundIncoming.callId);
+                  if (document.visibilityState !== "visible") {
+                    triggerNativeCallNotification(
+                      callerName + " • " + (foundIncoming.mode || "Incoming Call"),
+                      "",
+                      foundIncoming.callId || "",
+                      foundIncoming.callerId || ""
+                    );
+                  }
                 }
               } else if (!foundIncoming) {
                 incomingCallData = null;
