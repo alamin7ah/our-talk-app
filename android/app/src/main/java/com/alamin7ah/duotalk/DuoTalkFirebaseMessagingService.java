@@ -4,7 +4,7 @@ import android.app.ActivityManager;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
-import android.app.RemoteInput;
+import androidx.core.app.RemoteInput;
 import android.media.AudioAttributes;
 import android.media.RingtoneManager;
 import android.content.Context;
