@@ -1272,27 +1272,48 @@
 
       window.__duoPendingFcmToken = "";
 
+      window.__duoFcmSavePromise = null;
+
       window.DuoTalkSavePendingFcmToken = async function () {
-        const token = window.__duoPendingFcmToken;
-        const uid = window.DuoCore && window.DuoCore.currentUserId;
-        if (!token || !db || !uid || !firebase.firestore.FieldValue) return false;
-        try {
-          await db.collection("users").doc(uid).set({
-            fcmTokens: firebase.firestore.FieldValue.arrayUnion(token)
-          }, { merge: true });
-          window.__duoPendingFcmToken = "";
-          console.log("FCM token saved for user:", uid);
-          return true;
-        } catch (err) {
-          console.warn("FCM token registration warning:", err);
+        if (window.__duoFcmSavePromise) return window.__duoFcmSavePromise;
+        window.__duoFcmSavePromise = (async () => {
+          for (let attempt = 0; attempt < 24; attempt++) {
+            const token = window.__duoPendingFcmToken;
+            const uid = window.DuoCore && window.DuoCore.currentUserId;
+            const firestoreReady = typeof firebase !== "undefined" &&
+              firebase.firestore && firebase.firestore.FieldValue;
+            if (token && db && uid && firestoreReady) {
+              try {
+                await db.collection("users").doc(uid).set({
+                  fcmTokens: firebase.firestore.FieldValue.arrayUnion(token)
+                }, { merge: true });
+                if (window.__duoPendingFcmToken === token) window.__duoPendingFcmToken = "";
+                console.log("FCM token saved to Firestore for user:", uid);
+                return true;
+              } catch (err) {
+                console.warn("FCM token Firestore save attempt failed:", attempt + 1, err);
+              }
+            }
+            await new Promise(resolve => setTimeout(resolve, 1000));
+          }
+          console.warn("FCM token save timed out", {
+            hasToken: Boolean(window.__duoPendingFcmToken),
+            hasDb: Boolean(db),
+            userId: window.DuoCore && window.DuoCore.currentUserId
+          });
           return false;
+        })();
+        try {
+          return await window.__duoFcmSavePromise;
+        } finally {
+          window.__duoFcmSavePromise = null;
         }
       };
 
       window.DuoTalkOnFcmToken = async function (token) {
-        if (!token) return;
+        if (!token) return false;
         window.__duoPendingFcmToken = token;
-        await window.DuoTalkSavePendingFcmToken();
+        return await window.DuoTalkSavePendingFcmToken();
       };
 
       window.DuoCore.openHomeWithUser = openHomeWithUser;
