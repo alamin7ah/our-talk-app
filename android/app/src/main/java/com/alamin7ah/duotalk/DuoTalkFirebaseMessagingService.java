@@ -40,11 +40,21 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
         String title = safe(data.get("senderName"), "New message");
         String body = safe(data.get("preview"), "New message");
         String senderUid = safe(data.get("senderId"), "");
-        Bitmap avatar = downloadAvatar(data.get("avatarUrl"));
+        String avatarUrl = data.get("avatarUrl");
+        String callId = safe(data.get("callId"), "");
+        String messageId = safe(data.get("messageId"), "");
         if ("call".equals(type)) {
-            showCall(title, body, safe(data.get("callId"), ""), avatar);
+            showCall(title, body, callId, null);
         } else if ("message".equals(type)) {
-            showMessage(title, body, safe(data.get("messageId"), ""), senderUid, avatar);
+            showMessage(title, body, messageId, senderUid, null);
+        }
+        if (avatarUrl != null && avatarUrl.startsWith("https://")) {
+            new Thread(() -> {
+                Bitmap avatar = downloadAvatar(avatarUrl);
+                if (avatar == null) return;
+                if ("call".equals(type)) showCall(title, body, callId, avatar);
+                else if ("message".equals(type)) showMessage(title, body, messageId, senderUid, avatar);
+            }).start();
         }
     }
 
@@ -114,6 +124,7 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
                 .setWhen(System.currentTimeMillis())
                 .setShowWhen(true)
                 .setOngoing(true)
+                .setOnlyAlertOnce(true)
                 .setAutoCancel(false)
                 .addAction(android.R.drawable.sym_call_outgoing, "Answer", answerPending)
                 .addAction(android.R.drawable.sym_call_missed, "Decline", declinePending)
@@ -160,6 +171,7 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setWhen(System.currentTimeMillis())
                 .setShowWhen(true)
+                .setOnlyAlertOnce(true)
                 .setAutoCancel(true)
                 .setContentIntent(content)
                 .addAction(replyAction);
