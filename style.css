@@ -1275,3 +1275,11 @@ button, .bnav-item, .story-slot, .chat-thread-card, .icon-btn {
   -webkit-user-select: none;
   user-select: none;
 }
+
+
+/* Disable Android long-press text selection and native Copy/Cut/Select-all callouts. */
+*, *::before, *::after {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+}
