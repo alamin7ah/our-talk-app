@@ -72,6 +72,7 @@
           </button>
         </div>
 
+        <div id="loginErrorMessage" class="login-error-inline" role="alert" aria-live="polite"></div>
         <button type="button" class="gradient-pill-btn login-submit" id="loginBtn">Login</button>
       </div>
 
@@ -433,9 +434,6 @@
       <button type="button" class="sheet-action-btn cancel" id="listMenuCancelBtn">Cancel</button>
     </div>
   </div>
-
-  <!-- HIDDEN GALLERY INPUT FOR PROFILE PHOTO -->
-  <input type="file" id="profilePhotoFileInput" accept="image/*" class="hidden" />
 
   <!-- SEARCH USER ID OVERLAY -->
   <section id="searchUserOverlay" class="sub-overlay hidden">
@@ -1338,13 +1336,22 @@
         });
       }
 
+      const loginError = (message) => {
+        const node = $("loginErrorMessage");
+        if (node) node.textContent = message || "";
+      };
+      ["loginUserInput", "loginPassInput"].forEach((id) => {
+        const field = $(id);
+        if (field) field.addEventListener("input", () => loginError(""));
+      });
+
       if ($("loginBtn")) {
         $("loginBtn").addEventListener("click", async () => {
+          loginError("");
           const rawId = ($("loginUserInput") && $("loginUserInput").value || "").trim();
           const pw = ($("loginPassInput") && $("loginPassInput").value) || "";
-          if (!rawId || pw.length < 6) {
-            return window.DuoCore.showToast("Enter User ID/Email and password (min 6 chars)");
-          }
+          if (!rawId) return loginError("Wrong UserID");
+          if (!pw || pw.length < 6) return loginError("Wrong Password");
 
           if (!auth || !db) {
             const fallbackId = sanitizeId(rawId.split("@")[0] || "alamin_7ah");
@@ -1358,7 +1365,7 @@
               const cleanId = sanitizeId(rawId);
               const snap = await db.collection("users").doc(cleanId).get();
               if (!snap.exists || !snap.data().email) {
-                return window.DuoCore.showToast("User ID not found");
+                return loginError("Wrong UserID");
               }
               email = snap.data().email.toLowerCase();
               resolvedId = cleanId;
@@ -1373,7 +1380,14 @@
             if (!q.empty) profile = q.docs[0].data();
             openHomeWithUser(profile);
           } catch (err) {
-            window.DuoCore.showToast((err && err.message) || "Login failed");
+            const code = err && err.code;
+            if (code === "auth/user-not-found" || code === "auth/invalid-email" || code === "auth/user-disabled") {
+              loginError("Wrong UserID");
+            } else if (code === "auth/wrong-password" || code === "auth/invalid-credential" || code === "auth/invalid-login-credentials") {
+              loginError("Wrong Password");
+            } else {
+              window.DuoCore.showToast((err && err.message) || "Login failed");
+            }
           }
         });
       }
@@ -1881,26 +1895,22 @@
       }
 
       function triggerGalleryPhotoForProfile(cb) {
-        core.requestSystemPhotosIfNotAllowed();
         onProfilePhotoPickedCallback = cb;
-        const inp = $("profilePhotoFileInput");
-        if (inp) {
-          inp.value = "";
-          inp.click();
+        if (window.DuoNative && typeof window.DuoNative.pickProfilePhoto === "function") {
+          window.DuoNative.pickProfilePhoto();
+        } else {
+          window.DuoCore.showToast("Gallery is unavailable");
         }
       }
 
-      if ($("profilePhotoFileInput")) {
-        $("profilePhotoFileInput").addEventListener("change", async (e) => {
-          const file = e.target.files && e.target.files[0];
-          if (!file) return;
-          const compressed = await compressImageToDataUrl(file, 360, 0.78);
-          if (compressed && typeof onProfilePhotoPickedCallback === "function") {
-            onProfilePhotoPickedCallback(compressed);
-          }
-          e.target.value = "";
-        });
-      }
+      window.DuoNativeProfilePhotoPicked = (dataUrl) => {
+        if (dataUrl && typeof onProfilePhotoPickedCallback === "function") {
+          onProfilePhotoPickedCallback(dataUrl);
+        }
+      };
+      window.DuoNativeProfilePhotoError = () => {
+        window.DuoCore.showToast("Unable to open Gallery");
+      };
 
       function syncMyHeaderProfileUI() {
         const name = getUserDisplayName(core.currentUserId);
@@ -4288,24 +4298,22 @@
         refreshPresenceLabels();
       };
 
-      // Pull down at the top of a main tab to refresh cached Firestore data.
+      // Pull down inside the chat list, only when its scroll container is at the top.
       (function installPullToRefresh() {
         const shell = $("mainAppShell");
         if (!shell || shell.dataset.pullRefreshReady === "1") return;
         shell.dataset.pullRefreshReady = "1";
         const indicator = document.createElement("div");
         indicator.className = "duo-pull-refresh";
-        indicator.innerHTML = '<span class="duo-pull-spinner"></span><span class="duo-pull-label">Pull to refresh</span>';
+        indicator.innerHTML = '<span class="duo-pull-spinner" aria-hidden="true"></span>';
         shell.appendChild(indicator);
         let startY = 0, startX = 0, tracking = false, refreshing = false;
         const threshold = 76;
-        const label = (value) => { indicator.querySelector(".duo-pull-label").textContent = value; };
 
         async function refreshData() {
           if (refreshing || !core.currentUserId || !db) return;
           refreshing = true;
           indicator.dataset.state = "loading";
-          label("Refreshing…");
           try {
             const uid = core.currentUserId;
             const [usersSnap, logsSnap, receivedSnap, sentSnap] = await Promise.all([
@@ -4343,12 +4351,10 @@
             });
             refreshPresenceLabels();
             indicator.dataset.state = "done";
-            label("Updated");
-          } catch (err) {
+                    } catch (err) {
             console.error("Duo Talk refresh failed:", err);
             indicator.dataset.state = "error";
-            label("Refresh failed");
-          } finally {
+                    } finally {
             setTimeout(() => { indicator.dataset.state = "hidden"; refreshing = false; }, 1000);
           }
         }
@@ -4357,22 +4363,32 @@
           if (refreshing || e.touches.length !== 1 ||
               !$("inboxScreen").classList.contains("hidden") ||
               !$("callScreen").classList.contains("hidden")) return;
-          const t = e.target;
-          if (t && t.closest && t.closest("input,textarea,select,[contenteditable='true']")) return;
-          const panel = shell.querySelector(".tab-panel.active");
-          if ((panel && panel.scrollTop > 0) || window.scrollY > 0) return;
+          const target = e.target;
+          if (!target || !target.closest || !target.closest("#homeChatsList")) return;
+          if (target.closest("input,textarea,select,[contenteditable='true']")) return;
+          let node = target, foundScrollParent = false, atTop = true;
+          while (node && node !== shell) {
+            const style = window.getComputedStyle(node);
+            const scrollable = /(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1;
+            if (scrollable) {
+              foundScrollParent = true;
+              if (node.scrollTop > 0) atTop = false;
+              break;
+            }
+            node = node.parentElement;
+          }
+          const panel = target.closest(".tab-panel");
+          if (!foundScrollParent && panel && panel.scrollTop > 0) atTop = false;
+          if (!atTop || window.scrollY > 0) return;
           startY = e.touches[0].clientY;
           startX = e.touches[0].clientX;
-          tracking = startY < 150;
+          tracking = true;
         }, { passive: true });
         shell.addEventListener("touchmove", (e) => {
           if (!tracking || refreshing || e.touches.length !== 1) return;
           const dy = e.touches[0].clientY - startY, dx = e.touches[0].clientX - startX;
           if (dy <= 0 || Math.abs(dx) > Math.abs(dy)) return;
-          if (dy > 12) {
-            indicator.dataset.state = "pull";
-            label(dy >= threshold ? "Release to refresh" : "Pull to refresh");
-          }
+          if (dy > 12) indicator.dataset.state = "pull";
         }, { passive: true });
         shell.addEventListener("touchend", (e) => {
           if (!tracking) return;
