@@ -863,6 +863,7 @@
   <div id="msgActionSheet" class="modal-backdrop hidden">
     <div class="action-sheet-card">
       <div class="action-sheet-header">Message Options</div>
+      <button type="button" class="sheet-action-btn" id="sheetCopyBtn">Copy text</button>
       <button type="button" class="sheet-action-btn" id="sheetReplyBtn">Reply</button>
       <button type="button" class="sheet-action-btn" id="sheetEditBtn">Edit (within 15 min)</button>
       <button type="button" class="sheet-action-btn" id="sheetForwardBtn">Forward</button>
@@ -1179,6 +1180,9 @@
 
         if (typeof window.DuoSyncHome === "function") {
           window.DuoSyncHome();
+        }
+        if (typeof window.DuoRestoreChatList === "function") {
+          window.DuoRestoreChatList(uid);
         }
 
         if ($("authScreen")) $("authScreen").classList.add("hidden");
@@ -2404,17 +2408,94 @@
         renderStoryStrip();
       }
 
+      function saveChatListLocally() {
+        try {
+          localStorage.setItem(`duotalk_chats_${core.currentUserId}`, JSON.stringify(core.chatListIds));
+        } catch {}
+      }
+
+      function persistChatListToCloud(peerIds) {
+        if (!db || !core.currentUserId || !peerIds.length ||
+            !firebase.firestore || !firebase.firestore.FieldValue) return;
+        db.collection("users").doc(core.currentUserId).set({
+          chatList: firebase.firestore.FieldValue.arrayUnion(...peerIds)
+        }, { merge: true }).catch((err) => console.warn("Chat list sync failed:", err));
+      }
+
       function addPeerToChatList(peerId) {
         const clean = core.sanitizeId(peerId);
         if (!clean || clean === core.currentUserId) return;
-        if (!core.chatListIds.includes(clean)) {
+        const isNew = !core.chatListIds.includes(clean);
+        if (isNew) {
           core.chatListIds.push(clean);
-          try {
-            localStorage.setItem(`duotalk_chats_${core.currentUserId}`, JSON.stringify(core.chatListIds));
-          } catch {}
+          saveChatListLocally();
+          persistChatListToCloud([clean]);
         }
         renderChatListUI();
       }
+
+      let chatRestorePromise = null;
+      window.DuoRestoreChatList = function (userId) {
+        const uid = core.sanitizeId(userId || core.currentUserId);
+        if (!uid || uid !== core.currentUserId || !db) return Promise.resolve(false);
+        if (chatRestorePromise && chatRestorePromise.uid === uid) return chatRestorePromise.promise;
+
+        const promise = (async () => {
+          try {
+            const [sentSnap, receivedSnap, profileSnap] = await Promise.all([
+              db.collection("messages").where("senderId", "==", uid).get(),
+              db.collection("messages").where("receiverId", "==", uid).get(),
+              db.collection("users").doc(uid).get()
+            ]);
+
+            const restoredPeers = new Set(core.chatListIds.map(core.sanitizeId).filter(Boolean));
+            const byRoom = new Map();
+            [sentSnap, receivedSnap].forEach((snap) => snap.forEach((doc) => {
+              const data = doc.data() || {};
+              const sender = core.sanitizeId(data.senderId);
+              const receiver = core.sanitizeId(data.receiverId);
+              if (!sender || !receiver || sender !== uid && receiver !== uid) return;
+              const peer = sender === uid ? receiver : sender;
+              if (!peer || peer === uid) return;
+              restoredPeers.add(peer);
+              const room = data.roomKey || core.getRoomKey(uid, peer);
+              if (!byRoom.has(room)) byRoom.set(room, new Map());
+              byRoom.get(room).set(data.id || doc.id, { ...data, id: data.id || doc.id, docId: doc.id });
+            }));
+
+            const profileData = profileSnap.exists ? (profileSnap.data() || {}) : {};
+            (Array.isArray(profileData.chatList) ? profileData.chatList : []).forEach((id) => {
+              const clean = core.sanitizeId(id);
+              if (clean && clean !== uid) restoredPeers.add(clean);
+            });
+
+            core.chatListIds = Array.from(restoredPeers);
+            saveChatListLocally();
+
+            byRoom.forEach((items, room) => {
+              const incoming = Array.from(items.values());
+              mergeRealtimeMessages(room, incoming);
+            });
+
+            const newCloudPeers = core.chatListIds.filter((id) =>
+              !(Array.isArray(profileData.chatList) ? profileData.chatList : []).map(core.sanitizeId).includes(id)
+            );
+            if (newCloudPeers.length) persistChatListToCloud(newCloudPeers);
+
+            refreshPresenceLabels();
+            return true;
+          } catch (err) {
+            console.warn("Duo Talk chat restore failed:", err);
+            return false;
+          }
+        })();
+
+        chatRestorePromise = { uid, promise };
+        promise.finally(() => {
+          if (chatRestorePromise && chatRestorePromise.promise === promise) chatRestorePromise = null;
+        });
+        return promise;
+      };
 
       function selectReplyMessage(m) {
         if (!m || m.deletedForEveryone) return;
@@ -3837,6 +3918,31 @@
       if ($("hangupCallBtn")) $("hangupCallBtn").addEventListener("click", () => endActiveCall(true, true));
 
       if ($("sheetCancelBtn")) $("sheetCancelBtn").addEventListener("click", () => $("msgActionSheet").classList.add("hidden"));
+      if ($("sheetCopyBtn")) {
+        $("sheetCopyBtn").addEventListener("click", async () => {
+          const m = longPressTargetMsg;
+          $("msgActionSheet").classList.add("hidden");
+          const value = m && (m.text || "");
+          if (!value) return core.showToast("This message has no copyable text");
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(value);
+            } else {
+              const helper = document.createElement("textarea");
+              helper.value = value;
+              helper.style.position = "fixed";
+              helper.style.opacity = "0";
+              document.body.appendChild(helper);
+              helper.select();
+              document.execCommand("copy");
+              helper.remove();
+            }
+            core.showToast("Message copied");
+          } catch {
+            core.showToast("Could not copy message");
+          }
+        });
+      }
       if ($("sheetReplyBtn")) {
         $("sheetReplyBtn").addEventListener("click", () => {
           const m = longPressTargetMsg;
