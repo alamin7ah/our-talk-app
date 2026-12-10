@@ -129,8 +129,7 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
                 .setAutoCancel(false)
                 .addAction(android.R.drawable.sym_call_outgoing, "Answer", answerPending)
                 .addAction(android.R.drawable.sym_call_missed, "Decline", declinePending)
-                .setContentIntent(content)
-                .setFullScreenIntent(content, true);
+                .setContentIntent(content);
         if (avatar != null) builder.setLargeIcon(avatar);
         try { NotificationManagerCompat.from(this).notify(CALL_ID, builder.build()); }
         catch (SecurityException error) { Log.w("DuoTalkPush", "Notification permission denied", error); }
