@@ -1896,21 +1896,61 @@
 
       function triggerGalleryPhotoForProfile(cb) {
         onProfilePhotoPickedCallback = cb;
-        if (window.DuoNative && typeof window.DuoNative.pickProfilePhoto === "function") {
-          window.DuoNative.pickProfilePhoto();
+        if (window.MainActivity && typeof window.MainActivity.pickProfilePhoto === "function") {
+          window.MainActivity.pickProfilePhoto();
         } else {
-          window.DuoCore.showToast("Gallery is unavailable");
+          window.DuoCore.showToast("Gallery bridge is unavailable. Please reopen the app.");
         }
       }
 
+      function openProfilePhotoCropper(dataUrl, onDone) {
+        const image = new Image();
+        image.onload = () => {
+          const modal = document.createElement("div"); modal.className = "profile-crop-modal";
+          modal.innerHTML = '<div class="profile-crop-sheet" role="dialog" aria-modal="true" aria-label="Crop profile photo">' +
+            '<div class="profile-crop-title">Adjust Profile Photo</div><div class="profile-crop-subtitle">Drag to move • Zoom to fit your face</div>' +
+            '<div class="profile-crop-viewport"><img class="profile-crop-image" alt="Photo crop preview" draggable="false"></div>' +
+            '<div class="profile-crop-zoom-row"><button type="button" class="profile-crop-zoom-btn" data-zoom="out">−</button>' +
+            '<input class="profile-crop-zoom" type="range" min="1" max="3" step="0.01" value="1" aria-label="Zoom photo">' +
+            '<button type="button" class="profile-crop-zoom-btn" data-zoom="in">+</button></div>' +
+            '<div class="profile-crop-actions"><button type="button" class="profile-crop-cancel">Cancel</button><button type="button" class="profile-crop-use">Use Photo</button></div></div>';
+          document.body.appendChild(modal);
+          const viewport = modal.querySelector(".profile-crop-viewport"), preview = modal.querySelector(".profile-crop-image");
+          const slider = modal.querySelector(".profile-crop-zoom"), size = 280, outputSize = 512;
+          const baseScale = Math.max(size / image.naturalWidth, size / image.naturalHeight);
+          const state = { zoom: 1, x: 0, y: 0, dragging: false, pointerX: 0, pointerY: 0 }; preview.src = dataUrl;
+          const drawPreview = () => {
+            preview.style.width = (image.naturalWidth * baseScale * state.zoom) + "px";
+            preview.style.height = (image.naturalHeight * baseScale * state.zoom) + "px";
+            preview.style.left = (size / 2 + state.x) + "px"; preview.style.top = (size / 2 + state.y) + "px";
+          };
+          const close = () => modal.remove();
+          slider.addEventListener("input", () => { state.zoom = Number(slider.value) || 1; drawPreview(); });
+          modal.querySelectorAll("[data-zoom]").forEach((button) => button.addEventListener("click", () => {
+            state.zoom = Math.min(3, Math.max(1, state.zoom + (button.dataset.zoom === "in" ? 0.15 : -0.15)));
+            slider.value = String(state.zoom); drawPreview();
+          }));
+          viewport.addEventListener("pointerdown", (event) => { state.dragging = true; state.pointerX = event.clientX - state.x; state.pointerY = event.clientY - state.y; viewport.setPointerCapture(event.pointerId); });
+          viewport.addEventListener("pointermove", (event) => { if (!state.dragging) return; state.x = event.clientX - state.pointerX; state.y = event.clientY - state.pointerY; drawPreview(); });
+          const stopDrag = () => { state.dragging = false; }; viewport.addEventListener("pointerup", stopDrag); viewport.addEventListener("pointercancel", stopDrag);
+          modal.querySelector(".profile-crop-cancel").addEventListener("click", close);
+          modal.addEventListener("click", (event) => { if (event.target === modal) close(); });
+          modal.querySelector(".profile-crop-use").addEventListener("click", () => {
+            const canvas = document.createElement("canvas"); canvas.width = outputSize; canvas.height = outputSize;
+            const ctx = canvas.getContext("2d"), ratio = outputSize / size;
+            ctx.translate(outputSize / 2 + state.x * ratio, outputSize / 2 + state.y * ratio);
+            ctx.scale(baseScale * state.zoom * ratio, baseScale * state.zoom * ratio);
+            ctx.drawImage(image, -image.naturalWidth / 2, -image.naturalHeight / 2);
+            const cropped = canvas.toDataURL("image/jpeg", 0.88); close(); if (typeof onDone === "function") onDone(cropped);
+          });
+          drawPreview();
+        };
+        image.onerror = () => window.DuoCore.showToast("Unable to read selected photo"); image.src = dataUrl;
+      }
       window.DuoNativeProfilePhotoPicked = (dataUrl) => {
-        if (dataUrl && typeof onProfilePhotoPickedCallback === "function") {
-          onProfilePhotoPickedCallback(dataUrl);
-        }
+        if (dataUrl && typeof onProfilePhotoPickedCallback === "function") openProfilePhotoCropper(dataUrl, onProfilePhotoPickedCallback);
       };
-      window.DuoNativeProfilePhotoError = () => {
-        window.DuoCore.showToast("Unable to open Gallery");
-      };
+      window.DuoNativeProfilePhotoError = () => window.DuoCore.showToast("Unable to open Gallery");
 
       function syncMyHeaderProfileUI() {
         const name = getUserDisplayName(core.currentUserId);
