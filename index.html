@@ -3649,6 +3649,8 @@
 
         $("callPeerName").textContent = name;
         $("callPeerHandle").textContent = `@${cleanPeer}`;
+        $("callMainAvatar").innerHTML = renderAvatarHtml(cleanPeer, name);
+        $("callMainAvatar").setAttribute("aria-label", name);
         $("callStatusLabel").textContent = `${activeCallMode}: ${isOnline ? "Ringing..." : "Calling..."}`;
         $("callExtraPanel").classList.add("hidden");
         $("callVideoStage").classList.toggle("hidden", !isVideo);
@@ -3713,8 +3715,11 @@
         isCallConnected = false;
         callElapsedSec = 0;
 
-        $("callPeerName").textContent = getUserDisplayName(callerUid);
+        const callerDisplayName = getUserDisplayName(callerUid);
+        $("callPeerName").textContent = callerDisplayName;
         $("callPeerHandle").textContent = `@${callerUid}`;
+        $("callMainAvatar").innerHTML = renderAvatarHtml(callerUid, callerDisplayName);
+        $("callMainAvatar").setAttribute("aria-label", callerDisplayName);
         $("callStatusLabel").textContent = "Connecting...";
         $("callVideoStage").classList.toggle("hidden", !isVideo);
         $("callAvatarHaloBox").classList.toggle("hidden", isVideo);
