@@ -4158,7 +4158,7 @@
                 const cid = d.callId || doc.id;
                 if (d.status === "ringing" && Date.now() - (d.createdAt || 0) < 90000) {
                   foundIncoming = { ...d, callId: cid };
-                } else if ((d.status === "declined" || d.status === "ended") && Date.now() - (d.createdAt || 0) < 90000) {
+                } else if ((d.status === "declined" || d.status === "ended") && !d.answeredAt && Date.now() - (d.createdAt || 0) < 90000) {
                   if (!notifiedMissedCallIds.has(cid)) {
                     notifiedMissedCallIds.add(cid);
                     const callerName = getUserDisplayName(d.callerId);
