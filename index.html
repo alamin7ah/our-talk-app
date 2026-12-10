@@ -1248,6 +1248,19 @@
         history.pushState({ duoGuard: true }, "");
       } catch {}
 
+      // Native Android Back button/gesture: route into the app's existing page stack.
+      window.DuoHandleNativeBack = function () {
+        const activeTab = document.querySelector(".tab-panel.active");
+        const hasSubPage = navStack.length > 0 || (activeTab && activeTab.id !== "viewHome");
+        if (!hasSubPage) return false;
+        try {
+          history.back();
+          return true;
+        } catch {
+          return false;
+        }
+      };
+
       window.addEventListener("popstate", () => {
         isPoppingState = true;
         try {
