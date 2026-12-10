@@ -881,7 +881,12 @@
 
     <div id="callExtraPanel" class="call-extra-panel hidden"></div>
 
-    <div class="call-four-actions">
+    <div id="callIncomingActions" class="call-incoming-actions hidden">
+      <button type="button" class="call-answer-btn" id="acceptIncomingCallBtn">Answer</button>
+      <button type="button" class="call-decline-btn" id="declineIncomingCallBtn">Decline</button>
+    </div>
+
+    <div class="call-four-actions" id="callFourActions">
       <button type="button" class="call-ctrl-btn" id="callMuteBtn">
         <span class="call-ctrl-circle" id="callMuteCircle">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
@@ -1538,8 +1543,73 @@
         ]
       };
 
+      function showIncomingCallScreen(callDoc) {
+        if (!callDoc) return;
+        incomingCallData = callDoc;
+        const callerUid = core.sanitizeId(callDoc.callerId);
+        const callerName = getUserDisplayName(callerUid);
+        const isVideo = (callDoc.mode || "").toLowerCase().includes("video");
+        $("callPeerName").textContent = callerName;
+        $("callPeerHandle").textContent = `@${callerUid}`;
+        $("callMainAvatar").innerHTML = renderAvatarHtml(callerUid, callerName);
+        $("callMainAvatar").setAttribute("aria-label", callerName);
+        $("callStatusLabel").textContent = isVideo ? "Incoming video call…" : "Incoming audio call…";
+        $("callVideoStage").classList.toggle("hidden", !isVideo);
+        $("callAvatarHaloBox").classList.toggle("hidden", isVideo);
+        $("callIncomingActions").classList.remove("hidden");
+        $("callFourActions").classList.add("hidden");
+        $("hangupCallBtn").classList.add("hidden");
+        $("callScreen").classList.remove("hidden");
+      }
+
+      window.DuoNativeOpenCall = function (callId) {
+        let tries = 0;
+        const load = () => {
+          if ((!core.currentUserId || !db) && tries++ < 30) return setTimeout(load, 350);
+          if (!core.currentUserId || !db || !callId) return;
+          db.collection("callSessions").doc(callId).get().then((snap) => {
+            if (snap.exists) {
+              const callDoc = { ...snap.data(), callId: snap.id };
+              if (callDoc.status === "ringing") showIncomingCallScreen(callDoc);
+            }
+          }).catch(() => {});
+        };
+        load();
+      };
+
+      window.DuoNativeOpenChat = function (peerUid) {
+        let tries = 0;
+        const open = () => {
+          if (!core.currentUserId && tries++ < 30) return setTimeout(open, 350);
+          if (!core.currentUserId || !peerUid) return;
+          openInboxRoom(peerUid, getUserDisplayName(peerUid));
+        };
+        open();
+      };
+
+      window.DuoNativeMessageReply = function (peerUid, replyText) {
+        let tries = 0;
+        const sendReply = () => {
+          if (!core.currentUserId && tries++ < 30) return setTimeout(sendReply, 350);
+          if (!core.currentUserId || !peerUid || !replyText) return;
+          openInboxRoom(peerUid, getUserDisplayName(peerUid));
+          setTimeout(async () => {
+            const input = $("inboxMessageInput");
+            if (!input) return;
+            input.value = replyText;
+            await sendInboxMessage({ text: replyText, kind: "text" });
+            input.value = "";
+          }, 650);
+        };
+        sendReply();
+      };
+
       window.DuoNativeCallAction = function (actionName, callId) {
-        if (actionName === "answer") {
+        if (actionName === "open") {
+          window.DuoNativeOpenCall(callId);
+        } else if (actionName === "end") {
+          if (activeCallRecordId && (!callId || activeCallRecordId === callId)) endActiveCall(true, true);
+        } else if (actionName === "answer") {
           if (incomingCallData) {
             acceptIncomingCall();
           } else if (callId && db) {
@@ -1566,8 +1636,14 @@
                 setTimeout(() => declineCall(tries + 1), 300);
                 return;
               }
-              db.collection("callSessions").doc(callId).set({ status: "declined", endedAt: Date.now() }, { merge: true }).catch(() => {});
-              clearNativeCallNotification();
+              db.collection("callSessions").doc(callId).get().then(async (snap) => {
+                if (snap.exists) {
+                  const callDoc = { ...snap.data(), callId: snap.id };
+                  await db.collection("callSessions").doc(callId).set({ status: "declined", endedAt: Date.now() }, { merge: true }).catch(() => {});
+                  await recordCallLogEntry({ callId, callerId: callDoc.callerId, receiverId: core.currentUserId, mode: callDoc.mode || "Audio Call", status: "missed", durationSec: 0 });
+                }
+                clearNativeCallNotification();
+              }).catch(() => {});
             };
             declineCall();
           }
@@ -1665,7 +1741,8 @@
           cleanTitle,
           cleanBody,
           msgId || "",
-          photoUrl || ""
+          photoUrl || "",
+          senderUid || ""
         ]);
 
         if (!sentNative) {
@@ -3651,6 +3728,9 @@
         $("callPeerHandle").textContent = `@${cleanPeer}`;
         $("callMainAvatar").innerHTML = renderAvatarHtml(cleanPeer, name);
         $("callMainAvatar").setAttribute("aria-label", name);
+        $("callIncomingActions").classList.add("hidden");
+        $("callFourActions").classList.remove("hidden");
+        $("hangupCallBtn").classList.remove("hidden");
         $("callStatusLabel").textContent = `${activeCallMode}: ${isOnline ? "Ringing..." : "Calling..."}`;
         $("callExtraPanel").classList.add("hidden");
         $("callVideoStage").classList.toggle("hidden", !isVideo);
@@ -3665,6 +3745,7 @@
 
         $("callScreen").classList.remove("hidden");
         core.pushNavClose(() => endActiveCall(true, true));
+        callNativeBridge("showOutgoingCallNotification", [name, `${activeCallMode}: Calling…`, activeCallRecordId, getUserPhotoURL(cleanPeer) || ""]);
 
         await prepareLocalCallMedia(isVideo);
 
@@ -3720,6 +3801,9 @@
         $("callPeerHandle").textContent = `@${callerUid}`;
         $("callMainAvatar").innerHTML = renderAvatarHtml(callerUid, callerDisplayName);
         $("callMainAvatar").setAttribute("aria-label", callerDisplayName);
+        $("callIncomingActions").classList.add("hidden");
+        $("callFourActions").classList.remove("hidden");
+        $("hangupCallBtn").classList.remove("hidden");
         $("callStatusLabel").textContent = "Connecting...";
         $("callVideoStage").classList.toggle("hidden", !isVideo);
         $("callAvatarHaloBox").classList.toggle("hidden", isVideo);
@@ -3811,8 +3895,18 @@
         callElapsedSec = 0;
         activeCallRecordId = "";
         $("callScreen").classList.add("hidden");
+        $("callIncomingActions").classList.add("hidden");
+        $("callFourActions").classList.remove("hidden");
+        $("hangupCallBtn").classList.remove("hidden");
       }
 
+      if ($("acceptIncomingCallBtn")) $("acceptIncomingCallBtn").addEventListener("click", () => {
+        $("callIncomingActions").classList.add("hidden");
+        $("callFourActions").classList.remove("hidden");
+        $("hangupCallBtn").classList.remove("hidden");
+        acceptIncomingCall();
+      });
+      if ($("declineIncomingCallBtn")) $("declineIncomingCallBtn").addEventListener("click", () => declineIncomingCall());
       if ($("inboxCallBtn")) $("inboxCallBtn").addEventListener("click", () => startOutgoingCall("Audio Call"));
       if ($("inboxVideoBtn")) $("inboxVideoBtn").addEventListener("click", () => startOutgoingCall("Video Call"));
 
@@ -4133,8 +4227,8 @@
                 incomingCallData = foundIncoming;
                 const callerName = getUserDisplayName(foundIncoming.callerId);
                 triggerNativeCallNotification(
-                  `${callerName} • ${foundIncoming.mode || "Incoming Call"}`,
-                  "Answer or Decline incoming call on Duo Talk",
+                  callerName,
+                  `Incoming ${(foundIncoming.mode || "Audio Call").toLowerCase()}…`,
                   foundIncoming.callId || "",
                   foundIncoming.callerId || ""
                 );
