@@ -1554,8 +1554,8 @@
         $("callMainAvatar").innerHTML = renderAvatarHtml(callerUid, callerName);
         $("callMainAvatar").setAttribute("aria-label", callerName);
         $("callStatusLabel").textContent = isVideo ? "Incoming video call…" : "Incoming audio call…";
-        $("callVideoStage").classList.toggle("hidden", !isVideo);
-        $("callAvatarHaloBox").classList.toggle("hidden", isVideo);
+        $("callVideoStage").classList.add("hidden");
+        $("callAvatarHaloBox").classList.remove("hidden");
         $("callIncomingActions").classList.remove("hidden");
         $("callFourActions").classList.add("hidden");
         $("hangupCallBtn").classList.add("hidden");
@@ -1718,7 +1718,7 @@
         try {
           if (!auth || !auth.currentUser || !documentId) return;
           const idToken = await auth.currentUser.getIdToken();
-          await fetch(DUO_PUSH_ENDPOINT, {
+          const response = await fetch(DUO_PUSH_ENDPOINT, {
             method: "POST",
             headers: {
               "Authorization": "Bearer " + idToken,
@@ -1726,6 +1726,10 @@
             },
             body: JSON.stringify({ kind, documentId })
           });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok || !result.sent) {
+            console.warn("Duo Talk push gateway response:", response.status, result);
+          }
         } catch (err) {
           console.warn("Duo Talk push send warning:", err);
         }
