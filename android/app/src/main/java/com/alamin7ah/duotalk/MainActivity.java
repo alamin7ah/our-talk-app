@@ -1,6 +1,7 @@
 package com.alamin7ah.duotalk;
 
 import android.Manifest;
+import android.app.AlertDialog;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -16,6 +17,7 @@ import android.graphics.Color;
 import android.media.AudioAttributes;
 import android.media.RingtoneManager;
 import android.net.Uri;
+import android.provider.Settings;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -314,6 +316,30 @@ public class MainActivity extends BridgeActivity {
     }
 
     @JavascriptInterface
+    public void requestFullScreenIntentPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < 34) return;
+        runOnUiThread(() -> {
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager == null || manager.canUseFullScreenIntent()) return;
+            android.content.SharedPreferences prefs = getSharedPreferences("duotalk_permissions", MODE_PRIVATE);
+            if (prefs.getBoolean("full_screen_intent_prompt_shown", false)) return;
+            prefs.edit().putBoolean("full_screen_intent_prompt_shown", true).apply();
+            new AlertDialog.Builder(this)
+                    .setTitle("Enable incoming call pop-ups")
+                    .setMessage("Allow Duo Talk to show incoming calls over other screens. This helps call alerts appear like WhatsApp while your phone is unlocked.")
+                    .setPositiveButton("Allow", (dialog, which) -> {
+                        try {
+                            Intent settingsIntent = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                                    Uri.parse("package:" + getPackageName()));
+                            startActivity(settingsIntent);
+                        } catch (Exception ignored) { }
+                    })
+                    .setNegativeButton("Not now", null)
+                    .show();
+        });
+    }
+
+    @JavascriptInterface
     public void requestVoicePermissionIfNeeded() {
         runOnUiThread(() -> {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
@@ -420,7 +446,8 @@ public class MainActivity extends BridgeActivity {
                     .addAction(android.R.drawable.sym_call_outgoing, "Answer", answerPendingIntent)
                     .addAction(android.R.drawable.sym_call_missed, "Decline", declinePendingIntent)
                     .setAutoCancel(false)
-                    .setContentIntent(contentPendingIntent);
+                    .setContentIntent(contentPendingIntent)
+                    .setFullScreenIntent(contentPendingIntent, true);
 
             Bitmap av = decodeAvatarBitmap(photoData);
             if (av != null) {
