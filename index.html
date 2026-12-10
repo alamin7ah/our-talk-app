@@ -3752,6 +3752,7 @@
         callNativeBridge("showOutgoingCallNotification", [name, `${activeCallMode}: Calling…`, activeCallRecordId, getUserPhotoURL(cleanPeer) || ""]);
 
         await prepareLocalCallMedia(isVideo);
+        callNativeBridge("startCallForegroundService", [isVideo]);
 
         if (db && typeof RTCPeerConnection !== "undefined") {
           const pc = attachPeerConnectionListeners(activeCallRecordId);
@@ -3815,6 +3816,7 @@
         core.pushNavClose(() => endActiveCall(true, true));
 
         await prepareLocalCallMedia(isVideo);
+        callNativeBridge("startCallForegroundService", [isVideo]);
 
         if (db && typeof RTCPeerConnection !== "undefined") {
           const pc = attachPeerConnectionListeners(callDoc.callId);
@@ -3894,6 +3896,7 @@
 
         cleanupRtcMedia();
         clearNativeCallNotification();
+        callNativeBridge("stopCallForegroundService", []);
         isCallConnected = false;
         isOutgoingCall = false;
         callElapsedSec = 0;
