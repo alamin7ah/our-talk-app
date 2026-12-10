@@ -104,8 +104,12 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
         if (ringtone != null) call.setSound(ringtone, callAudio);
         NotificationChannel message = new NotificationChannel(MESSAGE_CHANNEL, "Message notifications", NotificationManager.IMPORTANCE_HIGH);
         message.setDescription("Incoming Duo Talk messages");
+        NotificationChannel missed = new NotificationChannel(MISSED_CALL_CHANNEL, "Missed call alerts", NotificationManager.IMPORTANCE_HIGH);
+        missed.setDescription("Missed Duo Talk calls with quick redial");
+        missed.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
         manager.createNotificationChannel(call);
         manager.createNotificationChannel(message);
+        manager.createNotificationChannel(missed);
     }
 
     private void showCall(String title, String body, String callId, Bitmap avatar) {
