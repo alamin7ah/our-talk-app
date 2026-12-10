@@ -411,7 +411,7 @@ public class MainActivity extends BridgeActivity {
             NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CALL_CHANNEL_ID)
                     .setSmallIcon(android.R.drawable.sym_call_incoming)
                     .setContentTitle(title != null ? title : "Incoming Call")
-                    .setContentText(message != null ? message : "Incoming call on Duo Talk")
+                    .setContentText(message != null ? message : "Incoming audio call")
                     .setPriority(NotificationCompat.PRIORITY_MAX)
                     .setCategory(NotificationCompat.CATEGORY_CALL)
                     .setVisibility(Notification.VISIBILITY_PUBLIC)
@@ -420,8 +420,7 @@ public class MainActivity extends BridgeActivity {
                     .addAction(android.R.drawable.sym_call_outgoing, "Answer", answerPendingIntent)
                     .addAction(android.R.drawable.sym_call_missed, "Decline", declinePendingIntent)
                     .setAutoCancel(false)
-                    .setContentIntent(contentPendingIntent)
-                    .setFullScreenIntent(contentPendingIntent, true);
+                    .setContentIntent(contentPendingIntent);
 
             Bitmap av = decodeAvatarBitmap(photoData);
             if (av != null) {
