@@ -93,7 +93,7 @@ export default {
                 messageId: kind === "message" ? documentId : "",
                 callId: kind === "call" ? documentId : ""
               },
-              android: { priority: "HIGH", ttl: "60s" }
+              android: { priority: "HIGH", ttl: kind === "call" ? "90s" : "60s" }
             }
           })
         });
