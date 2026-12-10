@@ -104,6 +104,11 @@ export default {
         ? readString(fields.senderName) || "New Message"
         : readString(fields.callerName) || "Incoming Call";
       const avatar = readString(sender && sender.fields && sender.fields.photoURL);
+      const avatarUrl = avatar.startsWith("https://")
+        ? avatar
+        : avatar.startsWith("data:image/")
+          ? "https://duotalk-notifications.alamin-7ah.workers.dev/avatar?uid=" + encodeURIComponent(senderUserId)
+          : "";
       const preview = kind === "call"
         ? (readString(fields.mode) || "Audio Call") + " • Incoming call"
         : messagePreview(fields);
