@@ -60,6 +60,24 @@ public class MainActivity extends BridgeActivity {
     private PermissionRequest pendingWebPermissionRequest;
     private boolean callActionReceiverRegistered = false;
 
+    // Route Android system Back (button and gesture) through the web app's page stack.
+    @Override
+    public void onBackPressed() {
+        if (this.bridge != null && this.bridge.getWebView() != null) {
+            this.bridge.getWebView().evaluateJavascript(
+                    "(function(){return (typeof window.DuoHandleNativeBack==='function' && window.DuoHandleNativeBack()) ? 'handled' : 'exit';})()",
+                    value -> {
+                        if (!"\"handled\"".equals(value)) {
+                            MainActivity.super.onBackPressed();
+                        }
+                    }
+            );
+            return;
+        }
+        super.onBackPressed();
+    }
+
+
     private final BroadcastReceiver callActionReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
