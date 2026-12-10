@@ -3,6 +3,7 @@ package com.alamin7ah.duotalk;
 import android.app.ActivityManager;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.KeyguardManager;
 import android.app.PendingIntent;
 import androidx.core.app.RemoteInput;
 import android.media.AudioAttributes;
@@ -41,7 +42,7 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
         Map<String, String> data = remoteMessage.getData();
         String type = data.get("type");
         if (type == null) return;
-        if (isAppForeground() && isScreenInteractive()) return;
+        if (isAppForeground() && isScreenInteractive() && !isDeviceLocked()) return;
         ensureChannels();
         String title = safe(data.get("senderName"), "New message");
         String body = safe(data.get("preview"), "New message");
@@ -73,6 +74,13 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
             PowerManager power = (PowerManager) getSystemService(Context.POWER_SERVICE);
             return power == null || power.isInteractive();
         } catch (Exception ignored) { return true; }
+    }
+
+    private boolean isDeviceLocked() {
+        try {
+            KeyguardManager keyguard = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+            return keyguard != null && keyguard.isKeyguardLocked();
+        } catch (Exception ignored) { return false; }
     }
 
     private boolean isAppForeground() {
