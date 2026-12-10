@@ -68,7 +68,7 @@ export default {
       if (!callerUid) return Response.json({ error: "Invalid Firebase user" }, { status: 401, headers: cors });
 
       const body = await request.json();
-      const kind = body.kind === "call" ? "call" : body.kind === "message" ? "message" : "";
+      const kind = body.kind === "call" ? "call" : body.kind === "call_cancel" ? "call_cancel" : body.kind === "message" ? "message" : "";
       const documentId = String(body.documentId || "").trim();
       if (!kind || !/^[A-Za-z0-9_-]{1,160}$/.test(documentId)) {
         return Response.json({ error: "Invalid notification request" }, { status: 400, headers: cors });
@@ -95,6 +95,9 @@ export default {
       if (kind === "call" && readString(fields.status) !== "ringing") {
         return Response.json({ sent: 0, reason: "Call is no longer ringing" }, { headers: cors });
       }
+      if (kind === "call_cancel" && (readString(fields.status) !== "ended" || senderUserId !== callerUid)) {
+        return Response.json({ sent: 0, reason: "Call cancellation is not authorized or call is still active" }, { status: 403, headers: cors });
+      }
 
       const recipient = await firestoreGet(accessToken, `users/${encodeURIComponent(receiverUid)}`);
       const tokens = readStringArray(recipient && recipient.fields && recipient.fields.fcmTokens);
@@ -111,7 +114,9 @@ export default {
           : "";
       const preview = kind === "call"
         ? (readString(fields.mode) || "Audio Call") + " • Incoming call"
-        : messagePreview(fields);
+        : kind === "call_cancel"
+          ? "Missed " + (readString(fields.mode) || "Audio Call")
+          : messagePreview(fields);
       let sent = 0;
       const stale = [];
       for (const token of tokens) {
@@ -128,7 +133,7 @@ export default {
                 avatarUrl,
                 preview,
                 messageId: kind === "message" ? documentId : "",
-                callId: kind === "call" ? documentId : ""
+                callId: kind === "call" || kind === "call_cancel" ? documentId : ""
               },
               android: { priority: "HIGH", ttl: kind === "call" ? "90s" : "60s" }
             }
