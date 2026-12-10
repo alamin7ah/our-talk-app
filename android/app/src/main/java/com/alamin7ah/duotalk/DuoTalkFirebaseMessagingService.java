@@ -53,6 +53,9 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
         if ("call".equals(type)) {
             showCall(title, body, callId, null);
         } else if ("call_cancel".equals(type)) {
+            Intent cancelled = new Intent(IncomingCallActivity.ACTION_CALL_CANCELLED);
+            cancelled.setPackage(getPackageName());
+            sendBroadcast(cancelled);
             NotificationManagerCompat.from(this).cancel(CALL_ID);
             showMissedCall(title, body, senderUid, callId, null);
         } else if ("message".equals(type)) {
@@ -122,11 +125,10 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
 
     private void showCall(String title, String body, String callId, Bitmap avatar) {
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
-        Intent open = new Intent(this, MainActivity.class);
-        open.setAction("com.alamin7ah.duotalk.PUSH_OPEN_CALL");
-        open.setData(Uri.parse("duotalk://call/open/" + callId));
+        Intent open = new Intent(this, IncomingCallActivity.class);
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         open.putExtra("callId", callId);
+        open.putExtra("callerTitle", title);
         PendingIntent content = PendingIntent.getActivity(this, 9001, open, flags);
 
         Intent answer = new Intent(this, MainActivity.class);
