@@ -18,6 +18,8 @@ import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Base64;
 import android.view.View;
 import android.view.Window;
@@ -32,6 +34,8 @@ import androidx.core.content.ContextCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
+import com.google.firebase.messaging.FirebaseMessaging;
+import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -47,6 +51,8 @@ public class MainActivity extends BridgeActivity {
     private static final String ACTION_CALL_ANSWER = "com.alamin7ah.duotalk.ACTION_CALL_ANSWER";
     private static final String ACTION_CALL_DECLINE = "com.alamin7ah.duotalk.ACTION_CALL_DECLINE";
     private static final String ACTION_CALL_REDIAL = "com.alamin7ah.duotalk.ACTION_CALL_REDIAL";
+    private static final String ACTION_PUSH_ANSWER = "com.alamin7ah.duotalk.PUSH_ANSWER";
+    private static final String ACTION_PUSH_DECLINE = "com.alamin7ah.duotalk.PUSH_DECLINE";
     private static final int CALL_NOTIFICATION_ID = 9001;
     private static final int MSG_NOTIFICATION_ID = 9002;
     private static final int MISSED_CALL_NOTIFICATION_ID = 9003;
@@ -131,6 +137,62 @@ public class MainActivity extends BridgeActivity {
                 }
             });
         }
+        handlePushAction(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handlePushAction(intent);
+    }
+
+    private void handlePushAction(Intent intent) {
+        if (intent == null) return;
+        String action = intent.getAction();
+        String callId = intent.getStringExtra("callId");
+        if (ACTION_PUSH_ANSWER.equals(action)) {
+            new Handler(Looper.getMainLooper()).postDelayed(() -> dispatchJsCallAction("answer", callId == null ? "" : callId), 1000);
+        } else if (ACTION_PUSH_DECLINE.equals(action)) {
+            new Handler(Looper.getMainLooper()).postDelayed(() -> dispatchJsCallAction("decline", callId == null ? "" : callId), 1000);
+        } else if ("com.alamin7ah.duotalk.PUSH_OPEN_CALL".equals(action)) {
+            new Handler(Looper.getMainLooper()).postDelayed(() -> dispatchJsCallAction("open", callId == null ? "" : callId), 1000);
+        } else if ("com.alamin7ah.duotalk.PUSH_OPEN_MESSAGE".equals(action)) {
+            String peerUid = intent.getStringExtra("senderUid");
+            String msgId = intent.getStringExtra("msgId");
+            new Handler(Looper.getMainLooper()).postDelayed(() -> dispatchJsMessageAction("DuoNativeOpenChat", peerUid, msgId), 1100);
+        } else if ("com.alamin7ah.duotalk.PUSH_REPLY".equals(action)) {
+            String peerUid = intent.getStringExtra("peerUid");
+            String reply = intent.getStringExtra(DuoTalkNotificationActionReceiver.EXTRA_REPLY);
+            new Handler(Looper.getMainLooper()).postDelayed(() -> dispatchJsMessageAction("DuoNativeMessageReply", peerUid, reply), 1100);
+        }
+    }
+
+    private void dispatchJsMessageAction(final String action, final String peerUid, final String value) {
+        runOnUiThread(() -> {
+            if (this.bridge != null && this.bridge.getWebView() != null) {
+                String js = "if(window." + action + "){window." + action + "("
+                        + JSONObject.quote(peerUid == null ? "" : peerUid) + ","
+                        + JSONObject.quote(value == null ? "" : value) + ");}";
+                this.bridge.getWebView().evaluateJavascript(js, null);
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void registerFcmToken() {
+        try {
+            FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
+                if (!task.isSuccessful() || task.getResult() == null) return;
+                final String token = task.getResult();
+                runOnUiThread(() -> {
+                    if (this.bridge != null && this.bridge.getWebView() != null) {
+                        String js = "if(window.DuoTalkOnFcmToken){window.DuoTalkOnFcmToken(" + JSONObject.quote(token) + ");}";
+                        this.bridge.getWebView().evaluateJavascript(js, null);
+                    }
+                });
+            });
+        } catch (Exception ignored) { }
     }
 
     private void registerCallActionReceiver() {
