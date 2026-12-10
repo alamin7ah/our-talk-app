@@ -126,7 +126,7 @@
               <line x1="15.7" y1="15.7" x2="21.3" y2="15.7" />
             </svg>
           </span>
-          <input type="text" id="signupIdInput" placeholder="e.g. alamin_01" />
+          <input type="text" id="signupIdInput" placeholder="e.g. Siyam.72" />
         </div>
 
         <label class="signup-label" for="signupPassInput">Password (min 6 chars)</label>
@@ -1003,7 +1003,8 @@
       }
 
       function sanitizeId(raw) {
-        return (raw || "").trim().toLowerCase().replace(/[^a-z0-9_]/g, "_").replace(/^_+|_+$/g, "");
+        const value = String(raw || "").trim();
+        return /^[A-Za-z0-9._-]+$/.test(value) ? value : "";
       }
 
       function format12HourAmPm(ts) {
@@ -1363,6 +1364,7 @@
             let resolvedId = sanitizeId(rawId.split("@")[0] || "alamin_7ah");
             if (!email.includes("@")) {
               const cleanId = sanitizeId(rawId);
+              if (!cleanId) return loginError("Invalid User ID");
               const snap = await db.collection("users").doc(cleanId).get();
               if (!snap.exists || !snap.data().email) {
                 return loginError("Wrong UserID");
@@ -1396,12 +1398,15 @@
         $("createAccountBtn").addEventListener("click", async () => {
           const name = ($("signupNameInput") && $("signupNameInput").value || "").trim();
           const email = ($("signupEmailInput") && $("signupEmailInput").value || "").trim().toLowerCase();
-          const userId = sanitizeId(($("signupIdInput") && $("signupIdInput").value) || "");
+          const rawUserId = (($("signupIdInput") && $("signupIdInput").value) || "").trim();
+          const userId = sanitizeId(rawUserId);
           const pw = ($("signupPassInput") && $("signupPassInput").value) || "";
 
           if (name.length < 2) return window.DuoCore.showToast("Enter Display Name");
           if (!email.includes("@")) return window.DuoCore.showToast("Enter valid Email");
-          if (userId.length < 3) return window.DuoCore.showToast("User ID must be at least 3 chars");
+          if (!userId || !/^[A-Za-z0-9._-]{3,}$/.test(userId)) {
+            return window.DuoCore.showToast("User ID: use English letters, numbers, dot (.), underscore (_) or hyphen (-), minimum 3 characters");
+          }
           if (pw.length < 6) return window.DuoCore.showToast("Password must be at least 6 chars");
 
           if (!auth || !db) return openHomeWithUser({ userId, name, email });
