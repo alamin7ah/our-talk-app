@@ -234,7 +234,7 @@ public class MainActivity extends BridgeActivity {
                 + JSONObject.quote(token) + ");return 'callback-called';}return 'callback-not-ready';})();";
         this.bridge.getWebView().evaluateJavascript(js, value -> {
             Log.i("DuoTalkFCM", "Web token callback delivery: " + value);
-            if ("\\"callback-not-ready\\"".equals(value) || value == null) {
+            if (value == null || value.indexOf("callback-not-ready") >= 0) {
                 new Handler(Looper.getMainLooper()).postDelayed(
                         () -> deliverFcmTokenToWebView(token, attempt + 1), 750);
             }
