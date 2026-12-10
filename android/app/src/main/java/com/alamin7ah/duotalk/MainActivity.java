@@ -51,6 +51,7 @@ public class MainActivity extends BridgeActivity {
     private static final String ACTION_CALL_ANSWER = "com.alamin7ah.duotalk.ACTION_CALL_ANSWER";
     private static final String ACTION_CALL_DECLINE = "com.alamin7ah.duotalk.ACTION_CALL_DECLINE";
     private static final String ACTION_CALL_REDIAL = "com.alamin7ah.duotalk.ACTION_CALL_REDIAL";
+    private static final String ACTION_CALL_END = "com.alamin7ah.duotalk.ACTION_CALL_END";
     private static final String ACTION_PUSH_ANSWER = "com.alamin7ah.duotalk.PUSH_ANSWER";
     private static final String ACTION_PUSH_DECLINE = "com.alamin7ah.duotalk.PUSH_DECLINE";
     private static final int CALL_NOTIFICATION_ID = 9001;
@@ -80,6 +81,8 @@ public class MainActivity extends BridgeActivity {
                 dispatchJsCallAction("decline", callId != null ? callId : "");
             } else if (ACTION_CALL_REDIAL.equals(act)) {
                 dispatchJsCallAction("redial", peerUid != null ? peerUid : "");
+            } else if (ACTION_CALL_END.equals(act)) {
+                dispatchJsCallAction("end", callId != null ? callId : "");
             }
         }
     };
@@ -90,6 +93,17 @@ public class MainActivity extends BridgeActivity {
                 String safeAction = action != null ? action.replace("'", "") : "";
                 String safeParam = param != null ? param.replace("'", "") : "";
                 String js = "(function(){var n=0;var t=setInterval(function(){if(typeof window.DuoNativeCallAction==='function'){clearInterval(t);window.DuoNativeCallAction('" + safeAction + "','" + safeParam + "');}else if(++n>24){clearInterval(t);}},500);})();";
+                this.bridge.getWebView().evaluateJavascript(js, null);
+            }
+        });
+    }
+
+    private void dispatchJsMessageAction(final String action, final String peerUid, final String value) {
+        runOnUiThread(() -> {
+            if (this.bridge != null && this.bridge.getWebView() != null) {
+                String js = "if(window." + action + "){window." + action + "("
+                        + JSONObject.quote(peerUid == null ? "" : peerUid) + ","
+                        + JSONObject.quote(value == null ? "" : value) + ");}";
                 this.bridge.getWebView().evaluateJavascript(js, null);
             }
         });
@@ -153,6 +167,16 @@ public class MainActivity extends BridgeActivity {
             new Handler(Looper.getMainLooper()).postDelayed(() -> dispatchJsCallAction("answer", callId == null ? "" : callId), 900);
         } else if (ACTION_PUSH_DECLINE.equals(action)) {
             new Handler(Looper.getMainLooper()).postDelayed(() -> dispatchJsCallAction("decline", callId == null ? "" : callId), 900);
+        } else if ("com.alamin7ah.duotalk.PUSH_OPEN_CALL".equals(action)) {
+            new Handler(Looper.getMainLooper()).postDelayed(() -> dispatchJsCallAction("open", callId == null ? "" : callId), 1100);
+        } else if ("com.alamin7ah.duotalk.PUSH_OPEN_MESSAGE".equals(action)) {
+            String peerUid = intent.getStringExtra("senderUid");
+            String msgId = intent.getStringExtra("msgId");
+            new Handler(Looper.getMainLooper()).postDelayed(() -> dispatchJsMessageAction("DuoNativeOpenChat", peerUid, msgId), 1100);
+        } else if ("com.alamin7ah.duotalk.PUSH_REPLY".equals(action)) {
+            String peerUid = intent.getStringExtra("peerUid");
+            String reply = intent.getStringExtra(DuoTalkNotificationActionReceiver.EXTRA_REPLY);
+            new Handler(Looper.getMainLooper()).postDelayed(() -> dispatchJsMessageAction("DuoNativeMessageReply", peerUid, reply), 1100);
         }
     }
 
@@ -178,6 +202,7 @@ public class MainActivity extends BridgeActivity {
         filter.addAction(ACTION_CALL_ANSWER);
         filter.addAction(ACTION_CALL_DECLINE);
         filter.addAction(ACTION_CALL_REDIAL);
+        filter.addAction(ACTION_CALL_END);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(callActionReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         } else {
@@ -358,6 +383,8 @@ public class MainActivity extends BridgeActivity {
         runOnUiThread(() -> {
             ensureSystemChannelsRegistered();
             Intent openIntent = new Intent(this, MainActivity.class);
+            openIntent.setAction("com.alamin7ah.duotalk.PUSH_OPEN_CALL");
+            openIntent.setData(Uri.parse("duotalk://call/open/" + (callId == null ? "" : callId)));
             openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             openIntent.putExtra("callId", callId);
 
@@ -389,10 +416,12 @@ public class MainActivity extends BridgeActivity {
                     .setCategory(NotificationCompat.CATEGORY_CALL)
                     .setVisibility(Notification.VISIBILITY_PUBLIC)
                     .setDefaults(Notification.DEFAULT_ALL)
+                    .setOngoing(true)
                     .addAction(android.R.drawable.sym_call_outgoing, "Answer", answerPendingIntent)
                     .addAction(android.R.drawable.sym_call_missed, "Decline", declinePendingIntent)
-                    .setAutoCancel(true)
-                    .setContentIntent(contentPendingIntent);
+                    .setAutoCancel(false)
+                    .setContentIntent(contentPendingIntent)
+                    .setFullScreenIntent(contentPendingIntent, true);
 
             Bitmap av = decodeAvatarBitmap(photoData);
             if (av != null) {
@@ -442,41 +471,88 @@ public class MainActivity extends BridgeActivity {
     }
 
     @JavascriptInterface
-    public void showMessageNotification(final String senderName, final String messageBody, final String msgId, final String photoData) {
+    public void showMessageNotification(final String senderName, final String messageBody, final String msgId, final String photoData, final String senderUid) {
         runOnUiThread(() -> {
             ensureSystemChannelsRegistered();
             Intent openIntent = new Intent(this, MainActivity.class);
+            openIntent.setAction("com.alamin7ah.duotalk.PUSH_OPEN_MESSAGE");
+            openIntent.setData(Uri.parse("duotalk://message/open/" + (msgId == null ? "" : msgId)));
             openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             openIntent.putExtra("msgId", msgId);
+            openIntent.putExtra("senderUid", senderUid);
+            int pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT
+                    | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+            PendingIntent pendingIntent = PendingIntent.getActivity(this, MSG_NOTIFICATION_ID, openIntent, pendingFlags);
 
-            PendingIntent pendingIntent = PendingIntent.getActivity(
-                    this,
-                    MSG_NOTIFICATION_ID,
-                    openIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0)
-            );
+            Intent replyIntent = new Intent(this, DuoTalkNotificationActionReceiver.class);
+            replyIntent.setAction(DuoTalkNotificationActionReceiver.ACTION_REPLY);
+            replyIntent.setData(Uri.parse("duotalk://message/reply/" + (msgId == null ? "" : msgId)));
+            replyIntent.putExtra(DuoTalkNotificationActionReceiver.EXTRA_PEER_UID, senderUid);
+            int replyFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) replyFlags |= PendingIntent.FLAG_MUTABLE;
+            else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) replyFlags |= PendingIntent.FLAG_IMMUTABLE;
+            PendingIntent replyPending = PendingIntent.getBroadcast(this, (msgId == null ? 0 : msgId.hashCode()) ^ 0x51A7, replyIntent, replyFlags);
+            androidx.core.app.RemoteInput remoteInput = new androidx.core.app.RemoteInput.Builder(DuoTalkNotificationActionReceiver.EXTRA_REPLY)
+                    .setLabel("Type a reply…").build();
+            NotificationCompat.Action replyAction = new NotificationCompat.Action.Builder(
+                    android.R.drawable.ic_menu_send, "Reply", replyPending)
+                    .addRemoteInput(remoteInput).setAllowGeneratedReplies(true).build();
 
             NotificationCompat.Builder builder = new NotificationCompat.Builder(this, MSG_CHANNEL_ID)
                     .setSmallIcon(android.R.drawable.sym_action_chat)
-                    .setContentTitle(senderName != null ? senderName : "Duo Talk")
+                    .setContentTitle(senderName != null ? senderName : "New message")
                     .setContentText(messageBody != null ? messageBody : "New message")
                     .setStyle(new NotificationCompat.BigTextStyle().bigText(messageBody != null ? messageBody : "New message"))
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
                     .setCategory(NotificationCompat.CATEGORY_MESSAGE)
                     .setVisibility(Notification.VISIBILITY_PUBLIC)
                     .setDefaults(Notification.DEFAULT_ALL)
+                    .setWhen(System.currentTimeMillis())
+                    .setShowWhen(true)
                     .setAutoCancel(true)
-                    .setContentIntent(pendingIntent);
+                    .setContentIntent(pendingIntent)
+                    .addAction(replyAction);
 
             Bitmap av = decodeAvatarBitmap(photoData);
-            if (av != null) {
-                builder.setLargeIcon(av);
-            }
+            if (av != null) builder.setLargeIcon(av);
+            try { NotificationManagerCompat.from(this).notify(MSG_NOTIFICATION_ID, builder.build()); }
+            catch (SecurityException ignored) { }
+        });
+    }
 
-            try {
-                NotificationManagerCompat.from(this).notify(MSG_NOTIFICATION_ID, builder.build());
-            } catch (SecurityException ignored) {
-            }
+    @JavascriptInterface
+    public void showOutgoingCallNotification(final String title, final String message, final String callId, final String photoData) {
+        runOnUiThread(() -> {
+            ensureSystemChannelsRegistered();
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+            Intent open = new Intent(this, MainActivity.class);
+            open.setAction("com.alamin7ah.duotalk.PUSH_OPEN_CALL");
+            open.setData(Uri.parse("duotalk://call/open/" + (callId == null ? "" : callId)));
+            open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            open.putExtra("callId", callId);
+            PendingIntent content = PendingIntent.getActivity(this, CALL_NOTIFICATION_ID, open, flags);
+
+            Intent end = new Intent(ACTION_CALL_END);
+            end.setPackage(getPackageName());
+            end.setData(Uri.parse("duotalk://call/end/" + (callId == null ? "" : callId)));
+            end.putExtra("callId", callId);
+            PendingIntent endPending = PendingIntent.getBroadcast(this, 9104, end, flags);
+
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CALL_CHANNEL_ID)
+                    .setSmallIcon(android.R.drawable.sym_call_outgoing)
+                    .setContentTitle(title != null ? title : "Calling")
+                    .setContentText(message != null ? message : "Calling…")
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setCategory(NotificationCompat.CATEGORY_CALL)
+                    .setVisibility(Notification.VISIBILITY_PUBLIC)
+                    .setOngoing(true)
+                    .setAutoCancel(false)
+                    .setContentIntent(content)
+                    .addAction(android.R.drawable.sym_call_missed, "Cancel", endPending);
+            Bitmap av = decodeAvatarBitmap(photoData);
+            if (av != null) builder.setLargeIcon(av);
+            try { NotificationManagerCompat.from(this).notify(CALL_NOTIFICATION_ID, builder.build()); }
+            catch (SecurityException ignored) { }
         });
     }
 
