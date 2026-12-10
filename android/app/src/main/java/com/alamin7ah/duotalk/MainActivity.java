@@ -16,6 +16,7 @@ import android.graphics.Color;
 import android.media.AudioAttributes;
 import android.media.RingtoneManager;
 import android.net.Uri;
+import android.provider.MediaStore;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -37,6 +38,8 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import com.google.firebase.messaging.FirebaseMessaging;
 import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -45,6 +48,7 @@ public class MainActivity extends BridgeActivity {
     private static final int REQ_VOICE_PERM = 2002;
     private static final int REQ_PHOTOS_PERM = 2003;
     private static final int REQ_CALL_PERM = 2004;
+    private static final int REQ_PROFILE_PHOTO = 2005;
     private static final String CALL_CHANNEL_ID = "duotalk_incoming_call_channel";
     private static final String MISSED_CALL_CHANNEL_ID = "duotalk_missed_call_channel";
     private static final String MSG_CHANNEL_ID = "duotalk_messages_channel";
@@ -593,9 +597,120 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
+
+    @JavascriptInterface
+    public void pickProfilePhoto() {
+        runOnUiThread(this::requestProfilePhotoPermissionThenOpen);
+    }
+
+    private boolean hasProfilePhotoPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES)
+                    == PackageManager.PERMISSION_GRANTED;
+        }
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.M
+                || ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void requestProfilePhotoPermissionThenOpen() {
+        if (hasProfilePhotoPermission()) {
+            launchProfileGallery();
+            return;
+        }
+        String permission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                ? Manifest.permission.READ_MEDIA_IMAGES : Manifest.permission.READ_EXTERNAL_STORAGE;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            ActivityCompat.requestPermissions(this, new String[]{permission}, REQ_PROFILE_PHOTO);
+        } else {
+            launchProfileGallery();
+        }
+    }
+
+    private void launchProfileGallery() {
+        try {
+            Intent pick = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+            pick.setType("image/*");
+            startActivityForResult(pick, REQ_PROFILE_PHOTO);
+        } catch (Exception error) {
+            notifyProfilePhotoError();
+        }
+    }
+
+    private void notifyProfilePhotoError() {
+        runOnUiThread(() -> {
+            if (this.bridge != null && this.bridge.getWebView() != null) {
+                this.bridge.getWebView().evaluateJavascript(
+                        "window.DuoNativeProfilePhotoError && window.DuoNativeProfilePhotoError();", null);
+            }
+        });
+    }
+
+    private String readProfilePhotoDataUrl(Uri uri) {
+        Bitmap bitmap = null;
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            try (InputStream stream = getContentResolver().openInputStream(uri)) {
+                if (stream == null) return "";
+                BitmapFactory.decodeStream(stream, null, bounds);
+            }
+            int sample = 1;
+            while (Math.max(bounds.outWidth / sample, bounds.outHeight / sample) > 1600) sample *= 2;
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inSampleSize = sample;
+            try (InputStream stream = getContentResolver().openInputStream(uri)) {
+                if (stream == null) return "";
+                bitmap = BitmapFactory.decodeStream(stream, null, options);
+            }
+            if (bitmap == null) return "";
+            int maxSide = Math.max(bitmap.getWidth(), bitmap.getHeight());
+            if (maxSide > 1280) {
+                float scale = 1280f / maxSide;
+                Bitmap scaled = Bitmap.createScaledBitmap(bitmap,
+                        Math.max(1, Math.round(bitmap.getWidth() * scale)),
+                        Math.max(1, Math.round(bitmap.getHeight() * scale)), true);
+                if (scaled != bitmap) {
+                    bitmap.recycle();
+                    bitmap = scaled;
+                }
+            }
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 82, output);
+            return "data:image/jpeg;base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP);
+        } catch (Exception error) {
+            Log.e("DuoTalkPhoto", "Unable to read selected profile photo", error);
+            return "";
+        } finally {
+            if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_PROFILE_PHOTO) return;
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        String photoData = readProfilePhotoDataUrl(data.getData());
+        if (photoData.isEmpty()) {
+            notifyProfilePhotoError();
+            return;
+        }
+        if (this.bridge != null && this.bridge.getWebView() != null) {
+            this.bridge.getWebView().evaluateJavascript(
+                    "window.DuoNativeProfilePhotoPicked && window.DuoNativeProfilePhotoPicked("
+                            + JSONObject.quote(photoData) + ");", null);
+        }
+    }
+
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_PROFILE_PHOTO) {
+            if (hasProfilePhotoPermission()) launchProfileGallery();
+            else notifyProfilePhotoError();
+            return;
+        }
         if ((requestCode == REQ_VOICE_PERM || requestCode == REQ_CALL_PERM) && pendingWebPermissionRequest != null) {
             boolean audioGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
                     == PackageManager.PERMISSION_GRANTED;
