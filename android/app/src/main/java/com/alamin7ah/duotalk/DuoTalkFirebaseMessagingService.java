@@ -4,6 +4,7 @@ import android.app.ActivityManager;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.app.RemoteInput;
 import android.media.AudioAttributes;
 import android.media.RingtoneManager;
 import android.content.Context;
@@ -15,14 +16,12 @@ import android.os.Build;
 import android.util.Log;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
-import com.google.firebase.messaging.FirebaseMessagingService;
-import com.google.firebase.messaging.RemoteMessage;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.Map;
 
-public class DuoTalkFirebaseMessagingService extends FirebaseMessagingService {
+public class DuoTalkFirebaseMessagingService extends com.google.firebase.messaging.FirebaseMessagingService {
     private static final String CALL_CHANNEL = "duotalk_incoming_call_channel";
     private static final String MESSAGE_CHANNEL = "duotalk_messages_channel";
     private static final int CALL_ID = 9001;
@@ -33,18 +32,19 @@ public class DuoTalkFirebaseMessagingService extends FirebaseMessagingService {
     }
 
     @Override
-    public void onMessageReceived(RemoteMessage remoteMessage) {
+    public void onMessageReceived(com.google.firebase.messaging.RemoteMessage remoteMessage) {
         Map<String, String> data = remoteMessage.getData();
         String type = data.get("type");
         if (type == null || isAppForeground()) return;
         ensureChannels();
-        String title = safe(data.get("senderName"), "Duo Talk");
-        String body = safe(data.get("preview"), type.equals("call") ? "Incoming call" : "New message");
+        String title = safe(data.get("senderName"), "New message");
+        String body = safe(data.get("preview"), "New message");
+        String senderUid = safe(data.get("senderId"), "");
         Bitmap avatar = downloadAvatar(data.get("avatarUrl"));
         if ("call".equals(type)) {
             showCall(title, body, safe(data.get("callId"), ""), avatar);
         } else if ("message".equals(type)) {
-            showMessage(title, body, safe(data.get("messageId"), ""), avatar);
+            showMessage(title, body, safe(data.get("messageId"), ""), senderUid, avatar);
         }
     }
 
@@ -69,7 +69,7 @@ public class DuoTalkFirebaseMessagingService extends FirebaseMessagingService {
         call.setDescription("Incoming Duo Talk calls");
         call.enableVibration(true);
         call.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
-        android.net.Uri ringtone = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
+        Uri ringtone = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
         AudioAttributes callAudio = new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -84,6 +84,8 @@ public class DuoTalkFirebaseMessagingService extends FirebaseMessagingService {
     private void showCall(String title, String body, String callId, Bitmap avatar) {
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
         Intent open = new Intent(this, MainActivity.class);
+        open.setAction("com.alamin7ah.duotalk.PUSH_OPEN_CALL");
+        open.setData(Uri.parse("duotalk://call/open/" + callId));
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         open.putExtra("callId", callId);
         PendingIntent content = PendingIntent.getActivity(this, 9001, open, flags);
@@ -109,22 +111,47 @@ public class DuoTalkFirebaseMessagingService extends FirebaseMessagingService {
                 .setCategory(NotificationCompat.CATEGORY_CALL)
                 .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setWhen(System.currentTimeMillis())
+                .setShowWhen(true)
                 .setOngoing(true)
                 .setAutoCancel(false)
-                .addAction(android.R.drawable.sym_call_outgoing, "Accept", answerPending)
+                .addAction(android.R.drawable.sym_call_outgoing, "Answer", answerPending)
                 .addAction(android.R.drawable.sym_call_missed, "Decline", declinePending)
-                .setContentIntent(content);
+                .setContentIntent(content)
+                .setFullScreenIntent(content, true);
         if (avatar != null) builder.setLargeIcon(avatar);
         try { NotificationManagerCompat.from(this).notify(CALL_ID, builder.build()); }
         catch (SecurityException error) { Log.w("DuoTalkPush", "Notification permission denied", error); }
     }
 
-    private void showMessage(String title, String body, String messageId, Bitmap avatar) {
+    private void showMessage(String title, String body, String messageId, String senderUid, Bitmap avatar) {
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
         Intent open = new Intent(this, MainActivity.class);
+        open.setAction("com.alamin7ah.duotalk.PUSH_OPEN_MESSAGE");
+        open.setData(Uri.parse("duotalk://message/open/" + messageId));
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         open.putExtra("msgId", messageId);
-        int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+        open.putExtra("senderUid", senderUid);
         PendingIntent content = PendingIntent.getActivity(this, messageId.hashCode(), open, flags);
+
+        Intent replyIntent = new Intent(this, DuoTalkNotificationActionReceiver.class);
+        replyIntent.setAction(DuoTalkNotificationActionReceiver.ACTION_REPLY);
+        replyIntent.setData(Uri.parse("duotalk://message/reply/" + messageId));
+        replyIntent.putExtra(DuoTalkNotificationActionReceiver.EXTRA_PEER_UID, senderUid);
+        int replyFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) replyFlags |= PendingIntent.FLAG_MUTABLE;
+        else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) replyFlags |= PendingIntent.FLAG_IMMUTABLE;
+        PendingIntent replyPending = PendingIntent.getBroadcast(this, messageId.hashCode() ^ 0x51A7, replyIntent, replyFlags);
+        RemoteInput remoteInput = new RemoteInput.Builder(DuoTalkNotificationActionReceiver.EXTRA_REPLY)
+                .setLabel("Type a reply…")
+                .build();
+
+        NotificationCompat.Action replyAction = new NotificationCompat.Action.Builder(
+                android.R.drawable.ic_menu_send, "Reply", replyPending)
+                .addRemoteInput(remoteInput)
+                .setAllowGeneratedReplies(true)
+                .build();
+
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, MESSAGE_CHANNEL)
                 .setSmallIcon(android.R.drawable.sym_action_chat)
                 .setContentTitle(title)
@@ -132,8 +159,11 @@ public class DuoTalkFirebaseMessagingService extends FirebaseMessagingService {
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
                 .setCategory(NotificationCompat.CATEGORY_MESSAGE)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setWhen(System.currentTimeMillis())
+                .setShowWhen(true)
                 .setAutoCancel(true)
-                .setContentIntent(content);
+                .setContentIntent(content)
+                .addAction(replyAction);
         if (avatar != null) builder.setLargeIcon(avatar);
         try { NotificationManagerCompat.from(this).notify(messageId.hashCode(), builder.build()); }
         catch (SecurityException error) { Log.w("DuoTalkPush", "Notification permission denied", error); }
