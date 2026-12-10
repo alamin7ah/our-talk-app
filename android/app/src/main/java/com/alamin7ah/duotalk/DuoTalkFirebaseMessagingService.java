@@ -13,6 +13,8 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Build;
+import android.os.PowerManager;
+import android.graphics.Color;
 import android.util.Log;
 import android.util.Base64;
 import androidx.core.app.NotificationCompat;
@@ -26,6 +28,8 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
     private static final String CALL_CHANNEL = "duotalk_incoming_call_channel";
     private static final String MESSAGE_CHANNEL = "duotalk_messages_channel";
     private static final int CALL_ID = 9001;
+    private static final int MISSED_CALL_ID = 9003;
+    private static final String MISSED_CALL_CHANNEL = "duotalk_missed_call_channel";
 
     @Override
     public void onNewToken(String token) {
@@ -36,7 +40,8 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
     public void onMessageReceived(com.google.firebase.messaging.RemoteMessage remoteMessage) {
         Map<String, String> data = remoteMessage.getData();
         String type = data.get("type");
-        if (type == null || isAppForeground()) return;
+        if (type == null) return;
+        if (isAppForeground() && isScreenInteractive()) return;
         ensureChannels();
         String title = safe(data.get("senderName"), "New message");
         String body = safe(data.get("preview"), "New message");
@@ -46,6 +51,9 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
         String messageId = safe(data.get("messageId"), "");
         if ("call".equals(type)) {
             showCall(title, body, callId, null);
+        } else if ("call_cancel".equals(type)) {
+            NotificationManagerCompat.from(this).cancel(CALL_ID);
+            showMissedCall(title, body, senderUid, callId, null);
         } else if ("message".equals(type)) {
             showMessage(title, body, messageId, senderUid, null);
         }
@@ -54,9 +62,17 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
                 Bitmap avatar = downloadAvatar(avatarUrl);
                 if (avatar == null) return;
                 if ("call".equals(type)) showCall(title, body, callId, avatar);
+                else if ("call_cancel".equals(type)) showMissedCall(title, body, senderUid, callId, avatar);
                 else if ("message".equals(type)) showMessage(title, body, messageId, senderUid, avatar);
             }).start();
         }
+    }
+
+    private boolean isScreenInteractive() {
+        try {
+            PowerManager power = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            return power == null || power.isInteractive();
+        } catch (Exception ignored) { return true; }
     }
 
     private boolean isAppForeground() {
@@ -118,7 +134,7 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CALL_CHANNEL)
                 .setSmallIcon(android.R.drawable.sym_call_incoming)
                 .setContentTitle(title)
-                .setContentText(body)
+                .setContentText("")
                 .setCategory(NotificationCompat.CATEGORY_CALL)
                 .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -127,6 +143,7 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setAutoCancel(false)
+                .setOnlyAlertOnce(true)
                 .addAction(android.R.drawable.sym_call_outgoing, "Answer", answerPending)
                 .addAction(android.R.drawable.sym_call_missed, "Decline", declinePending)
                 .setContentIntent(content)
@@ -134,6 +151,37 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
         if (avatar != null) builder.setLargeIcon(avatar);
         try { NotificationManagerCompat.from(this).notify(CALL_ID, builder.build()); }
         catch (SecurityException error) { Log.w("DuoTalkPush", "Notification permission denied", error); }
+    }
+
+    private void showMissedCall(String title, String body, String peerUid, String callId, Bitmap avatar) {
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+        Intent openCalls = new Intent(this, MainActivity.class);
+        openCalls.setAction("com.alamin7ah.duotalk.PUSH_OPEN_CALLS");
+        openCalls.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent content = PendingIntent.getActivity(this, 9104, openCalls, flags);
+
+        Intent redial = new Intent(this, MainActivity.class);
+        redial.setAction("com.alamin7ah.duotalk.PUSH_REDIAL");
+        redial.setData(Uri.parse("duotalk://call/redial/" + callId));
+        redial.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        redial.putExtra("peerUid", peerUid);
+        PendingIntent redialPending = PendingIntent.getActivity(this, 9105, redial, flags);
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, MISSED_CALL_CHANNEL)
+                .setSmallIcon(android.R.drawable.sym_call_missed)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setColor(Color.rgb(0, 112, 255))
+                .setOnlyAlertOnce(true)
+                .setAutoCancel(true)
+                .setContentIntent(content)
+                .addAction(android.R.drawable.sym_call_outgoing, "Tap to call", redialPending);
+        if (avatar != null) builder.setLargeIcon(avatar);
+        try { NotificationManagerCompat.from(this).notify(MISSED_CALL_ID, builder.build()); }
+        catch (SecurityException error) { Log.w("DuoTalkPush", "Missed-call notification permission denied", error); }
     }
 
     private void showMessage(String title, String body, String messageId, String senderUid, Bitmap avatar) {
