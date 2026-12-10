@@ -130,6 +130,7 @@ public class MainActivity extends BridgeActivity {
             Log.e("DuoTalkFCM", "Capacitor WebView is not ready; JS bridge install skipped");
             return;
         }
+        this.bridge.getWebView().setLongClickable(true);
         this.bridge.getWebView().addJavascriptInterface(this, "MainActivity");
         this.bridge.getWebView().setWebChromeClient(new WebChromeClient() {
             @Override
