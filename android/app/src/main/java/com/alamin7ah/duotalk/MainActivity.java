@@ -557,6 +557,28 @@ public class MainActivity extends BridgeActivity {
     }
 
     @JavascriptInterface
+    public void startCallForegroundService(final boolean video) {
+        runOnUiThread(() -> {
+            Intent service = new Intent(this, DuoTalkCallForegroundService.class);
+            service.putExtra("video", video);
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service);
+                else startService(service);
+            } catch (Exception ignored) { }
+        });
+    }
+
+    @JavascriptInterface
+    public void stopCallForegroundService() {
+        runOnUiThread(() -> {
+            try {
+                stopService(new Intent(this, DuoTalkCallForegroundService.class));
+                NotificationManagerCompat.from(this).cancel(9010);
+            } catch (Exception ignored) { }
+        });
+    }
+
+    @JavascriptInterface
     public void dismissCallNotification() {
         runOnUiThread(() -> {
             try {
