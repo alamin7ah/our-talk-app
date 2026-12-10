@@ -21,6 +21,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Base64;
+import android.util.Log;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
@@ -120,24 +121,38 @@ public class MainActivity extends BridgeActivity {
         registerCallActionReceiver();
         ensureSystemChannelsRegistered();
 
-        if (this.bridge != null && this.bridge.getWebView() != null) {
-            this.bridge.getWebView().addJavascriptInterface(this, "MainActivity");
-            this.bridge.getWebView().setWebChromeClient(new WebChromeClient() {
-                @Override
-                public void onPermissionRequest(final PermissionRequest request) {
-                    runOnUiThread(() -> {
-                        if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECORD_AUDIO)
-                                == PackageManager.PERMISSION_GRANTED) {
-                            request.grant(request.getResources());
-                        } else {
-                            pendingWebPermissionRequest = request;
-                            requestVoicePermissionIfNeeded();
-                        }
-                    });
-                }
-            });
-        }
+        installDuoTalkJavascriptBridge();
         handlePushAction(getIntent());
+    }
+
+    private void installDuoTalkJavascriptBridge() {
+        if (this.bridge == null || this.bridge.getWebView() == null) {
+            Log.e("DuoTalkFCM", "Capacitor WebView is not ready; JS bridge install skipped");
+            return;
+        }
+        this.bridge.getWebView().addJavascriptInterface(this, "MainActivity");
+        this.bridge.getWebView().setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                runOnUiThread(() -> {
+                    if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECORD_AUDIO)
+                            == PackageManager.PERMISSION_GRANTED) {
+                        request.grant(request.getResources());
+                    } else {
+                        pendingWebPermissionRequest = request;
+                        requestVoicePermissionIfNeeded();
+                    }
+                });
+            }
+        });
+        Log.i("DuoTalkFCM", "MainActivity JavascriptInterface installed");
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        installDuoTalkJavascriptBridge();
+        new Handler(Looper.getMainLooper()).postDelayed(this::registerFcmToken, 1200);
     }
 
     @Override
@@ -181,18 +196,33 @@ public class MainActivity extends BridgeActivity {
 
     @JavascriptInterface
     public void registerFcmToken() {
+        Log.i("DuoTalkFCM", "registerFcmToken called");
         try {
             FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
-                if (!task.isSuccessful() || task.getResult() == null) return;
+                if (!task.isSuccessful()) {
+                    Log.e("DuoTalkFCM", "FCM getToken failed", task.getException());
+                    return;
+                }
                 final String token = task.getResult();
+                if (token == null || token.isEmpty()) {
+                    Log.e("DuoTalkFCM", "FCM returned an empty token");
+                    return;
+                }
+                getSharedPreferences("duotalk_push", MODE_PRIVATE).edit().putString("fcm_token", token).apply();
+                Log.i("DuoTalkFCM", "FCM token received and stored locally");
                 runOnUiThread(() -> {
                     if (this.bridge != null && this.bridge.getWebView() != null) {
                         String js = "if(window.DuoTalkOnFcmToken){window.DuoTalkOnFcmToken(" + JSONObject.quote(token) + ");}";
-                        this.bridge.getWebView().evaluateJavascript(js, null);
+                        this.bridge.getWebView().evaluateJavascript(js, value ->
+                                Log.i("DuoTalkFCM", "Web token callback result: " + value));
+                    } else {
+                        Log.e("DuoTalkFCM", "WebView unavailable while delivering FCM token");
                     }
                 });
             });
-        } catch (Exception ignored) { }
+        } catch (Exception error) {
+            Log.e("DuoTalkFCM", "registerFcmToken exception", error);
+        }
     }
 
     private void registerCallActionReceiver() {
