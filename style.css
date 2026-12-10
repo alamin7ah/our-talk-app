@@ -1239,3 +1239,21 @@ body.dark-mode .corner-shadow {
 .sheet-action-btn.cancel { background: transparent; }
 .sheet-action-btn.disabled-action { opacity: 0.45; cursor: not-allowed; }
 .forward-targets-list { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; }
+
+
+/* Messenger-style pull-to-refresh indicator */
+.duo-pull-refresh {
+  position: absolute; z-index: 40; top: calc(58px + env(safe-area-inset-top, 0px));
+  left: 50%; transform: translate(-50%, -18px); display: flex; align-items: center;
+  gap: 9px; padding: 8px 14px; border-radius: 999px; color: #0b74ff;
+  background: var(--surface); box-shadow: 0 5px 18px rgba(15,76,168,.14);
+  font-size: 12px; font-weight: 700; opacity: 0; pointer-events: none;
+  transition: opacity .18s ease, transform .18s ease;
+}
+.duo-pull-refresh[data-state="pull"], .duo-pull-refresh[data-state="loading"],
+.duo-pull-refresh[data-state="done"], .duo-pull-refresh[data-state="error"] {
+  opacity: 1; transform: translate(-50%, 0);
+}
+.duo-pull-spinner { width: 15px; height: 15px; border: 2px solid rgba(11,116,255,.22); border-top-color: #0b74ff; border-radius: 50%; }
+.duo-pull-refresh[data-state="loading"] .duo-pull-spinner { animation: duoPullSpin .7s linear infinite; }
+@keyframes duoPullSpin { to { transform: rotate(360deg); } }
