@@ -175,6 +175,11 @@ public class MainActivity extends BridgeActivity {
             new Handler(Looper.getMainLooper()).postDelayed(() -> dispatchJsCallAction("decline", callId == null ? "" : callId), 1000);
         } else if ("com.alamin7ah.duotalk.PUSH_OPEN_CALL".equals(action)) {
             new Handler(Looper.getMainLooper()).postDelayed(() -> dispatchJsCallAction("open", callId == null ? "" : callId), 1000);
+        } else if ("com.alamin7ah.duotalk.PUSH_OPEN_CALLS".equals(action)) {
+            new Handler(Looper.getMainLooper()).postDelayed(() -> dispatchJsCallAction("openCalls", ""), 700);
+        } else if ("com.alamin7ah.duotalk.PUSH_REDIAL".equals(action)) {
+            String peerUid = intent.getStringExtra("peerUid");
+            new Handler(Looper.getMainLooper()).postDelayed(() -> dispatchJsCallAction("redial", peerUid == null ? "" : peerUid), 700);
         } else if ("com.alamin7ah.duotalk.PUSH_OPEN_MESSAGE".equals(action)) {
             String peerUid = intent.getStringExtra("senderUid");
             String msgId = intent.getStringExtra("msgId");
@@ -453,12 +458,13 @@ public class MainActivity extends BridgeActivity {
             NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CALL_CHANNEL_ID)
                     .setSmallIcon(android.R.drawable.sym_call_incoming)
                     .setContentTitle(title != null ? title : "Incoming Call")
-                    .setContentText(message != null ? message : "Incoming call on Duo Talk")
+                    .setContentText("")
                     .setPriority(NotificationCompat.PRIORITY_MAX)
                     .setCategory(NotificationCompat.CATEGORY_CALL)
                     .setVisibility(Notification.VISIBILITY_PUBLIC)
                     .setDefaults(Notification.DEFAULT_ALL)
                     .setFullScreenIntent(contentPendingIntent, true)
+                    .setOnlyAlertOnce(true)
                     .addAction(android.R.drawable.sym_call_outgoing, "Answer", answerPendingIntent)
                     .addAction(android.R.drawable.sym_call_missed, "Decline", declinePendingIntent)
                     .setAutoCancel(true)
@@ -488,6 +494,11 @@ public class MainActivity extends BridgeActivity {
             redialIntent.putExtra("peerUid", peerUid != null ? peerUid : "");
             PendingIntent redialPendingIntent = PendingIntent.getBroadcast(this, 9103, redialIntent, pendingFlags);
 
+            Intent openCallsIntent = new Intent(this, MainActivity.class);
+            openCallsIntent.setAction("com.alamin7ah.duotalk.PUSH_OPEN_CALLS");
+            openCallsIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent openCallsPendingIntent = PendingIntent.getActivity(this, 9104, openCallsIntent, pendingFlags);
+
             NotificationCompat.Builder builder = new NotificationCompat.Builder(this, MISSED_CALL_CHANNEL_ID)
                     .setSmallIcon(android.R.drawable.sym_call_missed)
                     .setContentTitle(title != null ? title : "Duo Talk")
@@ -495,9 +506,10 @@ public class MainActivity extends BridgeActivity {
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
                     .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)
                     .setVisibility(Notification.VISIBILITY_PUBLIC)
+                    .setColor(Color.rgb(0, 112, 255))
                     .addAction(android.R.drawable.sym_call_outgoing, "Tap to call", redialPendingIntent)
                     .setAutoCancel(true)
-                    .setContentIntent(redialPendingIntent);
+                    .setContentIntent(openCallsPendingIntent);
 
             Bitmap av = decodeAvatarBitmap(photoData);
             if (av != null) {
