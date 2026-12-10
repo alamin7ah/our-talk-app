@@ -1081,7 +1081,65 @@ body.dark-mode .corner-shadow {
 .media-cat-row { display: flex; align-items: center; justify-content: space-between; background: var(--surface-soft); border-radius: 12px; padding: 10px 12px; font-size: 13.5px; }
 .media-cat-img { width: 54px; height: 54px; border-radius: 10px; object-fit: cover; }
 
+/* Duo Talk call screen polish: existing controls and theme tokens stay intact. */
 .call-screen {
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(33, 150, 243, 0.13), transparent 42%),
+    linear-gradient(145deg, var(--bg-top) 0%, var(--bg-mid) 56%, var(--bg-bot) 100%);
+}
+.call-screen::before,
+.call-screen::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 48% 52% 62% 38% / 42% 38% 62% 58%;
+  filter: blur(1px);
+}
+.call-screen::before {
+  width: 125vw;
+  height: 48vh;
+  top: -18vh;
+  left: -38vw;
+  transform: rotate(-18deg);
+  background: linear-gradient(115deg, rgba(14, 165, 233, 0.12), rgba(59, 130, 246, 0.025) 58%, transparent);
+}
+.call-screen::after {
+  width: 115vw;
+  height: 42vh;
+  bottom: -16vh;
+  right: -42vw;
+  transform: rotate(-20deg);
+  background: linear-gradient(115deg, transparent, rgba(14, 165, 233, 0.08), rgba(59, 130, 246, 0.025));
+}
+.call-top-logo { display: none !important; }
+.call-main-avatar {
+  width: 96px;
+  height: 96px;
+  overflow: hidden;
+  border-radius: 50%;
+  border: 3px solid #79bcff;
+  background: #dceeff;
+  color: #0b74ff;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 0 0 10px rgba(24, 152, 255, 0.07), 0 12px 32px rgba(11, 116, 255, 0.12);
+}
+.call-main-avatar .av-photo-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.call-identity-block { margin-top: -4px; }
+.call-identity-block h2 { font-size: 27px; letter-spacing: -0.35px; }
+.call-identity-block > div { font-size: 14px; }
+.call-screen > * { position: relative; z-index: 1; }
+
+.call-screen {
+  position: fixed;
   position: fixed;
   inset: 0;
   min-height: 100dvh;
