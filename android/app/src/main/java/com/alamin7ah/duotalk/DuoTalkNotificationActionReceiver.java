@@ -1,10 +1,9 @@
 package com.alamin7ah.duotalk;
 
-import android.app.RemoteInput;
+import androidx.core.app.RemoteInput;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.os.Build;
 
 public class DuoTalkNotificationActionReceiver extends BroadcastReceiver {
     public static final String ACTION_REPLY = "com.alamin7ah.duotalk.NOTIFICATION_REPLY";
