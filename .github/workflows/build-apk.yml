@@ -41,12 +41,36 @@ jobs:
             fi
           fi
           if [ ! -f "android/gradlew" ]; then
+            mkdir -p /tmp/duotalk-native-backup
+            if [ -d "android/app/src/main/java/com/alamin7ah/duotalk" ]; then
+              cp -R "android/app/src/main/java/com/alamin7ah/duotalk" /tmp/duotalk-native-backup/duotalk-java
+            fi
+            if [ -f "android/app/src/main/java/com/alamin7ah/duotalk/MainActivity.java" ]; then
+              cp "android/app/src/main/java/com/alamin7ah/duotalk/MainActivity.java" /tmp/duotalk-native-backup/MainActivity.java
+            fi
+            if [ -f "android/app/src/main/AndroidManifest.xml" ]; then
+              cp "android/app/src/main/AndroidManifest.xml" /tmp/duotalk-native-backup/AndroidManifest.xml
+            fi
             rm -rf android
             npx cap add android
+            if [ -d "/tmp/duotalk-native-backup/duotalk-java" ]; then
+              mkdir -p android/app/src/main/java/com/alamin7ah
+              cp -R /tmp/duotalk-native-backup/duotalk-java/. android/app/src/main/java/com/alamin7ah/duotalk/
+            elif [ -f "/tmp/duotalk-native-backup/MainActivity.java" ]; then
+              mkdir -p android/app/src/main/java/com/alamin7ah/duotalk
+              cp /tmp/duotalk-native-backup/MainActivity.java android/app/src/main/java/com/alamin7ah/duotalk/MainActivity.java
+            fi
+            if [ -f "/tmp/duotalk-native-backup/AndroidManifest.xml" ]; then
+              cp /tmp/duotalk-native-backup/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+            fi
           fi
           npx cap sync android
 
-      - name: Force replace app icon from icon.png and bump version to 1.0.6
+      - name: Configure Firebase Messaging SDK
+        run: |
+          sed -i '/^dependencies[[:space:]]*{/a\    implementation "com.google.firebase:firebase-messaging:24.1.0"' android/app/build.gradle
+
+      - name: Force replace app icon from icon.png and bump version to 1.0.7
         run: |
           if [ -f "icon.png" ]; then
             rm -rf android/app/src/main/res/mipmap-anydpi-v26
