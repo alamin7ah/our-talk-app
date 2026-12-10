@@ -1263,8 +1263,20 @@
 
         setTimeout(() => {
           requestSystemNotificationIfNotAllowed();
+          callNativeBridge("registerFcmToken", []);
         }, 280);
       }
+
+      window.DuoTalkOnFcmToken = async function (token) {
+        try {
+          if (!token || !db || !window.DuoCore.currentUserId || !firebase.firestore.FieldValue) return;
+          await db.collection("users").doc(window.DuoCore.currentUserId).set({
+            fcmTokens: firebase.firestore.FieldValue.arrayUnion(token)
+          }, { merge: true });
+        } catch (err) {
+          console.warn("FCM token registration warning:", err);
+        }
+      };
 
       window.DuoCore.openHomeWithUser = openHomeWithUser;
 
@@ -1614,8 +1626,13 @@
 
       async function sendDuoPush(kind, documentId) {
         try {
-          if (!auth || !auth.currentUser || !documentId) return;
-          const idToken = await auth.currentUser.getIdToken();
+          const pushAuth = (typeof firebase !== "undefined" && firebase.auth) ? firebase.auth() : null;
+          const currentUser = pushAuth && pushAuth.currentUser;
+          if (!currentUser || !documentId) {
+            console.warn("Duo Talk push skipped: Firebase user is not ready.");
+            return;
+          }
+          const idToken = await currentUser.getIdToken();
           const response = await fetch(DUO_PUSH_ENDPOINT, {
             method: "POST",
             headers: {
