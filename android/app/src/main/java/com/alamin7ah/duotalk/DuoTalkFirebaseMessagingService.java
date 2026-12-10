@@ -14,6 +14,7 @@ import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Build;
 import android.util.Log;
+import android.util.Base64;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import java.io.InputStream;
@@ -48,7 +49,7 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
         } else if ("message".equals(type)) {
             showMessage(title, body, messageId, senderUid, null);
         }
-        if (avatarUrl != null && avatarUrl.startsWith("https://")) {
+        if (avatarUrl != null && (avatarUrl.startsWith("https://") || avatarUrl.startsWith("data:image/"))) {
             new Thread(() -> {
                 Bitmap avatar = downloadAvatar(avatarUrl);
                 if (avatar == null) return;
@@ -181,7 +182,16 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
     }
 
     private Bitmap downloadAvatar(String avatarUrl) {
-        if (avatarUrl == null || !avatarUrl.startsWith("https://")) return null;
+        if (avatarUrl == null) return null;
+        if (avatarUrl.startsWith("data:image/")) {
+            try {
+                int comma = avatarUrl.indexOf(",");
+                if (comma < 0) return null;
+                byte[] bytes = Base64.decode(avatarUrl.substring(comma + 1), Base64.DEFAULT);
+                return BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+            } catch (Exception ignored) { return null; }
+        }
+        if (!avatarUrl.startsWith("https://")) return null;
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(avatarUrl).openConnection();
