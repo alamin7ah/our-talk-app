@@ -152,7 +152,10 @@ public class MainActivity extends BridgeActivity {
     protected void onResume() {
         super.onResume();
         installDuoTalkJavascriptBridge();
-        new Handler(Looper.getMainLooper()).postDelayed(this::registerFcmToken, 1200);
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            installDuoTalkJavascriptBridge();
+            registerFcmToken();
+        }, 1200);
     }
 
     @Override
