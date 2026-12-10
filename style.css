@@ -840,7 +840,7 @@ body.dark-mode .corner-shadow {
 .inbox-empty-center h3 { font-size: 20px; font-weight: 800; color: #ffffff; margin-top: 8px; text-shadow: 0 2px 8px rgba(0,0,0,0.45); }
 .inbox-empty-center p { font-size: 14.5px; color: #e2e8f0; margin-top: 4px; text-shadow: 0 1px 6px rgba(0,0,0,0.45); }
 
-.chat-msg-row { display: flex; flex-direction: column; user-select: none; transition: transform 0.14s ease; }
+.chat-msg-row { display: flex; flex-direction: column; -webkit-user-select: text; user-select: text; transition: transform 0.14s ease; }
 .chat-msg-row.mine { align-items: flex-end; }
 .chat-msg-row.theirs { align-items: flex-start; }
 
@@ -1257,3 +1257,21 @@ body.dark-mode .corner-shadow {
 .duo-pull-spinner { width: 15px; height: 15px; border: 2px solid rgba(11,116,255,.22); border-top-color: #0b74ff; border-radius: 50%; }
 .duo-pull-refresh[data-state="loading"] .duo-pull-spinner { animation: duoPullSpin .7s linear infinite; }
 @keyframes duoPullSpin { to { transform: rotate(360deg); } }
+
+
+/* Restore Android WebView native text selection and editing actions. */
+body, .tab-panel, .panel-card, .chat-thread-info, .settings-detail-body,
+.msg-bubble-box, .inbox-peer-name, .inbox-peer-sub {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+input, textarea, [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+button, .bnav-item, .story-slot, .chat-thread-card, .icon-btn {
+  -webkit-user-select: none;
+  user-select: none;
+}
