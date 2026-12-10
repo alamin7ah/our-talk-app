@@ -5,15 +5,16 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.graphics.Color;
 import android.graphics.BitmapFactory;
+import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.View;
 import android.view.WindowManager;
-import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -25,13 +26,10 @@ public class IncomingCallActivity extends Activity {
     private String callId = "";
 
     private final BroadcastReceiver callCancelledReceiver = new BroadcastReceiver() {
-        @Override public void onReceive(Context context, Intent intent) {
-            finish();
-        }
+        @Override public void onReceive(Context context, Intent intent) { finish(); }
     };
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
+    @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         callId = getIntent().getStringExtra("callId");
         if (callId == null) callId = "";
@@ -43,78 +41,143 @@ public class IncomingCallActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
+        getWindow().setStatusBarColor(Color.rgb(7, 15, 31));
+        getWindow().setNavigationBarColor(Color.rgb(7, 15, 31));
 
         String callerTitle = getIntent().getStringExtra("callerTitle");
-        if (callerTitle == null || callerTitle.trim().isEmpty()) callerTitle = "Incoming call";
+        if (callerTitle == null || callerTitle.trim().isEmpty()) callerTitle = "Unknown caller";
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setGravity(Gravity.CENTER);
-        root.setPadding(dp(28), dp(36), dp(28), dp(36));
-        root.setBackgroundColor(Color.rgb(9, 18, 34));
+        root.setGravity(Gravity.CENTER_HORIZONTAL);
+        root.setPadding(dp(26), dp(26), dp(26), dp(24));
+        GradientDrawable background = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.rgb(8, 24, 48), Color.rgb(10, 18, 36), Color.rgb(5, 13, 27)});
+        root.setBackground(background);
 
-        ImageView brandLogo = new ImageView(this);
-        try (InputStream logoStream = getAssets().open("public/icon.png")) {
-            brandLogo.setImageBitmap(BitmapFactory.decodeStream(logoStream));
+        TextView topLabel = new TextView(this);
+        topLabel.setText("DUO TALK  •  CALLING");
+        topLabel.setTextColor(Color.rgb(117, 190, 255));
+        topLabel.setTextSize(12);
+        topLabel.setLetterSpacing(0.18f);
+        topLabel.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        topLabel.setGravity(Gravity.CENTER);
+        root.addView(topLabel, new LinearLayout.LayoutParams(-1, dp(34)));
+
+        FrameLayout avatarFrame = new FrameLayout(this);
+        LinearLayout.LayoutParams avatarFrameParams = new LinearLayout.LayoutParams(dp(164), dp(164));
+        avatarFrameParams.gravity = Gravity.CENTER;
+        avatarFrameParams.topMargin = dp(42);
+        root.addView(avatarFrame, avatarFrameParams);
+
+        View outerRing = new View(this);
+        GradientDrawable ring = new GradientDrawable();
+        ring.setShape(GradientDrawable.OVAL);
+        ring.setColor(Color.TRANSPARENT);
+        ring.setStroke(dp(2), Color.rgb(43, 139, 255));
+        outerRing.setBackground(ring);
+        FrameLayout.LayoutParams ringParams = new FrameLayout.LayoutParams(-1, -1);
+        avatarFrame.addView(outerRing, ringParams);
+
+        ImageView avatar = new ImageView(this);
+        GradientDrawable avatarBg = new GradientDrawable();
+        avatarBg.setShape(GradientDrawable.OVAL);
+        avatarBg.setColor(Color.rgb(22, 75, 132));
+        avatarBg.setStroke(dp(4), Color.rgb(91, 174, 255));
+        avatar.setBackground(avatarBg);
+        avatar.setClipToOutline(true);
+        avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        try (InputStream stream = getAssets().open("public/icon.png")) {
+            avatar.setImageBitmap(BitmapFactory.decodeStream(stream));
         } catch (Exception ignored) { }
-        brandLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        LinearLayout.LayoutParams brandLogoParams = new LinearLayout.LayoutParams(dp(92), dp(92));
-        brandLogoParams.gravity = Gravity.CENTER;
-        root.addView(brandLogo, brandLogoParams);
+        FrameLayout.LayoutParams avatarParams = new FrameLayout.LayoutParams(dp(136), dp(136), Gravity.CENTER);
+        avatarFrame.addView(avatar, avatarParams);
+
+        TextView status = new TextView(this);
+        status.setText("●  INCOMING CALL");
+        status.setTextColor(Color.rgb(79, 220, 158));
+        status.setTextSize(12);
+        status.setLetterSpacing(0.12f);
+        status.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        status.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(-1, dp(34));
+        statusParams.topMargin = dp(30);
+        root.addView(status, statusParams);
 
         TextView title = new TextView(this);
         title.setText(callerTitle);
         title.setTextColor(Color.WHITE);
-        title.setTextSize(27);
+        title.setTextSize(29);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         title.setGravity(Gravity.CENTER);
+        title.setMaxLines(2);
         LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(-1, -2);
-        titleParams.topMargin = dp(52);
+        titleParams.topMargin = dp(8);
         root.addView(title, titleParams);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Incoming call");
-        subtitle.setTextColor(Color.rgb(190, 204, 222));
-        subtitle.setTextSize(16);
+        subtitle.setText("Duo Talk voice / video call");
+        subtitle.setTextColor(Color.rgb(167, 187, 213));
+        subtitle.setTextSize(14);
         subtitle.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams subParams = new LinearLayout.LayoutParams(-1, dp(42));
-        subParams.topMargin = dp(8);
+        LinearLayout.LayoutParams subParams = new LinearLayout.LayoutParams(-1, dp(38));
+        subParams.topMargin = dp(5);
         root.addView(subtitle, subParams);
 
-        LinearLayout spacer = new LinearLayout(this);
+        View spacer = new View(this);
         root.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1));
 
-        Button answer = makeButton("Answer", Color.rgb(28, 178, 103));
-        answer.setOnClickListener(v -> launchCallAction("com.alamin7ah.duotalk.PUSH_ANSWER"));
-        root.addView(answer, buttonParams());
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams actionsParams = new LinearLayout.LayoutParams(-1, dp(92));
+        actionsParams.bottomMargin = dp(12);
+        root.addView(actions, actionsParams);
 
-        Button decline = makeButton("Decline", Color.rgb(224, 62, 67));
-        LinearLayout.LayoutParams declineParams = buttonParams();
-        declineParams.topMargin = dp(16);
-        decline.setOnClickListener(v -> launchCallAction("com.alamin7ah.duotalk.PUSH_DECLINE"));
-        root.addView(decline, declineParams);
+        LinearLayout declineColumn = actionColumn("✕", "Decline", Color.rgb(229, 65, 78));
+        LinearLayout answerColumn = actionColumn("☎", "Answer", Color.rgb(30, 190, 112));
+        LinearLayout.LayoutParams colParams = new LinearLayout.LayoutParams(0, -1, 1);
+        actions.addView(declineColumn, colParams);
+        actions.addView(answerColumn, new LinearLayout.LayoutParams(0, -1, 1));
+        declineColumn.setOnClickListener(v -> launchCallAction("com.alamin7ah.duotalk.PUSH_DECLINE"));
+        answerColumn.setOnClickListener(v -> launchCallAction("com.alamin7ah.duotalk.PUSH_ANSWER"));
 
-        LinearLayout bottomSpacer = new LinearLayout(this);
-        root.addView(bottomSpacer, new LinearLayout.LayoutParams(1, 0, 1));
+        TextView footer = new TextView(this);
+        footer.setText("Secure calls • Stay connected");
+        footer.setTextColor(Color.rgb(102, 125, 154));
+        footer.setTextSize(11);
+        footer.setGravity(Gravity.CENTER);
+        root.addView(footer, new LinearLayout.LayoutParams(-1, dp(26)));
+
         setContentView(root);
     }
 
-    private Button makeButton(String label, int color) {
-        Button button = new Button(this);
-        button.setText(label);
-        button.setTextColor(Color.WHITE);
-        button.setTextSize(17);
-        button.setAllCaps(false);
-        button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(color);
-        background.setCornerRadius(dp(32));
-        button.setBackground(background);
-        return button;
-    }
-
-    private LinearLayout.LayoutParams buttonParams() {
-        return new LinearLayout.LayoutParams(-1, dp(60));
+    private LinearLayout actionColumn(String symbol, String label, int color) {
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setGravity(Gravity.CENTER);
+        TextView circle = new TextView(this);
+        circle.setText(symbol);
+        circle.setTextColor(Color.WHITE);
+        circle.setTextSize(27);
+        circle.setGravity(Gravity.CENTER);
+        circle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        GradientDrawable circleBg = new GradientDrawable();
+        circleBg.setShape(GradientDrawable.OVAL);
+        circleBg.setColor(color);
+        circle.setBackground(circleBg);
+        column.addView(circle, new LinearLayout.LayoutParams(dp(62), dp(62)));
+        TextView caption = new TextView(this);
+        caption.setText(label);
+        caption.setTextColor(Color.WHITE);
+        caption.setTextSize(13);
+        caption.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        caption.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams captionParams = new LinearLayout.LayoutParams(-1, dp(26));
+        captionParams.topMargin = dp(4);
+        column.addView(caption, captionParams);
+        return column;
     }
 
     private int dp(int value) {
@@ -131,8 +194,7 @@ public class IncomingCallActivity extends Activity {
         finish();
     }
 
-    @Override
-    protected void onStart() {
+    @Override protected void onStart() {
         super.onStart();
         IntentFilter filter = new IntentFilter(ACTION_CALL_CANCELLED);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -142,8 +204,7 @@ public class IncomingCallActivity extends Activity {
         }
     }
 
-    @Override
-    protected void onStop() {
+    @Override protected void onStop() {
         try { unregisterReceiver(callCancelledReceiver); } catch (Exception ignored) { }
         super.onStop();
     }
