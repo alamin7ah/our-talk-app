@@ -213,19 +213,32 @@ public class MainActivity extends BridgeActivity {
                 }
                 getSharedPreferences("duotalk_push", MODE_PRIVATE).edit().putString("fcm_token", token).apply();
                 Log.i("DuoTalkFCM", "FCM token received and stored locally");
-                runOnUiThread(() -> {
-                    if (this.bridge != null && this.bridge.getWebView() != null) {
-                        String js = "if(window.DuoTalkOnFcmToken){window.DuoTalkOnFcmToken(" + JSONObject.quote(token) + ");}";
-                        this.bridge.getWebView().evaluateJavascript(js, value ->
-                                Log.i("DuoTalkFCM", "Web token callback result: " + value));
-                    } else {
-                        Log.e("DuoTalkFCM", "WebView unavailable while delivering FCM token");
-                    }
-                });
+                runOnUiThread(() -> deliverFcmTokenToWebView(token, 0));
             });
         } catch (Exception error) {
             Log.e("DuoTalkFCM", "registerFcmToken exception", error);
         }
+    }
+
+    private void deliverFcmTokenToWebView(final String token, final int attempt) {
+        if (attempt >= 24) {
+            Log.e("DuoTalkFCM", "Giving up WebView token delivery after retries");
+            return;
+        }
+        if (this.bridge == null || this.bridge.getWebView() == null) {
+            Log.w("DuoTalkFCM", "WebView not ready for FCM token; retry " + attempt);
+            new Handler(Looper.getMainLooper()).postDelayed(() -> deliverFcmTokenToWebView(token, attempt + 1), 750);
+            return;
+        }
+        String js = "(function(){if(typeof window.DuoTalkOnFcmToken==='function'){window.DuoTalkOnFcmToken("
+                + JSONObject.quote(token) + ");return 'callback-called';}return 'callback-not-ready';})();";
+        this.bridge.getWebView().evaluateJavascript(js, value -> {
+            Log.i("DuoTalkFCM", "Web token callback delivery: " + value);
+            if ("\\"callback-not-ready\\"".equals(value) || value == null) {
+                new Handler(Looper.getMainLooper()).postDelayed(
+                        () -> deliverFcmTokenToWebView(token, attempt + 1), 750);
+            }
+        });
     }
 
     private void registerCallActionReceiver() {
