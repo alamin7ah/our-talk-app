@@ -11,6 +11,38 @@ export default {
     };
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
     const url = new URL(request.url);
+    if (request.method === "GET" && url.pathname === "/avatar") {
+      try {
+        if (!env.FIREBASE_SERVICE_ACCOUNT) {
+          return new Response("Notification service unavailable", { status: 500 });
+        }
+        const uid = String(url.searchParams.get("uid") || "").trim();
+        if (!/^[A-Za-z0-9_.-]{1,80}$/.test(uid)) {
+          return new Response("Invalid profile", { status: 400 });
+        }
+        const serviceAccount = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);
+        if (serviceAccount.project_id !== PROJECT_ID) {
+          return new Response("Notification service unavailable", { status: 500 });
+        }
+        const accessToken = await getGoogleAccessToken(serviceAccount);
+        const profile = await firestoreGet(accessToken, `users/${encodeURIComponent(uid)}`);
+        const photo = readString(profile && profile.fields && profile.fields.photoURL);
+        const match = photo.match(/^data:(image\/[A-Za-z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/);
+        if (!match) return new Response("Profile photo not found", { status: 404 });
+        const binary = atob(match[2]);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return new Response(bytes, {
+          headers: {
+            "Content-Type": match[1],
+            "Cache-Control": "public, max-age=900",
+            "Access-Control-Allow-Origin": "*"
+          }
+        });
+      } catch {
+        return new Response("Profile photo unavailable", { status: 404 });
+      }
+    }
     if (request.method === "GET" && url.pathname === "/") {
       return Response.json({ service: "Duo Talk notification gateway", status: "ready" }, { headers: cors });
     }
@@ -88,7 +120,7 @@ export default {
                 type: kind,
                 senderId: senderUserId,
                 senderName,
-                avatarUrl: avatar,
+                avatarUrl,
                 preview,
                 messageId: kind === "message" ? documentId : "",
                 callId: kind === "call" ? documentId : ""
