@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#f5faff" id="metaThemeColor" />
-  <meta name="app-version" content="1.0.9" />
+  <meta name="app-version" content="1.1.0" />
   <title>Duo Talk</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -23,7 +23,7 @@
 
     <div class="auth-main-stack">
       <div class="auth-brand">
-        <div class="auth-logo-transparent" aria-hidden="true"><img src="icon.png" alt="Duo Talk" width="122" height="116" style="object-fit:contain"></div>
+        <div class="auth-logo-transparent" aria-hidden="true"><img src="icon.png" alt="Duo Talk" width="88" height="84" style="object-fit:contain"></div>
 
         <h1 class="auth-brand-title">
           <span class="title-duo">Duo</span>
@@ -184,7 +184,7 @@
 
     <header class="home-header">
       <div class="home-brand-left" id="homeLogoReloadBtn">
-        <img src="icon.png" alt="Duo Talk" width="44" height="42" style="object-fit:contain">
+        <img src="icon.png" alt="Duo Talk" width="36" height="34" style="object-fit:contain">
         <div class="home-brand-wordmark">
           <span class="hm-duo">Duo</span> <span class="hm-talk">Talk</span>
         </div>
@@ -466,6 +466,7 @@
         <div id="publicProfileInfoList" class="public-profile-info-list"></div>
       </div>
     </div>
+      <input type="file" id="profileGalleryFallbackInput" accept="image/*" class="hidden" />
   </section>
 
   <!-- FULLSCREEN PHOTO VIEWER MODAL -->
@@ -788,7 +789,7 @@
     <div class="corner-shadow bottom-right" aria-hidden="true"></div>
 
     <div class="call-top-logo">
-      <img src="icon.png" alt="Duo Talk" width="44" height="42" style="object-fit:contain">
+      <img src="icon.png" alt="Duo Talk" width="36" height="34" style="object-fit:contain">
       <span><strong class="hm-duo">Duo</strong> <em class="hm-talk">Talk</em></span>
     </div>
 
@@ -945,16 +946,19 @@
       let presenceHeartbeatTimer = null;
 
       function syncNativeStatusBar(isNight) {
-        const bgColor = isNight ? "#0b1322" : "#ffffff";
+        const bgColor = isNight ? "#0b1b34" : "#ffffff";
         const meta = $("metaThemeColor");
         if (meta) meta.setAttribute("content", bgColor);
-
         try {
+          if (window.MainActivity && typeof window.MainActivity.setStatusBarTheme === "function") {
+            window.MainActivity.setStatusBarTheme(isNight ? "dark" : "light");
+            return;
+          }
           const cap = window.Capacitor;
           if (cap && cap.Plugins && cap.Plugins.StatusBar) {
             cap.Plugins.StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
             cap.Plugins.StatusBar.setBackgroundColor({ color: bgColor }).catch(() => {});
-            cap.Plugins.StatusBar.setStyle({ style: isNight ? "DARK" : "LIGHT" }).catch(() => {});
+            cap.Plugins.StatusBar.setStyle({ style: isNight ? "LIGHT" : "DARK" }).catch(() => {});
           }
         } catch {}
       }
@@ -1934,11 +1938,17 @@
 
       function triggerGalleryPhotoForProfile(cb) {
         onProfilePhotoPickedCallback = cb;
-        if (window.MainActivity && typeof window.MainActivity.pickProfilePhoto === "function") {
-          window.MainActivity.pickProfilePhoto();
-        } else {
-          window.DuoCore.showToast("Gallery bridge is unavailable. Please reopen the app.");
+        try {
+          if (window.MainActivity && typeof window.MainActivity.pickProfilePhoto === "function") {
+            window.MainActivity.pickProfilePhoto();
+            return;
+          }
+        } catch (error) {
+          console.warn("Native Gallery unavailable; using system picker", error);
         }
+        const picker = $("profileGalleryFallbackInput");
+        if (picker) { picker.value = ""; picker.click(); }
+        else window.DuoCore.showToast("Unable to open Gallery");
       }
 
       function openProfilePhotoCropper(dataUrl, onDone) {
@@ -1984,6 +1994,23 @@
           drawPreview();
         };
         image.onerror = () => window.DuoCore.showToast("Unable to read selected photo"); image.src = dataUrl;
+      }
+      const profileGalleryFallbackInput = $("profileGalleryFallbackInput");
+      if (profileGalleryFallbackInput) {
+        profileGalleryFallbackInput.addEventListener("change", (event) => {
+          const file = event.target.files && event.target.files[0];
+          if (!file || !onProfilePhotoPickedCallback) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            if (typeof reader.result === "string") openProfilePhotoCropper(reader.result, onProfilePhotoPickedCallback);
+            event.target.value = "";
+          };
+          reader.onerror = () => {
+            event.target.value = "";
+            window.DuoCore.showToast("Unable to read selected photo");
+          };
+          reader.readAsDataURL(file);
+        });
       }
       window.DuoNativeProfilePhotoPicked = (dataUrl) => {
         if (dataUrl && typeof onProfilePhotoPickedCallback === "function") openProfilePhotoCropper(dataUrl, onProfilePhotoPickedCallback);
