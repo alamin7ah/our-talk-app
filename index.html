@@ -3171,14 +3171,14 @@
         if ($("inboxMessageInput")) { $("inboxMessageInput").disabled = peerBlocked; $("inboxMessageInput").placeholder = peerBlocked ? "You blocked this user" : "Message..."; }
         if ($("inboxSendBtn")) $("inboxSendBtn").disabled = peerBlocked;
         if ($("inboxComposerBar")) $("inboxComposerBar").classList.toggle("hidden", peerBlocked);
-        if ($("messengerVoiceBar")) $("messengerVoiceBar").classList.toggle("hidden", peerBlocked);
+        if ($("messengerVoiceBar")) $("messengerVoiceBar").classList.add("hidden");
 
         if (db) db.collection("users").doc(cleanPeer).get().then(s => {
           const data = s.exists ? s.data() || {} : {};
           const theyBlockedMe = Array.isArray(data.blockedUsers) && data.blockedUsers.includes(core.currentUserId);
           if (core.activePeerId === cleanPeer && !activeGroupId) {
             if ($("inboxComposerBar")) $("inboxComposerBar").classList.toggle("hidden", peerBlocked || theyBlockedMe);
-            if ($("messengerVoiceBar")) $("messengerVoiceBar").classList.toggle("hidden", peerBlocked || theyBlockedMe);
+            if ($("messengerVoiceBar")) $("messengerVoiceBar").classList.add("hidden");
             if ($("inboxMessageInput")) { $("inboxMessageInput").disabled = peerBlocked || theyBlockedMe; $("inboxMessageInput").placeholder = theyBlockedMe ? "You cannot message this user" : (peerBlocked ? "You blocked this user" : "Message..."); }
             if ($("inboxSendBtn")) $("inboxSendBtn").disabled = peerBlocked || theyBlockedMe;
           }
