@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#f5faff" id="metaThemeColor" />
-  <meta name="app-version" content="1.0.8" />
+  <meta name="app-version" content="1.0.9" />
   <title>Duo Talk</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -374,7 +374,7 @@
           <span class="smenu-ico">ⓘ</span>
           <div class="smenu-texts">
             <strong>About Duo Talk</strong>
-            <small>Version 1.0.8 • Chat, Voice &amp; Video Call</small>
+            <small>Version 1.0.9 • Chat, Voice &amp; Video Call</small>
           </div>
           <span class="cs-chevron">›</span>
         </button>
@@ -591,40 +591,25 @@
     </div>
 
     <div id="inboxComposerBar" class="bar-2101-wrap">
-      <div class="bar-2101-pill">
-        <button type="button" class="ico-2101-btn" id="openStickerBtn" title="Stickers">
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M15 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V8l-5-5z" />
-            <polyline points="14 3 14 8 19 8" />
-            <circle cx="9.2" cy="13.5" r="1.1" fill="currentColor" stroke="none" />
-            <circle cx="14.8" cy="13.5" r="1.1" fill="currentColor" stroke="none" />
-            <path d="M9.2 16.6c.8 1.1 1.8 1.5 2.8 1.5s2-.4 2.8-1.5" />
-          </svg>
+      <div class="bar-2101-pill messenger-composer-pill">
+        <button type="button" class="ico-2101-btn composer-action-btn composer-plus-btn" id="openStickerBtn" title="More" aria-label="More">
+          <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
         </button>
-
-        <span class="sep-2101-line"></span>
-
-        <button type="button" class="ico-2101-btn" id="startVoiceBtn" title="Voice Message">
-          <svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor">
-            <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.91-3c-.49 0-.9.36-.98.85C16.52 14.2 14.47 16 12 16s-4.52-1.8-4.93-4.15c-.08-.49-.49-.85-.98-.85-.61 0-1.09.54-1 1.14.49 3 2.89 5.35 5.91 5.78V21c0 .55.45 1 1 1s1-.45 1-1v-3.06c3.02-.43 5.42-2.78 5.91-5.78.1-.6-.39-1.14-1-1.14z" />
-          </svg>
+        <button type="button" class="ico-2101-btn composer-action-btn" id="openCameraPickerBtn" title="Camera" aria-label="Camera">
+          <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>
         </button>
-
-        <span class="sep-2101-line"></span>
-
-        <button type="button" class="ico-2101-btn" id="openPhotoPickerBtn" title="Gallery Photos & Videos">
-          <svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor">
-            <path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" />
-          </svg>
+        <button type="button" class="ico-2101-btn composer-action-btn" id="openPhotoPickerBtn" title="Gallery" aria-label="Gallery">
+          <svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
         </button>
-
+        <button type="button" class="ico-2101-btn composer-action-btn" id="startVoiceBtn" title="Voice Message" aria-label="Voice Message">
+          <svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.91-3c-.49 0-.9.36-.98.85C16.52 14.2 14.47 16 12 16s-4.52-1.8-4.93-4.15c-.08-.49-.49-.85-.98-.85-.61 0-1.09.54-1 1.14.49 3 2.89 5.35 5.91 5.78V21c0 .55.45 1 1 1s1-.45 1-1v-3.06c3.02-.43 5.42-2.78 5.91-5.78.1-.6-.39-1.14-1-1.14z"/></svg>
+        </button>
+        <input type="file" id="cameraFileInput" accept="image/*" capture="environment" class="hidden" />
         <input type="file" id="galleryFileInput" accept="image/*,video/*" class="hidden" />
-        <input type="text" id="inboxMessageInput" class="input-2101-box" placeholder="Type a message..." />
-
-        <button type="button" class="send-2101-circle" id="inboxSendBtn" title="Send">
-          <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor">
-            <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
-          </svg>
+        <input type="text" id="inboxMessageInput" class="input-2101-box" placeholder="Message..." autocomplete="off" enterkeyhint="send" />
+        <button type="button" class="composer-emoji-btn" id="openComposerEmojiBtn" title="Emoji" aria-label="Emoji">☺</button>
+        <button type="button" class="send-2101-circle hidden" id="inboxSendBtn" title="Send" aria-label="Send">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
         </button>
       </div>
     </div>
@@ -2995,6 +2980,12 @@
         renderInboxMessages(rk);
 
         $("inboxScreen").classList.remove("hidden");
+        syncInboxVisibleViewport();
+        if ($("inboxMessageInput")) {
+          $("inboxMessageInput").value = "";
+          $("inboxSendBtn").classList.add("hidden");
+          $("openComposerEmojiBtn").classList.remove("hidden");
+        }
         core.pushNavClose(() => {
           if (typeof unsubscribeActiveRoom === "function") {
             unsubscribeActiveRoom();
@@ -3482,6 +3473,26 @@
 
       if ($("openStickerBtn")) $("openStickerBtn").addEventListener("click", () => $("stickerPickerTray").classList.toggle("hidden"));
 
+      if ($("openCameraPickerBtn")) {
+        $("openCameraPickerBtn").addEventListener("click", () => {
+          core.requestSystemPhotosIfNotAllowed();
+          const picker = $("cameraFileInput");
+          if (picker) { picker.value = ""; picker.click(); }
+        });
+      }
+      if ($("cameraFileInput")) {
+        $("cameraFileInput").addEventListener("change", async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const imgData = await compressImageToDataUrl(file, 720, 0.82);
+          if (imgData) await sendInboxMessage({ kind: "photo", photoData: imgData });
+          e.target.value = "";
+          keepInboxKeyboardOpen();
+        });
+      }
+      if ($("openComposerEmojiBtn")) {
+        $("openComposerEmojiBtn").addEventListener("click", () => $("stickerPickerTray").classList.toggle("hidden"));
+      }
       if ($("openPhotoPickerBtn")) {
         $("openPhotoPickerBtn").addEventListener("click", () => {
           core.requestSystemPhotosIfNotAllowed();
@@ -3611,11 +3622,44 @@
           if (!val) return;
           inp.value = "";
           await sendInboxMessage({ text: val, kind: "text" });
+          keepInboxKeyboardOpen();
         });
       }
-      if ($("inboxMessageInput")) {
-        $("inboxMessageInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("inboxSendBtn").click(); });
+      function keepInboxKeyboardOpen() {
+        const input = $("inboxMessageInput");
+        if (!input || $("inboxScreen").classList.contains("hidden")) return;
+        try { input.focus({ preventScroll: true }); } catch { input.focus(); }
+        if (typeof input.setSelectionRange === "function") input.setSelectionRange(input.value.length, input.value.length);
+        syncInboxVisibleViewport();
       }
+      function syncInboxVisibleViewport() {
+        const viewport = window.visualViewport;
+        const height = viewport && viewport.height ? viewport.height : window.innerHeight;
+        const top = viewport && Number.isFinite(viewport.offsetTop) ? viewport.offsetTop : 0;
+        document.documentElement.style.setProperty("--duo-visible-height", height + "px");
+        document.documentElement.style.setProperty("--duo-visible-top", top + "px");
+      }
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", syncInboxVisibleViewport);
+        window.visualViewport.addEventListener("scroll", syncInboxVisibleViewport);
+      }
+      window.addEventListener("resize", syncInboxVisibleViewport);
+      syncInboxVisibleViewport();
+      if ($("inboxMessageInput")) {
+        $("inboxMessageInput").addEventListener("focus", () => {
+          syncInboxVisibleViewport();
+          requestAnimationFrame(() => { syncInboxVisibleViewport(); window.scrollTo(0, 0); });
+        });
+        $("inboxMessageInput").addEventListener("input", () => {
+          const hasText = !!$("inboxMessageInput").value.trim();
+          $("inboxSendBtn").classList.toggle("hidden", !hasText);
+          $("openComposerEmojiBtn").classList.toggle("hidden", hasText);
+        });
+        $("inboxMessageInput").addEventListener("keydown", (e) => {
+          if (e.key === "Enter") { e.preventDefault(); $("inboxSendBtn").click(); }
+        });
+      }
+      if ($("inboxSendBtn")) $("inboxSendBtn").addEventListener("pointerdown", (e) => e.preventDefault());
       if ($("backFromInboxBtn")) {
         $("backFromInboxBtn").addEventListener("click", () => {
           if (typeof unsubscribeActiveRoom === "function") {

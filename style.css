@@ -1395,3 +1395,43 @@ body { position: fixed; inset: 0; width: 100%; touch-action: pan-y; }
   .public-profile-avatar-wrap { flex-basis: 94px; }
   .public-profile-name-block h1 { font-size: 18px; }
 }
+
+
+/* DuoTalk mobile scroll and keyboard viewport fixes */
+#viewSettings {
+  flex: 1 1 0 !important; min-height: 0 !important; height: 0;
+  overflow-x: hidden !important; overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain;
+  touch-action: pan-y; padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+}
+#viewSettings .settings-menu-group, #viewSettings .prof-hero-card { flex-shrink: 0; }
+.inbox-screen {
+  top: var(--duo-visible-top, 0px) !important; bottom: auto !important;
+  height: var(--duo-visible-height, 100dvh) !important;
+  min-height: 0 !important; max-height: var(--duo-visible-height, 100dvh) !important;
+}
+.inbox-messages-box { min-height: 0; overscroll-behavior: contain; }
+.bar-2101-wrap { flex: 0 0 auto; padding: 5px 9px calc(6px + env(safe-area-inset-bottom, 0px)); }
+.messenger-composer-pill {
+  min-height: 52px; gap: 2px; padding: 5px 7px; border: 0; border-radius: 28px;
+  background: #050505; color: #fff; box-shadow: 0 5px 18px rgba(0,0,0,.2);
+}
+.composer-action-btn { width: 34px; min-width: 30px; height: 38px; color: #168cff; }
+.composer-plus-btn { width: 31px; font-size: 25px; }
+.input-2101-box {
+  height: 43px; min-width: 0; margin: 0 2px; padding: 0 14px;
+  border-radius: 24px; border: 1px solid rgba(255,255,255,.16);
+  background: #101010; color: #fff; font-size: 15.5px;
+}
+.input-2101-box::placeholder { color: #a4a4ad; }
+.composer-emoji-btn {
+  width: 30px; height: 38px; flex: 0 0 30px; border: 0; padding: 0;
+  background: transparent; color: #facc15; font-size: 24px; font-weight: 700;
+}
+.send-2101-circle { width: 43px; height: 43px; flex: 0 0 43px; }
+#inboxSendBtn.hidden { display: none !important; }
+@media (max-width: 380px) {
+  .composer-action-btn { width: 29px; min-width: 27px; }
+  .input-2101-box { font-size: 14px; padding: 0 10px; }
+  .composer-emoji-btn { width: 26px; flex-basis: 26px; }
+}
