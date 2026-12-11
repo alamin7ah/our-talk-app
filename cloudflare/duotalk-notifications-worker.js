@@ -68,7 +68,7 @@ export default {
       if (!callerUid) return Response.json({ error: "Invalid Firebase user" }, { status: 401, headers: cors });
 
       const body = await request.json();
-      const kind = body.kind === "call" ? "call" : body.kind === "call_cancel" ? "call_cancel" : body.kind === "message" ? "message" : "";
+      const kind = body.kind === "call" ? "call" : body.kind === "call_cancel" ? "call_cancel" : body.kind === "call_end" ? "call_end" : body.kind === "message" ? "message" : "";
       const documentId = String(body.documentId || "").trim();
       if (!kind || !/^[A-Za-z0-9_-]{1,160}$/.test(documentId)) {
         return Response.json({ error: "Invalid notification request" }, { status: 400, headers: cors });
@@ -95,8 +95,12 @@ export default {
       if (kind === "call" && readString(fields.status) !== "ringing") {
         return Response.json({ sent: 0, reason: "Call is no longer ringing" }, { headers: cors });
       }
-      if (kind === "call_cancel" && (!["ended", "missed"].includes(readString(fields.status)) || senderUserId !== callerUid)) {
+      if (kind === "call_cancel" && (!["ended", "missed"].includes(readString(fields.status)) || senderUserId !== callerUid || !!fields.answeredAt)) {
         return Response.json({ sent: 0, reason: "Call cancellation is not authorized or call is still active" }, { status: 403, headers: cors });
+      }
+
+      if (kind === "call_end" && (readString(fields.status) !== "ended" || !fields.answeredAt || senderUserId !== callerUid)) {
+        return Response.json({ sent: 0, reason: "Call end notification is not authorized or call was not answered" }, { status: 403, headers: cors });
       }
 
       const recipient = await firestoreGet(accessToken, `users/${encodeURIComponent(receiverUid)}`);
@@ -113,10 +117,12 @@ export default {
           ? "https://duotalk-notifications.alamin-7ah.workers.dev/avatar?uid=" + encodeURIComponent(senderUserId)
           : "";
       const preview = kind === "call"
-        ? (readString(fields.mode) || "Audio Call") + " • Incoming call"
+        ? "Incoming " + (readString(fields.mode) || "Audio Call")
         : kind === "call_cancel"
           ? "Missed " + (readString(fields.mode) || "Audio Call")
-          : messagePreview(fields);
+          : kind === "call_end"
+            ? "Call ended"
+            : messagePreview(fields);
       let sent = 0;
       const stale = [];
       for (const token of tokens) {
@@ -135,7 +141,7 @@ export default {
                 messageId: kind === "message" ? documentId : "",
                 callId: kind === "call" || kind === "call_cancel" ? documentId : ""
               },
-              android: { priority: "HIGH", ttl: kind === "call" ? "90s" : "60s" }
+              android: { priority: "HIGH", ttl: kind === "call" || kind === "call_end" ? "90s" : "60s" }
             }
           })
         });
