@@ -4036,9 +4036,9 @@
       function isPeerMuted(uid) { return getMyPeerList("mutedUsers").includes(core.sanitizeId(uid)); }
       function isPeerBlocked(uid) { return getMyPeerList("blockedUsers").includes(core.sanitizeId(uid)); }
       function getPeerNickname(uid) {
-        const mine = core.usersCache.get(core.currentUserId) || {};
-        const map = mine.nicknames && typeof mine.nicknames === "object" ? mine.nicknames : {};
-        return String(map[core.sanitizeId(uid)] || "").trim();
+        const clean = core.sanitizeId(uid);
+        if (!clean || !core.currentUserId) return "";
+        return String(localStorage.getItem("duotalk_nickname_" + core.currentUserId + "_" + clean) || "").trim();
       }
       function getChatListDisplayName(uid) { return getPeerNickname(uid) || getUserDisplayName(uid); }
       async function savePeerList(field, uid, enabled) {
@@ -4057,11 +4057,10 @@
         const uid = core.sanitizeId(core.activePeerId), value = String($("csNicknameInput").value || "").trim().slice(0, 32);
         if (!db || !uid || !core.currentUserId) return core.showToast("Firebase is not connected");
         try {
-          const mine = core.usersCache.get(core.currentUserId) || {}, nicknames = { ...(mine.nicknames || {}) };
-          if (value) nicknames[uid] = value; else delete nicknames[uid];
-          await db.collection("users").doc(core.currentUserId).set({ nicknames, updatedAt: Date.now() }, { merge: true });
-          core.usersCache.set(core.currentUserId, { ...mine, nicknames }); renderChatListUI();
-          core.showToast(value ? "Nickname saved" : "Nickname removed");
+          const key = "duotalk_nickname_" + core.currentUserId + "_" + uid;
+          if (value) localStorage.setItem(key, value); else localStorage.removeItem(key);
+          renderChatListUI();
+          core.showToast(value ? "Nickname saved on this device" : "Nickname removed");
         } catch (err) { core.showToast("Could not save nickname"); }
       });
       if ($("csBlockBtn")) $("csBlockBtn").addEventListener("click", async () => {
