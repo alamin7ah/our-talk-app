@@ -4645,7 +4645,6 @@
                   core.requestSystemCallPermissionsIfNotAllowed();
                 }
                 incomingCallData = foundIncoming;
-                if (document.visibilityState === "visible") callNativeBridge("startCallRingtone", []);
                 if (!callRingTimeout) {
                   const incomingId = foundIncoming.callId;
                   callRingTimeout = setTimeout(async () => {
@@ -4659,14 +4658,12 @@
                 const callerName = getUserDisplayName(foundIncoming.callerId);
                 if (!notifiedIncomingCallIds.has(foundIncoming.callId)) {
                   notifiedIncomingCallIds.add(foundIncoming.callId);
-                  if (document.visibilityState !== "visible") {
-                    triggerNativeCallNotification(
-                      callerName + " • " + (foundIncoming.mode || "Incoming Call"),
-                      "",
-                      foundIncoming.callId || "",
-                      foundIncoming.callerId || ""
-                    );
-                  }
+                  triggerNativeCallNotification(
+                    callerName + " • " + (foundIncoming.mode || "Incoming Call"),
+                    "",
+                    foundIncoming.callId || "",
+                    foundIncoming.callerId || ""
+                  );
                 }
               } else if (!foundIncoming) {
                 incomingCallData = null;
