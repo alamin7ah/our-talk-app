@@ -1276,6 +1276,9 @@
               firebase.firestore && firebase.firestore.FieldValue;
             if (token && db && uid && firestoreReady) {
               try {
+                await db.collection("users").doc(uid).set({
+                  fcmTokens: firebase.firestore.FieldValue.delete()
+                }, { merge: true });
                 await db.collection("users").doc(uid).collection("private").doc("push").set({
                   fcmTokens: firebase.firestore.FieldValue.arrayUnion(token),
                   updatedAt: Date.now()
@@ -1661,7 +1664,7 @@
       }
 
       function triggerNativeCallNotification(title, body, callId, callerUid) {
-        if (localStorage.getItem("duotalk_notif_call") === "0") return;
+        if (localStorage.getItem("duotalk_notif_call") === "0" || isPeerMuted(callerUid)) return;
         const photoUrl = getUserPhotoURL(callerUid);
         const sentNative = callNativeBridge("showIncomingCallNotification", [
           title || "Incoming Call",
@@ -1680,7 +1683,7 @@
       }
 
       function triggerNativeMissedCallNotification(callerName, modeLabel, callerUid, callId) {
-        if (localStorage.getItem("duotalk_notif_call") === "0") return;
+        if (localStorage.getItem("duotalk_notif_call") === "0" || isPeerMuted(callerUid)) return;
         const isVideo = (modeLabel || "").toLowerCase().includes("video");
         const title = callerName || "Duo Talk";
         const body = isVideo ? "Missed Video Call • Tap to call" : "Missed Audio Call • Tap to call";
