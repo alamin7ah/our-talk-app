@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#f5faff" id="metaThemeColor" />
-  <meta name="app-version" content="1.2.3" />
+  <meta name="app-version" content="1.2.4" />
   <title>Duo Talk</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -374,7 +374,7 @@
           <span class="smenu-ico">ⓘ</span>
           <div class="smenu-texts">
             <strong>About Duo Talk</strong>
-            <small>Version 1.2.3 • Chat, Voice &amp; Video Call</small>
+            <small>Version 1.2.4 • Chat, Voice &amp; Video Call</small>
           </div>
           <span class="cs-chevron">›</span>
         </button>
@@ -715,6 +715,14 @@
           <span class="cs-row-label">Mute</span>
           <input type="checkbox" id="csMuteSwitch" class="cs-switch" />
         </div>
+        <div class="cs-divider"></div>
+        <div class="cs-toggle-item"><span class="cs-ico-badge blue">✏️</span><span class="cs-row-label">Nickname</span><input type="text" id="csNicknameInput" maxlength="32" placeholder="Set nickname" style="width:42%;min-width:0;padding:8px;border:1px solid var(--border-soft);border-radius:10px;background:var(--surface-soft);color:var(--text-main);" /><button type="button" class="mini-pill-btn" id="csNicknameSaveBtn">Save</button></div>
+        <div class="cs-divider"></div>
+        <button type="button" class="cs-row-btn" id="csCreateGroupBtn"><span class="cs-ico-badge blue">👥</span><span class="cs-row-label">Create group with this user</span><span class="cs-chevron">›</span></button>
+        <div class="cs-divider"></div>
+        <button type="button" class="cs-row-btn" id="csReportBtn"><span class="cs-ico-badge red">🚩</span><span class="cs-row-label">Report User</span><span class="cs-chevron">›</span></button>
+        <div class="cs-divider"></div>
+        <button type="button" class="cs-row-btn" id="csBlockBtn"><span class="cs-ico-badge red">⛔</span><span class="cs-row-label">Block User</span><span class="cs-chevron">›</span></button>
         <div class="cs-divider"></div>
         <button type="button" class="cs-row-btn" id="csOpenWallpaperBtn">
           <span class="cs-ico-badge sky">🎨</span>
@@ -1713,7 +1721,7 @@
       }
 
       function triggerNativeMessageNotification(senderName, previewText, msgId, senderUid) {
-        if (localStorage.getItem("duotalk_notif_msg") === "0") return;
+        if (localStorage.getItem("duotalk_notif_msg") === "0" || isPeerMuted(senderUid)) return;
         const cleanTitle = senderName || "New Message";
         const cleanBody = previewText || "Sent a message";
         const photoUrl = getUserPhotoURL(senderUid);
@@ -2756,7 +2764,7 @@
           listEl.innerHTML = "";
           ids.forEach((uid) => {
             const u = core.usersCache.get(uid) || {};
-            const label = getUserDisplayName(uid);
+            const label = getChatListDisplayName(uid);
             const online = core.isUserTrulyOnline(u);
             const presenceStr = core.formatPresenceText(u);
             const rk = core.getRoomKey(core.currentUserId, uid);
@@ -3126,7 +3134,10 @@
         if (!cleanPeer) return;
         core.activePeerId = cleanPeer;
         const known = core.usersCache.get(cleanPeer) || {};
-        const displayName = getUserDisplayName(cleanPeer);
+        const displayName = getChatListDisplayName(cleanPeer);
+        const peerBlocked = isPeerBlocked(cleanPeer);
+        if ($("inboxMessageInput")) { $("inboxMessageInput").disabled = peerBlocked; $("inboxMessageInput").placeholder = peerBlocked ? "You blocked this user" : "Message..."; }
+        if ($("inboxSendBtn")) $("inboxSendBtn").disabled = peerBlocked;
 
         applyWallpaperAndBrightness(cleanPeer);
         if ($("inboxPeerAvatar")) $("inboxPeerAvatar").innerHTML = renderAvatarHtml(cleanPeer, displayName);
@@ -3206,6 +3217,16 @@
       async function sendInboxMessage({ text = "", kind = "text", audioData = "", audioBlobUrl = "", photoData = "", videoData = "", fileData = "", fileName = "", fileMime = "", duration = "" }) {
         const cleanPeer = core.sanitizeId(core.activePeerId);
         if (!cleanPeer || !core.currentUserId) return;
+        if (isPeerBlocked(cleanPeer)) { core.showToast("Unblock this user to send messages"); return; }
+        if (db) {
+          try {
+            const receiverSnap = await db.collection("users").doc(cleanPeer).get();
+            const receiver = receiverSnap.exists ? receiverSnap.data() || {} : {};
+            if (Array.isArray(receiver.blockedUsers) && receiver.blockedUsers.includes(core.currentUserId)) {
+              core.showToast("You cannot message this user"); return;
+            }
+          } catch (err) { core.showToast("Could not verify message permissions"); return; }
+        }
         const rk = core.getRoomKey(core.currentUserId, cleanPeer);
 
         if (editingMsg && kind === "text") {
@@ -3639,7 +3660,7 @@
           bodyEl.innerHTML = `<div class="panel-card"><strong>Support</strong><p class="panel-muted" style="margin-top:6px;">Need help with User ID, chat, or calling? Contact Duo Talk Support.</p></div>`;
         } else {
           titleEl.textContent = "About Duo Talk";
-          bodyEl.innerHTML = `<div class="panel-card"><strong>Duo Talk</strong><p class="panel-muted" style="margin-top:6px;">Version 1.2.3 • Chat, Voice Call &amp; Video Call</p></div>`;
+          bodyEl.innerHTML = `<div class="panel-card"><strong>Duo Talk</strong><p class="panel-muted" style="margin-top:6px;">Version 1.2.4 • Chat, Voice Call &amp; Video Call</p></div>`;
         }
 
         $("settingsDetailPage").classList.remove("hidden");
@@ -3920,7 +3941,13 @@
         });
       }
 
-      function openChatSettingsScreen() {
+      async function openChatSettingsScreen() {
+        if (db && core.currentUserId) {
+          try {
+            const mineSnap = await db.collection("users").doc(core.currentUserId).get();
+            if (mineSnap.exists) core.usersCache.set(core.currentUserId, { ...(mineSnap.data() || {}), userId: core.currentUserId });
+          } catch (err) { console.warn("Chat preferences refresh failed", err); }
+        }
         const cleanPeer = core.sanitizeId(core.activePeerId);
         const name = getUserDisplayName(cleanPeer);
         if ($("csPeerAv")) $("csPeerAv").innerHTML = renderAvatarHtml(cleanPeer, name);
@@ -3932,7 +3959,9 @@
           $("csCopyUidBtn").dataset.uid = cleanPeer;
         }
         renderPeerStatsInChatSettings();
-        if ($("csMuteSwitch")) $("csMuteSwitch").checked = localStorage.getItem(`duotalk_mute_${cleanPeer}`) === "1";
+        if ($("csMuteSwitch")) $("csMuteSwitch").checked = isPeerMuted(cleanPeer);
+        if ($("csNicknameInput")) $("csNicknameInput").value = getPeerNickname(cleanPeer);
+        if ($("csBlockBtn")) $("csBlockBtn").querySelector(".cs-row-label").textContent = isPeerBlocked(cleanPeer) ? "Unblock User" : "Block User";
         if ($("csPrivacySwitch")) $("csPrivacySwitch").checked = localStorage.getItem(`duotalk_priv_${cleanPeer}`) === "1";
         if ($("csInvisibleSwitch")) $("csInvisibleSwitch").checked = localStorage.getItem(`duotalk_invis_${cleanPeer}`) === "1";
         $("chatSettingsScreen").classList.remove("hidden");
@@ -3943,12 +3972,71 @@
       if ($("inboxMoreBtn")) $("inboxMoreBtn").addEventListener("click", openChatSettingsScreen);
       if ($("backFromChatSettingsBtn")) $("backFromChatSettingsBtn").addEventListener("click", () => $("chatSettingsScreen").classList.add("hidden"));
 
-      if ($("csMuteSwitch")) {
-        $("csMuteSwitch").addEventListener("change", (e) => {
-          localStorage.setItem(`duotalk_mute_${core.activePeerId}`, e.target.checked ? "1" : "0");
-          core.showToast(e.target.checked ? "Chat muted" : "Chat unmuted");
-        });
+      function getMyPeerList(field) {
+        const mine = core.usersCache.get(core.currentUserId) || {};
+        return Array.isArray(mine[field]) ? mine[field].map(core.sanitizeId).filter(Boolean) : [];
       }
+      function isPeerMuted(uid) { return getMyPeerList("mutedUsers").includes(core.sanitizeId(uid)); }
+      function isPeerBlocked(uid) { return getMyPeerList("blockedUsers").includes(core.sanitizeId(uid)); }
+      function getPeerNickname(uid) {
+        const mine = core.usersCache.get(core.currentUserId) || {};
+        const map = mine.nicknames && typeof mine.nicknames === "object" ? mine.nicknames : {};
+        return String(map[core.sanitizeId(uid)] || "").trim();
+      }
+      function getChatListDisplayName(uid) { return getPeerNickname(uid) || getUserDisplayName(uid); }
+      async function savePeerList(field, uid, enabled) {
+        if (!db || !core.currentUserId) throw new Error("Firebase is not connected");
+        const clean = core.sanitizeId(uid), current = getMyPeerList(field);
+        const next = enabled ? Array.from(new Set([...current, clean])) : current.filter(x => x !== clean);
+        await db.collection("users").doc(core.currentUserId).set({ [field]: next, updatedAt: Date.now() }, { merge: true });
+        const mine = core.usersCache.get(core.currentUserId) || {};
+        core.usersCache.set(core.currentUserId, { ...mine, [field]: next });
+      }
+      if ($("csMuteSwitch")) $("csMuteSwitch").addEventListener("change", async (e) => {
+        try { await savePeerList("mutedUsers", core.activePeerId, e.target.checked); core.showToast(e.target.checked ? "Chat muted" : "Chat unmuted"); }
+        catch (err) { e.target.checked = !e.target.checked; core.showToast("Could not update mute setting"); }
+      });
+      if ($("csNicknameSaveBtn")) $("csNicknameSaveBtn").addEventListener("click", async () => {
+        const uid = core.sanitizeId(core.activePeerId), value = String($("csNicknameInput").value || "").trim().slice(0, 32);
+        if (!db || !uid || !core.currentUserId) return core.showToast("Firebase is not connected");
+        try {
+          const mine = core.usersCache.get(core.currentUserId) || {}, nicknames = { ...(mine.nicknames || {}) };
+          if (value) nicknames[uid] = value; else delete nicknames[uid];
+          await db.collection("users").doc(core.currentUserId).set({ nicknames, updatedAt: Date.now() }, { merge: true });
+          core.usersCache.set(core.currentUserId, { ...mine, nicknames }); renderChatListUI();
+          core.showToast(value ? "Nickname saved" : "Nickname removed");
+        } catch (err) { core.showToast("Could not save nickname"); }
+      });
+      if ($("csBlockBtn")) $("csBlockBtn").addEventListener("click", async () => {
+        const uid = core.sanitizeId(core.activePeerId), blocked = !isPeerBlocked(uid);
+        if (!uid || !confirm(blocked ? "Block this user? They will not be able to message you." : "Unblock this user?")) return;
+        try {
+          await savePeerList("blockedUsers", uid, blocked);
+          $("csBlockBtn").querySelector(".cs-row-label").textContent = blocked ? "Unblock User" : "Block User";
+          if ($("inboxMessageInput")) { $("inboxMessageInput").disabled = blocked; $("inboxMessageInput").placeholder = blocked ? "You blocked this user" : "Message..."; }
+          if ($("inboxSendBtn")) $("inboxSendBtn").disabled = blocked;
+          core.showToast(blocked ? "User blocked" : "User unblocked");
+        } catch (err) { core.showToast("Could not update block setting"); }
+      });
+      if ($("csReportBtn")) $("csReportBtn").addEventListener("click", async () => {
+        const uid = core.sanitizeId(core.activePeerId), reason = prompt("Why are you reporting this user? (Spam, harassment, fake account, other)");
+        if (!reason || !reason.trim()) return;
+        if (!db || !core.currentUserId || !uid) return core.showToast("Firebase is not connected");
+        try {
+          await db.collection("reports").add({ reporterId: core.currentUserId, reportedUserId: uid, roomKey: core.getRoomKey(core.currentUserId, uid), reason: reason.trim().slice(0, 500), status: "pending", createdAt: Date.now() });
+          core.showToast("Report submitted");
+        } catch (err) { core.showToast("Could not submit report"); }
+      });
+      if ($("csCreateGroupBtn")) $("csCreateGroupBtn").addEventListener("click", async () => {
+        const peer = core.sanitizeId(core.activePeerId), name = prompt("Enter group name (emoji allowed)");
+        if (!peer || !db || !name || !name.trim()) return;
+        try {
+          const friends = computeUserSocialStats(core.currentUserId).friends.map(core.sanitizeId).filter(Boolean);
+          const memberIds = Array.from(new Set([core.currentUserId, peer, ...friends]));
+          await db.collection("groups").add({ name: name.trim().slice(0, 48), adminId: core.currentUserId, memberIds, createdAt: Date.now(), updatedAt: Date.now() });
+          core.showToast("Group created with " + memberIds.length + " members");
+        } catch (err) { core.showToast("Could not create group"); }
+      });
       if ($("csPrivacySwitch")) {
         $("csPrivacySwitch").addEventListener("change", (e) => {
           localStorage.setItem(`duotalk_priv_${core.activePeerId}`, e.target.checked ? "1" : "0");

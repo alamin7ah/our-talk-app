@@ -1548,3 +1548,7 @@ input, textarea, select, .input-2101-box {
 .cs-main-profile-btn { margin: 0; min-height: 56px; border-radius: 18px; }
 .profile-message-card:active,
 .cs-main-profile-btn:active { filter: brightness(.94); transform: scale(.99); }
+
+/* v1.2.4 chat settings actions */
+#csNicknameInput{font:inherit;font-size:13px;}
+#csCreateGroupBtn,#csReportBtn,#csBlockBtn{min-height:48px;}

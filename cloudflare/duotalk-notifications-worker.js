@@ -104,6 +104,10 @@ export default {
       }
 
       const recipient = await firestoreGet(accessToken, `users/${encodeURIComponent(receiverUid)}`);
+      const muted = readStringArray(recipient && recipient.fields && recipient.fields.mutedUsers);
+      const blocked = readStringArray(recipient && recipient.fields && recipient.fields.blockedUsers);
+      if (muted.includes(senderUserId)) return Response.json({ sent: 0, reason: "Recipient muted this sender" }, { headers: cors });
+      if (blocked.includes(senderUserId)) return Response.json({ sent: 0, reason: "Recipient blocked this sender" }, { headers: cors });
       const tokens = readStringArray(recipient && recipient.fields && recipient.fields.fcmTokens);
       if (!tokens.length) return Response.json({ sent: 0, reason: "Recipient has no registered devices" }, { headers: cors });
 
