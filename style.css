@@ -1555,3 +1555,76 @@ input, textarea, select, .input-2101-box {
 
 /* v1.2.4 group screens */
 .group-choice-row,.group-member-row{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--border-soft);}.group-choice-row span,.group-member-row strong{flex:1;font-weight:700;}.group-choice-row small,.group-member-row small{color:var(--muted);font-size:11px;}.group-member-row>div{display:flex;flex-direction:column;flex:1;}.group-thread-card{width:100%;text-align:left;border:0;margin:8px 0;}
+
+
+/* v1.2.4 hotfix: stable chat settings layout on narrow Android screens */
+.cs-screen {
+  box-sizing: border-box;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+.cs-screen *,
+.cs-screen *::before,
+.cs-screen *::after { box-sizing: border-box; }
+.cs-topbar {
+  flex: 0 0 auto;
+  min-height: 58px;
+  width: 100%;
+  position: relative;
+}
+.cs-title-wrap { flex: 1 1 auto; min-width: 0; }
+.cs-title-wrap h2 {
+  margin: 0;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cs-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  align-items: stretch;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.cs-card {
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+}
+.cs-peer-card { min-width: 0; }
+.cs-peer-info { min-width: 0; overflow: hidden; }
+.cs-peer-info strong,
+.cs-uid-large { overflow-wrap: anywhere; }
+.cs-toggle-item,
+.cs-row-btn {
+  position: relative;
+  min-height: 54px;
+  width: 100%;
+  min-width: 0;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+}
+.cs-ico-badge { flex: 0 0 34px; }
+.cs-row-label { min-width: 0; overflow-wrap: anywhere; }
+.cs-switch { flex: 0 0 46px; margin-left: auto; }
+.cs-toggle-item #csNicknameInput {
+  flex: 1 1 90px;
+  width: auto !important;
+  min-width: 70px !important;
+}
+.cs-toggle-item #csNicknameSaveBtn { flex: 0 0 auto; }
+.cs-media-tiles { width: 100%; }
+.cs-media-tile { min-width: 0; }
+.cs-clear-btn { flex: 0 0 50px; }
+@media (max-width: 360px) {
+  .cs-topbar { gap: 8px; padding-left: 12px; padding-right: 12px; }
+  .cs-scroll { padding-left: 12px; padding-right: 12px; }
+  .cs-peer-card { gap: 9px; padding: 12px; }
+  .cs-peer-av { width: 48px; height: 48px; flex: 0 0 48px; }
+  .cs-peer-card > .mini-pill-btn { padding-left: 10px; padding-right: 10px; }
+  .cs-toggle-item, .cs-row-btn { gap: 9px; padding-left: 12px; padding-right: 12px; }
+  .cs-row-label { font-size: 14px; }
+}
