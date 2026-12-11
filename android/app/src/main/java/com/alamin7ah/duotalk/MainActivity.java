@@ -19,6 +19,7 @@ import android.media.AudioManager;
 import android.media.Ringtone;
 import android.media.RingtoneManager;
 import android.media.ToneGenerator;
+import android.media.ToneGenerator;
 import android.net.Uri;
 import android.provider.MediaStore;
 import android.os.Build;
@@ -69,6 +70,9 @@ public class MainActivity extends BridgeActivity {
     private PermissionRequest pendingWebPermissionRequest;
     private boolean callActionReceiverRegistered = false;
     private Ringtone callRingtone;
+    private ToneGenerator outgoingRingback;
+    private final Handler ringbackHandler = new Handler(Looper.getMainLooper());
+    private Runnable ringbackRunnable;
     private ToneGenerator outgoingRingback;
     private final Handler ringbackHandler = new Handler(Looper.getMainLooper());
     private Runnable ringbackRunnable;
@@ -691,6 +695,52 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    @JavascriptInterface
+    public void startOutgoingRingback() {
+        runOnUiThread(() -> {
+            try {
+                stopOutgoingRingbackInternal();
+                if (callAudioManager == null) callAudioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                if (callAudioManager == null) return;
+                callAudioManager.setMode(AudioManager.MODE_IN_COMMUNICATION);
+                applyCallAudioRoute(false);
+                outgoingRingback = new ToneGenerator(AudioManager.STREAM_VOICE_CALL, 70);
+                ringbackRunnable = new Runnable() {
+                    @Override public void run() {
+                        if (outgoingRingback == null) return;
+                        try {
+                            outgoingRingback.startTone(ToneGenerator.TONE_SUP_RINGTONE, 2000);
+                            ringbackHandler.postDelayed(this, 4000);
+                        } catch (Exception error) {
+                            Log.w("DuoTalkCall", "Unable to play outgoing ringback", error);
+                            stopOutgoingRingbackInternal();
+                        }
+                    }
+                };
+                ringbackRunnable.run();
+            } catch (Exception error) {
+                Log.w("DuoTalkCall", "Unable to start outgoing ringback", error);
+                stopOutgoingRingbackInternal();
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void stopOutgoingRingback() {
+        runOnUiThread(this::stopOutgoingRingbackInternal);
+    }
+
+    private void stopOutgoingRingbackInternal() {
+        if (ringbackRunnable != null) {
+            ringbackHandler.removeCallbacks(ringbackRunnable);
+            ringbackRunnable = null;
+        }
+        if (outgoingRingback != null) {
+            try { outgoingRingback.stopTone(); outgoingRingback.release(); }
+            catch (Exception ignored) { }
+            outgoingRingback = null;
+        }
+    }
     @JavascriptInterface
     public void setCallAudioActive(final boolean active) {
         runOnUiThread(() -> {
