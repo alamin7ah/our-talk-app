@@ -1,0 +1,143 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function self(uid) { return signedIn() && request.auth.uid == uid; }
+    function userDoc(uid) { return /databases/$(database)/documents/users/$(uid); }
+    function groupDoc(gid) { return /databases/$(database)/documents/groups/$(gid); }
+    function isGroupMember(gid) {
+      return signedIn() && exists(groupDoc(gid)) &&
+        request.auth.uid in get(groupDoc(gid)).data.get('memberIds', []);
+    }
+    function isGroupAdmin(gid) {
+      return isGroupMember(gid) &&
+        request.auth.uid in get(groupDoc(gid)).data.get('adminIds', []);
+    }
+    function notBlockedByEither(uidA, uidB) {
+      return exists(userDoc(uidA)) && exists(userDoc(uidB)) &&
+        !(uidB in get(userDoc(uidA)).data.get('blockedUsers', [])) &&
+        !(uidA in get(userDoc(uidB)).data.get('blockedUsers', []));
+    }
+    function validDirectMessage() {
+      return signedIn() &&
+        request.resource.data.senderId == request.auth.uid &&
+        request.resource.data.receiverId is string &&
+        request.resource.data.receiverId.size() > 0 &&
+        request.resource.data.receiverId != request.auth.uid &&
+        (request.resource.data.roomKey == request.auth.uid + '__' + request.resource.data.receiverId ||
+         request.resource.data.roomKey == request.resource.data.receiverId + '__' + request.auth.uid) &&
+        notBlockedByEither(request.auth.uid, request.resource.data.receiverId);
+    }
+    function validGroupMessage() {
+      return signedIn() &&
+        request.resource.data.senderId == request.auth.uid &&
+        request.resource.data.isGroup == true &&
+        request.resource.data.groupId is string &&
+        request.resource.data.roomKey == 'group_' + request.resource.data.groupId &&
+        isGroupMember(request.resource.data.groupId);
+    }
+
+    match /users/{uid} {
+      // User directory/profile data is visible to authenticated DuoTalk users.
+      allow read: if signedIn();
+      allow create, update: if self(uid);
+      allow delete: if false;
+
+      match /private/push {
+        allow read, write: if self(uid);
+      }
+    }
+
+    match /messages/{messageId} {
+      allow read: if signedIn() && (
+        resource.data.senderId == request.auth.uid ||
+        resource.data.receiverId == request.auth.uid ||
+        (resource.data.isGroup == true && isGroupMember(resource.data.groupId))
+      );
+      allow create: if validDirectMessage() || validGroupMessage();
+      allow update: if signedIn() &&
+        (resource.data.senderId == request.auth.uid ||
+         resource.data.receiverId == request.auth.uid ||
+         (resource.data.isGroup == true && isGroupMember(resource.data.groupId))) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'text', 'editedAt', 'deliveredAt', 'seenAt', 'deliveryStatus',
+          'deletedFor', 'deletedForEveryone', 'deletedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /groups/{groupId} {
+      allow read: if isGroupMember(groupId);
+      allow create: if signedIn() &&
+        request.resource.data.creatorId == request.auth.uid &&
+        request.auth.uid in request.resource.data.get('memberIds', []) &&
+        request.resource.data.get('adminIds', []) == [request.auth.uid] &&
+        request.resource.data.memberIds.size() >= 2 &&
+        request.resource.data.memberIds.size() <= 100;
+      allow update: if isGroupAdmin(groupId) &&
+        request.resource.data.creatorId == resource.data.creatorId &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name', 'memberIds', 'adminIds', 'updatedAt', 'lastMessage', 'lastMessageAt'
+        ]) &&
+        request.auth.uid in request.resource.data.get('memberIds', []);
+      allow delete: if signedIn() && resource.data.creatorId == request.auth.uid;
+    }
+
+    match /callSessions/{callId} {
+      allow read: if signedIn() &&
+        (resource.data.callerId == request.auth.uid || resource.data.receiverId == request.auth.uid);
+      allow create: if signedIn() &&
+        request.resource.data.callerId == request.auth.uid &&
+        request.resource.data.receiverId is string &&
+        request.resource.data.receiverId != request.auth.uid &&
+        notBlockedByEither(request.auth.uid, request.resource.data.receiverId);
+      allow update: if signedIn() &&
+        (resource.data.callerId == request.auth.uid || resource.data.receiverId == request.auth.uid) &&
+        request.resource.data.callerId == resource.data.callerId &&
+        request.resource.data.receiverId == resource.data.receiverId &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'answer', 'answeredAt', 'endedAt', 'missedAt', 'timeout',
+          'callerMuted', 'receiverMuted'
+        ]);
+      allow delete: if false;
+
+      match /candidates/{candidateId} {
+        function callParticipant() {
+          return signedIn() &&
+            get(/databases/$(database)/documents/callSessions/$(callId)).data.callerId != null &&
+            (get(/databases/$(database)/documents/callSessions/$(callId)).data.callerId == request.auth.uid ||
+             get(/databases/$(database)/documents/callSessions/$(callId)).data.receiverId == request.auth.uid);
+        }
+        allow read: if callParticipant();
+        allow create: if callParticipant() && request.resource.data.from == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+
+    match /callLogs/{callId} {
+      allow read: if signedIn() &&
+        (resource.data.callerId == request.auth.uid || resource.data.receiverId == request.auth.uid);
+      allow create, update: if signedIn() &&
+        (request.resource.data.callerId == request.auth.uid || request.resource.data.receiverId == request.auth.uid) &&
+        request.resource.data.callerId is string &&
+        request.resource.data.receiverId is string;
+      allow delete: if false;
+    }
+
+    match /reports/{reportId} {
+      allow create: if signedIn() &&
+        request.resource.data.reporterId == request.auth.uid &&
+        request.resource.data.reportedUserId is string &&
+        request.resource.data.reportedUserId != request.auth.uid &&
+        request.resource.data.reason is string &&
+        request.resource.data.reason.size() > 0 &&
+        request.resource.data.reason.size() <= 500 &&
+        request.resource.data.status == 'pending';
+      allow read, update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

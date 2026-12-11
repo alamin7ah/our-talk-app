@@ -1276,8 +1276,9 @@
               firebase.firestore && firebase.firestore.FieldValue;
             if (token && db && uid && firestoreReady) {
               try {
-                await db.collection("users").doc(uid).set({
-                  fcmTokens: firebase.firestore.FieldValue.arrayUnion(token)
+                await db.collection("users").doc(uid).collection("private").doc("push").set({
+                  fcmTokens: firebase.firestore.FieldValue.arrayUnion(token),
+                  updatedAt: Date.now()
                 }, { merge: true });
                 if (window.__duoPendingFcmToken === token) window.__duoPendingFcmToken = "";
                 console.log("FCM token saved to Firestore for user:", uid);
@@ -3212,27 +3213,28 @@
         }
 
         if (db) {
-          unsubscribeActiveRoom = db.collection("messages")
-            .where("roomKey", "==", rk)
-            .onSnapshot(async (snap) => {
-              const remoteList = [];
-              snap.forEach((doc) => {
-                const d = doc.data() || {};
-                remoteList.push({
-                  ...d,
-                  id: d.id || doc.id,
-                  docId: doc.id
-                });
-              });
-
-              const merged = mergeRealtimeMessages(rk, remoteList);
-
-              if (core.getRoomKey(core.currentUserId, core.activePeerId) === rk && !$("inboxScreen").classList.contains("hidden")) {
-                await markIncomingRoomMessagesSeen(rk, merged);
-                renderInboxMessages(rk);
-              }
-              renderChatListUI();
-            });
+          const roomSnapshots = new Map();
+          const refreshDirectRoom = async () => {
+            const remoteList = [];
+            roomSnapshots.forEach((items) => remoteList.push(...items));
+            const merged = mergeRealtimeMessages(rk, remoteList);
+            if (core.getRoomKey(core.currentUserId, core.activePeerId) === rk && !$("inboxScreen").classList.contains("hidden")) {
+              await markIncomingRoomMessagesSeen(rk, merged);
+              renderInboxMessages(rk);
+            }
+            renderChatListUI();
+          };
+          const unsubs = [
+            db.collection("messages").where("roomKey", "==", rk).where("senderId", "==", core.currentUserId).onSnapshot((snap) => {
+              const items = []; snap.forEach((doc) => items.push({ ...doc.data(), id: doc.data().id || doc.id, docId: doc.id }));
+              roomSnapshots.set("sent", items); refreshDirectRoom();
+            }),
+            db.collection("messages").where("roomKey", "==", rk).where("receiverId", "==", core.currentUserId).onSnapshot((snap) => {
+              const items = []; snap.forEach((doc) => items.push({ ...doc.data(), id: doc.data().id || doc.id, docId: doc.id }));
+              roomSnapshots.set("received", items); refreshDirectRoom();
+            })
+          ];
+          unsubscribeActiveRoom = () => unsubs.forEach((unsub) => { try { unsub(); } catch {} });
         }
       }
 
@@ -4160,10 +4162,12 @@
           $("inboxMessageInput").disabled = false; $("inboxMessageInput").placeholder = "Message group...";
           $("inboxScreen").classList.remove("hidden"); renderInboxMessages(rk);
           if (typeof unsubscribeActiveRoom === "function") unsubscribeActiveRoom();
-          unsubscribeActiveRoom = db.collection("messages").where("roomKey","==",rk).onSnapshot(snap2 => {
-            const remote=[]; snap2.forEach(d=>remote.push({...d.data(),id:(d.data()||{}).id||d.id,docId:d.id}));
-            mergeRealtimeMessages(rk,remote); renderInboxMessages(rk);
-          });
+          unsubscribeActiveRoom = db.collection("messages")
+            .where("roomKey", "==", rk).where("isGroup", "==", true).where("groupId", "==", groupId)
+            .onSnapshot(snap2 => {
+              const remote=[]; snap2.forEach(d=>remote.push({...d.data(),id:(d.data()||{}).id||d.id,docId:d.id}));
+              mergeRealtimeMessages(rk,remote); renderInboxMessages(rk);
+            });
           core.pushNavClose(() => { activeGroupId=""; activeGroupData=null; $("inboxScreen").classList.add("hidden"); $("groupMembersOpenBtn").classList.add("hidden"); $("inboxComposerBar")?.classList.remove("hidden"); $("messengerVoiceBar")?.classList.remove("hidden"); });
         } catch (err) { console.error(err); core.showToast("Could not open group"); }
       }
@@ -5018,16 +5022,24 @@
           });
 
           if (typeof unsubscribeCallLogs === "function") unsubscribeCallLogs();
-          unsubscribeCallLogs = db.collection("callLogs").onSnapshot((snap) => {
-            const list = [];
-            snap.forEach((doc) => {
-              const d = doc.data() || {};
-              list.push({ ...d, id: d.id || doc.id });
-            });
-            list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-            core.callLogsCache = list;
-            renderCallHistoryUI();
-          });
+          const callLogSnapshots = new Map();
+          const refreshCallLogs = () => {
+            const byId = new Map();
+            callLogSnapshots.forEach(items => items.forEach(item => byId.set(item.id, item)));
+            const list = Array.from(byId.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            core.callLogsCache = list; renderCallHistoryUI();
+          };
+          const callLogUnsubs = [
+            db.collection("callLogs").where("callerId", "==", core.currentUserId).onSnapshot(snap => {
+              const items=[]; snap.forEach(doc => items.push({ ...doc.data(), id: doc.data().id || doc.id }));
+              callLogSnapshots.set("caller", items); refreshCallLogs();
+            }),
+            db.collection("callLogs").where("receiverId", "==", core.currentUserId).onSnapshot(snap => {
+              const items=[]; snap.forEach(doc => items.push({ ...doc.data(), id: doc.data().id || doc.id }));
+              callLogSnapshots.set("receiver", items); refreshCallLogs();
+            })
+          ];
+          unsubscribeCallLogs = () => callLogUnsubs.forEach(unsub => { try { unsub(); } catch {} });
 
           if (typeof unsubscribeIncomingCalls === "function") unsubscribeIncomingCalls();
           unsubscribeIncomingCalls = db.collection("callSessions")

@@ -109,7 +109,8 @@ export default {
           const muted = readStringArray(recipient.fields && recipient.fields.mutedUsers);
           const blocked = readStringArray(recipient.fields && recipient.fields.blockedUsers);
           if (muted.includes(senderUserId) || blocked.includes(senderUserId)) { skipped++; continue; }
-          const tokens = readStringArray(recipient.fields && recipient.fields.fcmTokens);
+          const privatePush = await firestoreGet(accessToken, `users/${encodeURIComponent(memberId)}/private/push`);
+          const tokens = readStringArray(privatePush && privatePush.fields && privatePush.fields.fcmTokens);
           for (const token of tokens) {
             const result = await fetch(`https://fcm.googleapis.com/v1/projects/${PROJECT_ID}/messages:send`, {
               method: "POST",
@@ -138,7 +139,8 @@ export default {
       const blocked = readStringArray(recipient && recipient.fields && recipient.fields.blockedUsers);
       if (muted.includes(senderUserId)) return Response.json({ sent: 0, reason: "Recipient muted this sender" }, { headers: cors });
       if (blocked.includes(senderUserId)) return Response.json({ sent: 0, reason: "Recipient blocked this sender" }, { headers: cors });
-      const tokens = readStringArray(recipient && recipient.fields && recipient.fields.fcmTokens);
+      const privatePush = await firestoreGet(accessToken, `users/${encodeURIComponent(receiverUid)}/private/push`);
+      const tokens = readStringArray(privatePush && privatePush.fields && privatePush.fields.fcmTokens);
       if (!tokens.length) return Response.json({ sent: 0, reason: "Recipient has no registered devices" }, { headers: cors });
 
       const senderName = kind === "message"
