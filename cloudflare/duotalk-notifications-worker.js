@@ -139,7 +139,7 @@ export default {
                 avatarUrl,
                 preview,
                 messageId: kind === "message" ? documentId : "",
-                callId: kind === "call" || kind === "call_cancel" ? documentId : ""
+                callId: kind === "call" || kind === "call_cancel" || kind === "call_end" ? documentId : ""
               },
               android: { priority: "HIGH", ttl: kind === "call" || kind === "call_end" ? "90s" : "60s" }
             }

@@ -42,7 +42,7 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
         Map<String, String> data = remoteMessage.getData();
         String type = data.get("type");
         if (type == null) return;
-        if (isAppForeground() && isScreenInteractive() && !isDeviceLocked()) return;
+        if (("call".equals(type) || "message".equals(type)) && isAppForeground() && isScreenInteractive() && !isDeviceLocked()) return;
         ensureChannels();
         String title = safe(data.get("senderName"), "New message");
         String body = safe(data.get("preview"), "New message");
