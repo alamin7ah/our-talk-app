@@ -137,6 +137,7 @@ public class IncomingCallActivity extends Activity {
 
     private void launchCallAction(String action) {
         NotificationManagerCompat.from(this).cancel(9001);
+        getSharedPreferences("duotalk_call_state", MODE_PRIVATE).edit().remove("active_call_id").apply();
         Intent launch = new Intent(this, MainActivity.class);
         launch.setAction(action);
         launch.putExtra("callId", callId);

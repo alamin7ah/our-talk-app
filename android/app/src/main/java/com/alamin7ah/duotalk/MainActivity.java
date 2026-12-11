@@ -107,10 +107,14 @@ public class MainActivity extends BridgeActivity {
 
             if (ACTION_CALL_ENDED.equals(act)) {
                 NotificationManagerCompat.from(context).cancel(CALL_NOTIFICATION_ID);
+                context.getSharedPreferences("duotalk_call_state", MODE_PRIVATE).edit().remove("active_call_id").apply();
                 dispatchJsCallAction("remoteEnded", callId != null ? callId : "");
                 return;
             }
 
+            String activeId = context.getSharedPreferences("duotalk_call_state", MODE_PRIVATE).getString("active_call_id", "");
+            if (callId == null || callId.isEmpty() || !callId.equals(activeId)) return;
+            context.getSharedPreferences("duotalk_call_state", MODE_PRIVATE).edit().remove("active_call_id").apply();
             NotificationManagerCompat.from(context).cancel(CALL_NOTIFICATION_ID);
             NotificationManagerCompat.from(context).cancel(MISSED_CALL_NOTIFICATION_ID);
 
@@ -480,6 +484,9 @@ public class MainActivity extends BridgeActivity {
     public void showIncomingCallNotification(final String title, final String message, final String callId, final String photoData) {
         runOnUiThread(() -> {
             ensureSystemChannelsRegistered();
+            if (callId == null || callId.trim().isEmpty()) return;
+            getSharedPreferences("duotalk_call_state", MODE_PRIVATE).edit().putString("active_call_id", callId).apply();
+            int callRequestCode = 9100 + (callId.hashCode() & 0x0fffffff);
             Intent openIntent = new Intent(this, IncomingCallActivity.class);
             openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             openIntent.putExtra("callId", callId);
@@ -490,20 +497,20 @@ public class MainActivity extends BridgeActivity {
 
             PendingIntent contentPendingIntent = PendingIntent.getActivity(
                     this,
-                    CALL_NOTIFICATION_ID,
+                    callRequestCode,
                     openIntent,
                     pendingFlags
             );
 
-            Intent answerIntent = new Intent(ACTION_CALL_ANSWER);
-            answerIntent.setPackage(getPackageName());
-            answerIntent.putExtra("callId", callId != null ? callId : "");
-            PendingIntent answerPendingIntent = PendingIntent.getBroadcast(this, 9101, answerIntent, pendingFlags);
+            Intent answerIntent = new Intent(this, DuoTalkNotificationActionReceiver.class);
+            answerIntent.setAction(ACTION_CALL_ANSWER);
+            answerIntent.putExtra("callId", callId);
+            PendingIntent answerPendingIntent = PendingIntent.getBroadcast(this, callRequestCode + 1, answerIntent, pendingFlags);
 
-            Intent declineIntent = new Intent(ACTION_CALL_DECLINE);
-            declineIntent.setPackage(getPackageName());
-            declineIntent.putExtra("callId", callId != null ? callId : "");
-            PendingIntent declinePendingIntent = PendingIntent.getBroadcast(this, 9102, declineIntent, pendingFlags);
+            Intent declineIntent = new Intent(this, DuoTalkNotificationActionReceiver.class);
+            declineIntent.setAction(ACTION_CALL_DECLINE);
+            declineIntent.putExtra("callId", callId);
+            PendingIntent declinePendingIntent = PendingIntent.getBroadcast(this, callRequestCode + 2, declineIntent, pendingFlags);
 
             NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CALL_CHANNEL_ID)
                     .setSmallIcon(android.R.drawable.sym_call_incoming)
@@ -618,6 +625,7 @@ public class MainActivity extends BridgeActivity {
         runOnUiThread(() -> {
             try {
                 NotificationManagerCompat.from(this).cancel(CALL_NOTIFICATION_ID);
+                getSharedPreferences("duotalk_call_state", MODE_PRIVATE).edit().remove("active_call_id").apply();
             } catch (Exception ignored) {
             }
         });
