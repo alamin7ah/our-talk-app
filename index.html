@@ -4030,6 +4030,7 @@
         clearTimeout(callRingTimeout);
         callRingTimeout = null;
         callNativeBridge("stopCallRingtone", []);
+        callNativeBridge("stopOutgoingRingback", []);
         callNativeBridge("setCallAudioActive", [true]);
         callNativeBridge("setCallAudioRoute", [false]);
         isCallConnected = true;
@@ -4071,6 +4072,7 @@
             clearTimeout(callRingTimeout);
             callRingTimeout = null;
             callNativeBridge("stopCallRingtone", []);
+            callNativeBridge("stopOutgoingRingback", []);
             if (rtcPeerConnection && d.answer && !rtcPeerConnection.currentRemoteDescription) {
               try {
                 await rtcPeerConnection.setRemoteDescription(new RTCSessionDescription(d.answer));
@@ -4156,7 +4158,7 @@
             });
             sendDuoPush("call", activeCallRecordId);
             listenToCallSession(activeCallRecordId);
-            callNativeBridge("startCallRingtone", []);
+            callNativeBridge("startOutgoingRingback", []);
             const ringingCallId = activeCallRecordId;
             callRingTimeout = setTimeout(async () => {
               if (isCallConnected || isCallEnding || activeCallRecordId !== ringingCallId) return;
@@ -4242,6 +4244,7 @@
         clearTimeout(callRingTimeout);
         callRingTimeout = null;
         callNativeBridge("stopCallRingtone", []);
+        callNativeBridge("stopOutgoingRingback", []);
         callNativeBridge("setCallAudioActive", [false]);
         clearNativeCallNotification();
         incomingCallData = null;
