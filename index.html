@@ -706,7 +706,7 @@
             <small>Voice</small>
           </button>
           <button type="button" class="cs-media-tile" data-media-cat="files">
-            <span>📁</span>
+            <span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>
             <small>Files</small>
           </button>
           <button type="button" class="cs-media-tile" data-media-cat="links">
@@ -4169,7 +4169,7 @@
           $("inboxPeerAvatar").textContent = "👥";
           $("inboxCallBtn").classList.add("hidden"); $("inboxVideoBtn").classList.add("hidden");
           $("inboxMoreBtn").classList.add("hidden"); $("groupMembersOpenBtn").classList.remove("hidden");
-          $("inboxComposerBar")?.classList.remove("hidden"); $("messengerVoiceBar")?.classList.remove("hidden");
+          $("inboxComposerBar")?.classList.remove("hidden"); $("messengerVoiceBar")?.classList.add("hidden");
           $("inboxMessageInput").disabled = false; $("inboxMessageInput").placeholder = "Message group...";
           $("inboxScreen").classList.remove("hidden"); renderInboxMessages(rk);
           if (typeof unsubscribeActiveRoom === "function") unsubscribeActiveRoom();
@@ -4179,7 +4179,7 @@
               const remote=[]; snap2.forEach(d=>remote.push({...d.data(),id:(d.data()||{}).id||d.id,docId:d.id}));
               mergeRealtimeMessages(rk,remote); renderInboxMessages(rk);
             });
-          core.pushNavClose(() => { activeGroupId=""; activeGroupData=null; $("inboxScreen").classList.add("hidden"); $("groupMembersOpenBtn").classList.add("hidden"); $("inboxComposerBar")?.classList.remove("hidden"); $("messengerVoiceBar")?.classList.remove("hidden"); });
+          core.pushNavClose(() => { activeGroupId=""; activeGroupData=null; $("inboxScreen").classList.add("hidden"); $("groupMembersOpenBtn").classList.add("hidden"); $("inboxComposerBar")?.classList.remove("hidden"); $("messengerVoiceBar")?.classList.add("hidden"); });
         } catch (err) { console.error(err); core.showToast("Could not open group"); }
       }
       async function openGroupMembers() {
