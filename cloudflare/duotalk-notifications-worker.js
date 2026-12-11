@@ -95,7 +95,7 @@ export default {
       if (kind === "call" && readString(fields.status) !== "ringing") {
         return Response.json({ sent: 0, reason: "Call is no longer ringing" }, { headers: cors });
       }
-      if (kind === "call_cancel" && (readString(fields.status) !== "ended" || senderUserId !== callerUid)) {
+      if (kind === "call_cancel" && (!["ended", "missed"].includes(readString(fields.status)) || senderUserId !== callerUid)) {
         return Response.json({ sent: 0, reason: "Call cancellation is not authorized or call is still active" }, { status: 403, headers: cors });
       }
 
