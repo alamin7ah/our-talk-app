@@ -363,7 +363,8 @@ body.dark-mode .corner-shadow {
 }
 
 .messenger-call-log-pill {
-  align-self: center;
+  align-self: flex-end;
+  margin-left: auto;
   max-width: min(92%, 360px);
   background: var(--surface);
   border: 1px solid var(--border-soft);
