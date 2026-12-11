@@ -2116,8 +2116,12 @@
         const field = listType === "friends" ? "friendsListPrivate" : "followingListPrivate";
         if (typeof user[field] === "boolean") return user[field];
         if (typeof user.socialListPrivate === "boolean") return user.socialListPrivate;
-        return uid === core.currentUserId &&
-          localStorage.getItem(`duotalk_private_social_${core.currentUserId}`) === "1";
+        if (uid === core.currentUserId) {
+          const saved = localStorage.getItem(`duotalk_${listType}_private_${uid}`);
+          if (saved !== null) return saved === "1";
+          return localStorage.getItem(`duotalk_private_social_${uid}`) === "1";
+        }
+        return false;
       }
 
       function isSocialCountVisible(targetUid, countType) {
@@ -3478,8 +3482,8 @@
         if (!titleEl || !bodyEl) return;
 
         const mePrivacy = core.usersCache.get(core.currentUserId) || {};
-        const friendsPrivate = typeof mePrivacy.friendsListPrivate === "boolean" ? mePrivacy.friendsListPrivate : Boolean(mePrivacy.socialListPrivate);
-        const followingPrivate = typeof mePrivacy.followingListPrivate === "boolean" ? mePrivacy.followingListPrivate : Boolean(mePrivacy.socialListPrivate);
+        const friendsPrivate = isSocialListPrivate(core.currentUserId, "friends");
+        const followingPrivate = isSocialListPrivate(core.currentUserId, "following");
         const followingCountVisible = isSocialCountVisible(core.currentUserId, "following");
         const followersCountVisible = isSocialCountVisible(core.currentUserId, "followers");
 
