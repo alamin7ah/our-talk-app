@@ -56,55 +56,6 @@ public class IncomingCallActivity extends Activity {
                 new int[]{Color.rgb(8, 24, 48), Color.rgb(10, 18, 36), Color.rgb(5, 13, 27)});
         root.setBackground(background);
 
-        TextView topLabel = new TextView(this);
-        topLabel.setText("DUO TALK  •  CALLING");
-        topLabel.setTextColor(Color.rgb(117, 190, 255));
-        topLabel.setTextSize(12);
-        topLabel.setLetterSpacing(0.18f);
-        topLabel.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        topLabel.setGravity(Gravity.CENTER);
-        root.addView(topLabel, new LinearLayout.LayoutParams(-1, dp(34)));
-
-        FrameLayout avatarFrame = new FrameLayout(this);
-        LinearLayout.LayoutParams avatarFrameParams = new LinearLayout.LayoutParams(dp(164), dp(164));
-        avatarFrameParams.gravity = Gravity.CENTER;
-        avatarFrameParams.topMargin = dp(42);
-        root.addView(avatarFrame, avatarFrameParams);
-
-        View outerRing = new View(this);
-        GradientDrawable ring = new GradientDrawable();
-        ring.setShape(GradientDrawable.OVAL);
-        ring.setColor(Color.TRANSPARENT);
-        ring.setStroke(dp(2), Color.rgb(43, 139, 255));
-        outerRing.setBackground(ring);
-        FrameLayout.LayoutParams ringParams = new FrameLayout.LayoutParams(-1, -1);
-        avatarFrame.addView(outerRing, ringParams);
-
-        ImageView avatar = new ImageView(this);
-        GradientDrawable avatarBg = new GradientDrawable();
-        avatarBg.setShape(GradientDrawable.OVAL);
-        avatarBg.setColor(Color.rgb(22, 75, 132));
-        avatarBg.setStroke(dp(4), Color.rgb(91, 174, 255));
-        avatar.setBackground(avatarBg);
-        avatar.setClipToOutline(true);
-        avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        try (InputStream stream = getAssets().open("public/icon.png")) {
-            avatar.setImageBitmap(BitmapFactory.decodeStream(stream));
-        } catch (Exception ignored) { }
-        FrameLayout.LayoutParams avatarParams = new FrameLayout.LayoutParams(dp(136), dp(136), Gravity.CENTER);
-        avatarFrame.addView(avatar, avatarParams);
-
-        TextView status = new TextView(this);
-        status.setText("●  INCOMING CALL");
-        status.setTextColor(Color.rgb(79, 220, 158));
-        status.setTextSize(12);
-        status.setLetterSpacing(0.12f);
-        status.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        status.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(-1, dp(34));
-        statusParams.topMargin = dp(30);
-        root.addView(status, statusParams);
-
         TextView title = new TextView(this);
         title.setText(callerTitle);
         title.setTextColor(Color.WHITE);
@@ -113,11 +64,11 @@ public class IncomingCallActivity extends Activity {
         title.setGravity(Gravity.CENTER);
         title.setMaxLines(2);
         LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(-1, -2);
-        titleParams.topMargin = dp(8);
+        titleParams.topMargin = dp(0);
         root.addView(title, titleParams);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Duo Talk voice / video call");
+        subtitle.setText("Incoming Audio Call");
         subtitle.setTextColor(Color.rgb(167, 187, 213));
         subtitle.setTextSize(14);
         subtitle.setGravity(Gravity.CENTER);
@@ -135,13 +86,13 @@ public class IncomingCallActivity extends Activity {
         actionsParams.bottomMargin = dp(12);
         root.addView(actions, actionsParams);
 
-        LinearLayout declineColumn = actionColumn("✕", "Decline", Color.rgb(229, 65, 78));
         LinearLayout answerColumn = actionColumn("☎", "Answer", Color.rgb(30, 190, 112));
+        LinearLayout declineColumn = actionColumn("✕", "Decline", Color.rgb(229, 65, 78));
         LinearLayout.LayoutParams colParams = new LinearLayout.LayoutParams(0, -1, 1);
-        actions.addView(declineColumn, colParams);
-        actions.addView(answerColumn, new LinearLayout.LayoutParams(0, -1, 1));
-        declineColumn.setOnClickListener(v -> launchCallAction("com.alamin7ah.duotalk.PUSH_DECLINE"));
+        actions.addView(answerColumn, colParams);
+        actions.addView(declineColumn, new LinearLayout.LayoutParams(0, -1, 1));
         answerColumn.setOnClickListener(v -> launchCallAction("com.alamin7ah.duotalk.PUSH_ANSWER"));
+        declineColumn.setOnClickListener(v -> launchCallAction("com.alamin7ah.duotalk.PUSH_DECLINE"));
 
         TextView footer = new TextView(this);
         footer.setText("Secure calls • Stay connected");
