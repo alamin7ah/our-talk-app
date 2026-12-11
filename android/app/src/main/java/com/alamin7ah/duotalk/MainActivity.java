@@ -499,7 +499,7 @@ public class MainActivity extends BridgeActivity {
             NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CALL_CHANNEL_ID)
                     .setSmallIcon(android.R.drawable.sym_call_incoming)
                     .setContentTitle(title != null ? title : "Incoming Call")
-                    .setContentText("")
+                    .setContentText(message != null && !message.trim().isEmpty() ? message : "Incoming Call")
                     .setPriority(NotificationCompat.PRIORITY_MAX)
                     .setCategory(NotificationCompat.CATEGORY_CALL)
                     .setVisibility(Notification.VISIBILITY_PUBLIC)
