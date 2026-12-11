@@ -3160,7 +3160,7 @@
         if (!cleanPeer) return;
         core.activePeerId = cleanPeer;
         const known = core.usersCache.get(cleanPeer) || {};
-        const displayName = getChatListDisplayName(cleanPeer);
+        const displayName = getUserDisplayName(cleanPeer);
         const peerBlocked = isPeerBlocked(cleanPeer);
         if ($("inboxMessageInput")) { $("inboxMessageInput").disabled = peerBlocked; $("inboxMessageInput").placeholder = peerBlocked ? "You blocked this user" : "Message..."; }
         if ($("inboxSendBtn")) $("inboxSendBtn").disabled = peerBlocked;

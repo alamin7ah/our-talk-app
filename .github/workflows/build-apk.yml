@@ -28,6 +28,20 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
+      - name: Validate inline JavaScript syntax
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)].map(match => match[1]).filter(code => code.trim());
+          scripts.forEach((code, index) => {
+            try { new Function(code); }
+            catch (error) { console.error('Inline script ' + index + ' syntax error:', error); process.exitCode = 1; }
+          });
+          if (!scripts.length) throw new Error('No inline scripts found');
+          console.log('Validated ' + scripts.length + ' inline scripts.');
+          NODE
+
       - name: Prepare web directory and sync Capacitor
         run: |
           npm install
