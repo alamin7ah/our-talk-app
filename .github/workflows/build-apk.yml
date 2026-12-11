@@ -34,9 +34,10 @@ jobs:
           const fs = require('fs');
           const html = fs.readFileSync('index.html', 'utf8');
           const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(match => match[1]).filter(code => code.trim());
+          const vm = require('vm');
           scripts.forEach((code, index) => {
-            try { new Function(code); }
-            catch (error) { console.error('Inline script ' + index + ' syntax error:', error); process.exitCode = 1; }
+            try { new vm.Script(code, { filename: 'inline-script-' + index + '.js' }); }
+            catch (error) { console.error('Inline script ' + index + ' syntax error:', error.stack); process.exitCode = 1; }
           });
           if (!scripts.length) throw new Error('No inline scripts found');
           console.log('Validated ' + scripts.length + ' inline scripts.');
