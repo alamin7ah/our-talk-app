@@ -383,7 +383,7 @@ body.dark-mode .corner-shadow {
 .call-log-callback { border: 0; border-radius: 999px; padding: 7px 10px; color: #fff; background: #0879ed; font-size: 10.5px; font-weight: 800; white-space: nowrap; }
 .call-log-badge.missed { color: #ef4444; }
 .call-log-badge.ok { color: #0b74ff; }
-.call-avatar-muted-badge { position: absolute; z-index: 5; top: 4px; right: 4px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: #d92f42; border: 2px solid rgba(255,255,255,.9); font-size: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.call-avatar-muted-badge { position: absolute; z-index: 5; top: 24px; right: 24px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: #d92f42; border: 2px solid rgba(255,255,255,.9); font-size: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
 .call-avatar-muted-badge.hidden { display: none; }
 
 .call-video-stage {
