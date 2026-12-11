@@ -76,6 +76,7 @@ public class MainActivity extends BridgeActivity {
     private int previousAudioMode = AudioManager.MODE_NORMAL;
     private int previousVolumeControlStream = -1;
     private boolean callAudioActive = false;
+    private boolean callSpeakerOn = false;
 
     // Route Android system Back (button and gesture) through the web app's page stack.
     @Override
@@ -652,7 +653,7 @@ public class MainActivity extends BridgeActivity {
                 if (callAudioManager == null) callAudioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
                 if (callAudioManager == null) return;
                 callAudioManager.setMode(AudioManager.MODE_IN_COMMUNICATION);
-                applyCallAudioRoute(false);
+                applyCallAudioRoute(callSpeakerOn);
                 outgoingRingback = new ToneGenerator(AudioManager.STREAM_VOICE_CALL, 70);
                 ringbackRunnable = new Runnable() {
                     @Override
@@ -704,7 +705,7 @@ public class MainActivity extends BridgeActivity {
                     if (!callAudioActive) previousAudioMode = callAudioManager.getMode();
                     if (previousVolumeControlStream < 0) previousVolumeControlStream = getVolumeControlStream();
                     callAudioManager.setMode(AudioManager.MODE_IN_COMMUNICATION);
-                    applyCallAudioRoute(false);
+                    applyCallAudioRoute(callSpeakerOn);
                     setVolumeControlStream(AudioManager.STREAM_VOICE_CALL);
                     callAudioActive = true;
                 } else {
@@ -728,7 +729,8 @@ public class MainActivity extends BridgeActivity {
                 if (callAudioManager == null) callAudioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
                 if (callAudioManager == null) return;
                 callAudioManager.setMode(AudioManager.MODE_IN_COMMUNICATION);
-                applyCallAudioRoute(speakerOn);
+                callSpeakerOn = speakerOn;
+                applyCallAudioRoute(callSpeakerOn);
             } catch (Exception error) {
                 Log.w("DuoTalkCall", "Unable to change speaker route", error);
             }
