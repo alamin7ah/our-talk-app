@@ -2484,8 +2484,8 @@
           status,
           durationSec: Number(durationSec || 0),
           logText,
-          time: core.formatClockNow(),
-          createdAt: Date.now()
+          time: core.callLogsCache.some((c) => c.id === callId) ? (core.callLogsCache.find((c) => c.id === callId).time || core.formatClockNow()) : core.formatClockNow(),
+          createdAt: core.callLogsCache.some((c) => c.id === callId) ? (core.callLogsCache.find((c) => c.id === callId).createdAt || Date.now()) : Date.now()
         };
 
         const idx = core.callLogsCache.findIndex((c) => c.id === callId);
@@ -2506,10 +2506,10 @@
           callMode: isVideo ? "Video Call" : "Audio Call",
           callStatus: status,
           durationSec: Number(durationSec || 0),
-          callTime: core.formatClockNow(),
+          callTime: existingMsgIdx >= 0 ? (msgs[existingMsgIdx].callTime || msgs[existingMsgIdx].time || core.formatClockNow()) : core.formatClockNow(),
           deletedFor: [],
           deletedForEveryone: false,
-          time: core.formatClockNow(),
+          time: existingMsgIdx >= 0 ? (msgs[existingMsgIdx].time || core.formatClockNow()) : core.formatClockNow(),
           createdAt: existingMsgIdx >= 0 ? msgs[existingMsgIdx].createdAt : Date.now()
         };
 
@@ -4224,6 +4224,7 @@
           } catch {}
         }
 
+        listenToCallSession(callDoc.callId);
         activateCallTimer();
       }
 
@@ -4635,6 +4636,7 @@
                     notifiedMissedCallIds.add(cid);
                     const callerName = getUserDisplayName(d.callerId);
                     triggerNativeMissedCallNotification(callerName, d.mode || "Audio Call", d.callerId || "", cid);
+                    recordCallLogEntry({ callId: cid, callerId: d.callerId, receiverId: d.receiverId, mode: d.mode || "Audio Call", status: "missed", durationSec: 0 });
                   }
                 }
               });
