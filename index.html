@@ -3258,6 +3258,16 @@
         const groupMode = !!activeGroupId;
         const cleanPeer = core.sanitizeId(core.activePeerId);
         if (!core.currentUserId || (!groupMode && !cleanPeer)) return;
+        if (groupMode && db) {
+          try {
+            const groupSnap = await db.collection("groups").doc(activeGroupId).get();
+            const latestGroup = groupSnap.exists ? groupSnap.data() || {} : {};
+            if (!groupSnap.exists || !Array.isArray(latestGroup.memberIds) || !latestGroup.memberIds.includes(core.currentUserId)) {
+              core.showToast("You are no longer a group member"); return;
+            }
+            activeGroupData = latestGroup;
+          } catch (err) { core.showToast("Could not verify group membership"); return; }
+        }
         if (!groupMode && isPeerBlocked(cleanPeer)) { core.showToast("Unblock this user to send messages"); return; }
         if (!groupMode && db) {
           try {
