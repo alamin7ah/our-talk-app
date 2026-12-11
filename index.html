@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#f5faff" id="metaThemeColor" />
-  <meta name="app-version" content="1.1.10" />
+  <meta name="app-version" content="1.1.11" />
   <title>Duo Talk</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -204,7 +204,7 @@
         <button type="button" class="story-slot" id="addStoryBtn">
           <div class="story-circle story-camera-ring">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
-              <path d="M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.10 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z" />
+              <path d="M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.11 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z" />
             </svg>
             <span class="story-plus-badge">+</span>
           </div>
@@ -374,7 +374,7 @@
           <span class="smenu-ico">ⓘ</span>
           <div class="smenu-texts">
             <strong>About Duo Talk</strong>
-            <small>Version 1.1.10 • Chat, Voice &amp; Video Call</small>
+            <small>Version 1.1.11 • Chat, Voice &amp; Video Call</small>
           </div>
           <span class="cs-chevron">›</span>
         </button>
@@ -581,7 +581,7 @@
     <div id="messengerVoiceBar" class="msg-voice-recorder hidden">
       <button type="button" class="voice-trash-btn" id="voiceDiscardBtn" title="Delete Voice">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
-          <path d="M6 19c0 1.1.10 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
+          <path d="M6 19c0 1.1.11 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
         </svg>
       </button>
 
@@ -602,7 +602,7 @@
           <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
         </button>
         <button type="button" class="ico-2101-btn composer-action-btn" id="openPhotoPickerBtn" title="Gallery" aria-label="Gallery">
-          <svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.10 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+          <svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.11 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
         </button>
         <button type="button" class="ico-2101-btn composer-action-btn" id="startVoiceBtn" title="Voice Message" aria-label="Voice Message">
           <svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.91-3c-.49 0-.9.36-.98.85C16.52 14.2 14.47 16 12 16s-4.52-1.8-4.93-4.15c-.08-.49-.49-.85-.98-.85-.61 0-1.09.54-1 1.14.49 3 2.89 5.35 5.91 5.78V21c0 .55.45 1 1 1s1-.45 1-1v-3.06c3.02-.43 5.42-2.78 5.91-5.78.1-.6-.39-1.14-1-1.14z"/></svg>
@@ -2109,8 +2109,12 @@
         });
       }
 
-      function isSocialListPrivate() {
-        return localStorage.getItem(`duotalk_private_social_${core.currentUserId}`) === "1";
+      function isSocialListPrivate(targetUid) {
+        const uid = core.sanitizeId(targetUid || core.currentUserId);
+        const user = core.usersCache.get(uid) || {};
+        if (typeof user.socialListPrivate === "boolean") return user.socialListPrivate;
+        return uid === core.currentUserId &&
+          localStorage.getItem(`duotalk_private_social_${core.currentUserId}`) === "1";
       }
 
       function renderPeerStatsInChatSettings() {
@@ -2161,6 +2165,7 @@
 
       window.DuoRenderSettingsCounts = renderSettingsCounts;
 
+      let activePublicProfileUid = "";
       const publicProfileFields = [
         { key: "bio", label: "Bio", icon: "✍️" },
         { key: "location", label: "Lives In", icon: "📍" },
@@ -2187,14 +2192,18 @@
       function renderPublicProfilePage() {
         const page = $("publicProfilePage");
         if (!page || !core.currentUserId) return;
-        const me = core.usersCache.get(core.currentUserId) || {};
-        const name = getUserDisplayName(core.currentUserId);
+        const targetUid = core.sanitizeId(activePublicProfileUid || core.currentUserId);
+        const isOwnProfile = targetUid === core.currentUserId;
+        const me = core.usersCache.get(targetUid) || {};
+        const name = getUserDisplayName(targetUid);
         const photo = me.photoURL || "";
         const cover = me.coverURL || "";
-        const initial = escapeProfileText((name || core.currentUserId).slice(0, 1).toUpperCase());
+        const initial = escapeProfileText((name || targetUid).slice(0, 1).toUpperCase());
 
         $("publicProfileDisplayName").textContent = name;
-        $("publicProfileUserId").textContent = "@" + core.currentUserId;
+        $("publicProfileUserId").textContent = "@" + targetUid;
+        const cameraButtons = page.querySelectorAll(".public-profile-cover-camera, .public-profile-avatar-camera");
+        cameraButtons.forEach((button) => button.classList.toggle("hidden", !isOwnProfile));
         $("publicProfileAvatar").innerHTML = photo
           ? '<img src="' + escapeProfileText(photo) + '" alt="' + escapeProfileText(name) + '" class="public-profile-avatar-image" />'
           : '<span>' + initial + '</span>';
@@ -2204,7 +2213,7 @@
           else { coverImage.removeAttribute("src"); coverImage.classList.add("hidden"); }
         }
 
-        const stats = computeUserSocialStats(core.currentUserId);
+        const stats = computeUserSocialStats(targetUid);
         $("publicProfileFollowingCount").textContent = String(stats.following.length);
         $("publicProfileFriendsCount").textContent = String(stats.friends.length);
         $("publicProfileFollowersCount").textContent = String(stats.followers.length);
@@ -2213,11 +2222,14 @@
         if (info) {
           info.innerHTML = publicProfileFields.map((field) => {
             const value = String(me[field.key] || "").trim();
+            if (!isOwnProfile && !value) return "";
             return '<div class="public-profile-info-row">' +
               '<div class="public-profile-info-icon">' + field.icon + '</div>' +
               '<div class="public-profile-info-copy"><small>' + field.label + '</small><strong>' +
               (value ? escapeProfileText(value) : '<span class="public-profile-add-value">Add ' + field.label.toLowerCase() + '</span>') +
-              '</strong></div><button type="button" class="public-profile-edit-btn" data-profile-field="' + field.key + '" aria-label="Edit ' + field.label + '">✎</button></div>';
+              '</strong></div>' +
+              (isOwnProfile ? '<button type="button" class="public-profile-edit-btn" data-profile-field="' + field.key + '" aria-label="Edit ' + field.label + '">✎</button>' : '') +
+              '</div>';
           }).join("");
           info.querySelectorAll("[data-profile-field]").forEach((button) => {
             button.addEventListener("click", () => openPublicProfileFieldEditor(button.dataset.profileField));
@@ -2225,12 +2237,30 @@
         }
       }
 
-      function openOwnPublicProfile() {
+      async function openPublicProfile(targetUid) {
+        const uid = core.sanitizeId(targetUid || core.currentUserId);
+        if (!uid) return;
+        if (db) {
+          try {
+            const snap = await db.collection("users").doc(uid).get();
+            if (snap.exists) core.usersCache.set(uid, { ...(snap.data() || {}), userId: uid });
+          } catch (error) {
+            console.warn("Public profile fetch failed:", error);
+          }
+        }
+        activePublicProfileUid = uid;
         const page = $("publicProfilePage");
         if (!page) return;
         renderPublicProfilePage();
         page.classList.remove("hidden");
-        core.pushNavClose(() => page.classList.add("hidden"));
+        core.pushNavClose(() => {
+          page.classList.add("hidden");
+          activePublicProfileUid = "";
+        });
+      }
+
+      function openOwnPublicProfile() {
+        openPublicProfile(core.currentUserId);
       }
 
       async function savePublicProfileValue(fieldKey, value) {
@@ -2291,18 +2321,30 @@
           triggerGalleryPhotoForProfile((dataUrl) => savePublicProfileImage("photoURL", dataUrl));
         });
       }
-      if ($("closePublicProfileBtn")) $("closePublicProfileBtn").addEventListener("click", () => $("publicProfilePage").classList.add("hidden"));
+      if ($("closePublicProfileBtn")) $("closePublicProfileBtn").addEventListener("click", () => {
+        $("publicProfilePage").classList.add("hidden");
+        activePublicProfileUid = "";
+      });
       if ($("copyPublicProfileUserIdBtn")) {
         $("copyPublicProfileUserIdBtn").addEventListener("click", () => {
-          const uid = core.currentUserId || "";
+          const uid = activePublicProfileUid || core.currentUserId || "";
           if (!uid) return;
           if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(uid).catch(() => {});
           core.showToast("Copied @" + uid);
         });
       }
-      if ($("publicProfileFollowingBtn")) $("publicProfileFollowingBtn").addEventListener("click", () => renderSocialListForUser(core.currentUserId, "following", "Following"));
-      if ($("publicProfileFriendsBtn")) $("publicProfileFriendsBtn").addEventListener("click", () => renderSocialListForUser(core.currentUserId, "friends", "Friends"));
-      if ($("publicProfileFollowersBtn")) $("publicProfileFollowersBtn").addEventListener("click", () => renderSocialListForUser(core.currentUserId, "followers", "Followers"));
+      if ($("publicProfileFollowingBtn")) $("publicProfileFollowingBtn").addEventListener("click", () => {
+        const uid = activePublicProfileUid || core.currentUserId;
+        renderSocialListForUser(uid, "following", "Following");
+      });
+      if ($("publicProfileFriendsBtn")) $("publicProfileFriendsBtn").addEventListener("click", () => {
+        const uid = activePublicProfileUid || core.currentUserId;
+        renderSocialListForUser(uid, "friends", "Friends");
+      });
+      if ($("publicProfileFollowersBtn")) $("publicProfileFollowersBtn").addEventListener("click", () => {
+        const uid = activePublicProfileUid || core.currentUserId;
+        renderSocialListForUser(uid, "followers", "Followers");
+      });
 
       function encodePcmChunksToWavBase64(chunks, sampleRate) {
         let totalLen = 0;
@@ -3235,7 +3277,7 @@
 
         titleEl.textContent = headingTitle;
         const isSelf = core.sanitizeId(targetUid) === core.currentUserId;
-        if (isSelf && isSocialListPrivate()) {
+        if (isSocialListPrivate(targetUid)) {
           bodyEl.innerHTML = `<div class="panel-card" style="text-align:center;padding:28px 16px;"><strong>Private</strong><p class="panel-muted" style="margin-top:6px;">Following &amp; friends list is set to private.</p></div>`;
         } else {
           const stats = computeUserSocialStats(targetUid);
@@ -3452,8 +3494,12 @@
           setTimeout(() => {
             const sw = $("subPrivateListToggle");
             if (sw) sw.addEventListener("change", (e) => {
-              localStorage.setItem(`duotalk_private_social_${core.currentUserId}`, e.target.checked ? "1" : "0");
-              core.showToast(e.target.checked ? "Following & Friends list set to Private" : "Following & Friends list set to Public");
+              const isPrivate = e.target.checked;
+              localStorage.setItem(`duotalk_private_social_${core.currentUserId}`, isPrivate ? "1" : "0");
+              const cached = core.usersCache.get(core.currentUserId) || {};
+              core.usersCache.set(core.currentUserId, { ...cached, userId: core.currentUserId, socialListPrivate: isPrivate });
+              if (db) db.collection("users").doc(core.currentUserId).set({ socialListPrivate: isPrivate, updatedAt: Date.now() }, { merge: true }).catch(() => {});
+              core.showToast(isPrivate ? "Following & Friends list set to Private" : "Following & Friends list set to Public");
             });
           }, 0);
         } else if (pageKey === "notificationsPref") {
@@ -3502,7 +3548,7 @@
           bodyEl.innerHTML = `<div class="panel-card"><strong>Support</strong><p class="panel-muted" style="margin-top:6px;">Need help with User ID, chat, or calling? Contact Duo Talk Support.</p></div>`;
         } else {
           titleEl.textContent = "About Duo Talk";
-          bodyEl.innerHTML = `<div class="panel-card"><strong>Duo Talk</strong><p class="panel-muted" style="margin-top:6px;">Version 1.1.10 • Chat, Voice Call &amp; Video Call</p></div>`;
+          bodyEl.innerHTML = `<div class="panel-card"><strong>Duo Talk</strong><p class="panel-muted" style="margin-top:6px;">Version 1.1.11 • Chat, Voice Call &amp; Video Call</p></div>`;
         }
 
         $("settingsDetailPage").classList.remove("hidden");
@@ -4580,7 +4626,7 @@
               `;
               row.querySelector(".search-open-chat").addEventListener("click", () => {
                 $("searchUserOverlay").classList.add("hidden");
-                openInboxRoom(uid, label);
+                openPublicProfile(uid);
               });
               row.querySelector(".follow-toggle-btn").addEventListener("click", async (ev) => {
                 ev.stopPropagation();
@@ -4628,6 +4674,9 @@
                 core.usersCache.set(id, { ...d, userId: id });
                 if (id === core.currentUserId && d.name) {
                   core.currentUserName = d.name;
+                }
+                if (id === activePublicProfileUid && $("publicProfilePage") && !$("publicProfilePage").classList.contains("hidden")) {
+                  renderPublicProfilePage();
                 }
               }
             });
