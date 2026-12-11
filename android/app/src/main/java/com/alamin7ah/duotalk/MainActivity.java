@@ -14,6 +14,8 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.media.AudioAttributes;
+import android.media.AudioManager;
+import android.media.Ringtone;
 import android.media.RingtoneManager;
 import android.net.Uri;
 import android.provider.MediaStore;
@@ -64,6 +66,11 @@ public class MainActivity extends BridgeActivity {
     private static final int MISSED_CALL_NOTIFICATION_ID = 9003;
     private PermissionRequest pendingWebPermissionRequest;
     private boolean callActionReceiverRegistered = false;
+    private Ringtone callRingtone;
+    private AudioManager callAudioManager;
+    private int previousAudioMode = AudioManager.MODE_NORMAL;
+    private int previousVolumeControlStream = -1;
+    private boolean callAudioActive = false;
 
     // Route Android system Back (button and gesture) through the web app's page stack.
     @Override
@@ -594,6 +601,77 @@ public class MainActivity extends BridgeActivity {
             try {
                 NotificationManagerCompat.from(this).cancel(CALL_NOTIFICATION_ID);
             } catch (Exception ignored) {
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void startCallRingtone() {
+        runOnUiThread(() -> {
+            try {
+                if (callRingtone != null && callRingtone.isPlaying()) return;
+                Uri uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
+                if (uri == null) return;
+                callRingtone = RingtoneManager.getRingtone(this, uri);
+                if (callRingtone == null) return;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    callRingtone.setAudioAttributes(new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) callRingtone.setLooping(true);
+                callRingtone.play();
+            } catch (Exception error) {
+                Log.w("DuoTalkCall", "Unable to start ringtone", error);
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void stopCallRingtone() {
+        runOnUiThread(() -> {
+            try { if (callRingtone != null && callRingtone.isPlaying()) callRingtone.stop(); }
+            catch (Exception ignored) { }
+            callRingtone = null;
+        });
+    }
+
+    @JavascriptInterface
+    public void setCallAudioActive(final boolean active) {
+        runOnUiThread(() -> {
+            try {
+                if (callAudioManager == null) callAudioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                if (callAudioManager == null) return;
+                if (active) {
+                    if (!callAudioActive) previousAudioMode = callAudioManager.getMode();
+                    if (previousVolumeControlStream < 0) previousVolumeControlStream = getVolumeControlStream();
+                    callAudioManager.setMode(AudioManager.MODE_IN_COMMUNICATION);
+                    callAudioManager.setSpeakerphoneOn(false);
+                    setVolumeControlStream(AudioManager.STREAM_VOICE_CALL);
+                    callAudioActive = true;
+                } else {
+                    callAudioManager.setSpeakerphoneOn(false);
+                    callAudioManager.setMode(previousAudioMode);
+                    setVolumeControlStream(previousVolumeControlStream >= 0 ? previousVolumeControlStream : AudioManager.STREAM_MUSIC);
+                    previousVolumeControlStream = -1;
+                    callAudioActive = false;
+                }
+            } catch (Exception error) {
+                Log.w("DuoTalkCall", "Unable to change call audio mode", error);
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void setCallAudioRoute(final boolean speakerOn) {
+        runOnUiThread(() -> {
+            try {
+                if (callAudioManager == null) callAudioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                if (callAudioManager == null) return;
+                callAudioManager.setMode(AudioManager.MODE_IN_COMMUNICATION);
+                callAudioManager.setSpeakerphoneOn(speakerOn);
+            } catch (Exception error) {
+                Log.w("DuoTalkCall", "Unable to change speaker route", error);
             }
         });
     }
