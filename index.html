@@ -4174,6 +4174,10 @@
         isCallMuted = false;
         isRemoteCallMuted = !!callDoc.callerMuted;
         isSpeakerOn = false;
+        $("callMuteCircle").classList.remove("active-state");
+        $("callMuteText").textContent = "Mute";
+        $("callSpeakerCircle").classList.remove("active-state");
+        $("callSpeakerText").textContent = "Speaker";
         if ($("callAvatarMutedBadge")) $("callAvatarMutedBadge").classList.toggle("hidden", isRemoteCallMuted);
 
         const callerUid = core.sanitizeId(callDoc.callerId);
@@ -4294,6 +4298,10 @@
         isCallMuted = false;
         isRemoteCallMuted = false;
         isSpeakerOn = false;
+        $("callMuteCircle").classList.remove("active-state");
+        $("callMuteText").textContent = "Mute";
+        $("callSpeakerCircle").classList.remove("active-state");
+        $("callSpeakerText").textContent = "Speaker";
         if ($("callAvatarMutedBadge")) $("callAvatarMutedBadge").classList.add("hidden");
         isOutgoingCall = false;
         callElapsedSec = 0;
