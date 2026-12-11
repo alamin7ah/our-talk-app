@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#f5faff" id="metaThemeColor" />
-  <meta name="app-version" content="1.0.6" />
+  <meta name="app-version" content="1.0.7" />
   <title>Duo Talk</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -266,7 +266,7 @@
     </main>
 
     <main id="viewSettings" class="tab-panel">
-      <div class="prof-hero-card" id="openProfileDetailPageBtn">
+      <div class="prof-hero-card" id="settingsProfileSummary">
         <div class="prof-hero-top">
           <div class="prof-av-wrap">
             <div class="settings-av" id="settingsAvatarCircle">A</div>
@@ -279,7 +279,6 @@
             <div class="panel-muted" id="settingsUserHandle">@alamin_7ah</div>
             <span class="prof-online-pill" id="settingsPresencePill">● Online</span>
           </div>
-          <span class="cs-chevron">›</span>
         </div>
 
         <div class="prof-stats-row">
@@ -299,6 +298,11 @@
           </button>
         </div>
       </div>
+
+      <button type="button" class="view-own-profile-btn" id="viewOwnProfileBtn">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"></path></svg>
+        <span>View Your Profile</span>
+      </button>
 
       <div class="theme-switch-card">
         <div class="theme-switch-texts">
@@ -370,7 +374,7 @@
           <span class="smenu-ico">ⓘ</span>
           <div class="smenu-texts">
             <strong>About Duo Talk</strong>
-            <small>Version 1.0.6 • Chat, Voice &amp; Video Call</small>
+            <small>Version 1.0.7 • Chat, Voice &amp; Video Call</small>
           </div>
           <span class="cs-chevron">›</span>
         </button>
@@ -418,6 +422,50 @@
       <h2 id="settingsDetailTitle" style="font-size:18px;font-weight:800;">Details</h2>
     </div>
     <div id="settingsDetailBody" class="sub-body"></div>
+  </section>
+
+  <!-- FULL PUBLIC PROFILE PAGE -->
+  <section id="publicProfilePage" class="sub-overlay detail-top-layer hidden">
+    <div class="sub-topbar">
+      <button type="button" class="soft-circle-btn" id="closePublicProfileBtn" aria-label="Back">←</button>
+      <h2 style="font-size:18px;font-weight:800;">Profile</h2>
+    </div>
+    <div id="publicProfileBody" class="sub-body public-profile-body">
+      <div class="public-profile-card">
+        <div class="public-profile-cover" id="publicProfileCover">
+          <img id="publicProfileCoverImage" class="public-profile-cover-image hidden" alt="Cover photo" />
+          <button type="button" class="public-profile-cover-camera" id="publicProfileCoverCameraBtn" title="Change cover photo" aria-label="Change cover photo">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h-4l-2 3H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"></path><circle cx="12" cy="13" r="3"></circle></svg>
+          </button>
+        </div>
+        <div class="public-profile-identity">
+          <div class="public-profile-avatar-wrap">
+            <div id="publicProfileAvatar" class="public-profile-avatar"></div>
+            <button type="button" class="public-profile-avatar-camera" id="publicProfileAvatarCameraBtn" title="Change profile photo" aria-label="Change profile photo">📷</button>
+          </div>
+          <div class="public-profile-name-block">
+            <h1 id="publicProfileDisplayName">Your Name</h1>
+            <div class="public-profile-username-row">
+              <span id="publicProfileUserId">@username</span>
+              <button type="button" id="copyPublicProfileUserIdBtn" class="public-profile-copy-btn" title="Copy User ID" aria-label="Copy User ID">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="public-profile-stats">
+          <button type="button" id="publicProfileFollowingBtn"><strong id="publicProfileFollowingCount">0</strong> following</button>
+          <span>•</span>
+          <button type="button" id="publicProfileFriendsBtn"><strong id="publicProfileFriendsCount">0</strong> friends</button>
+          <span>•</span>
+          <button type="button" id="publicProfileFollowersBtn"><strong id="publicProfileFollowersCount">0</strong> followers</button>
+        </div>
+      </div>
+      <div class="public-profile-info-card">
+        <div class="public-profile-info-heading">About</div>
+        <div id="publicProfileInfoList" class="public-profile-info-list"></div>
+      </div>
+    </div>
   </section>
 
   <!-- FULLSCREEN PHOTO VIEWER MODAL -->
@@ -2078,9 +2126,153 @@
         }
         syncMyHeaderProfileUI();
         renderPeerStatsInChatSettings();
+        if ($("publicProfilePage") && !$("publicProfilePage").classList.contains("hidden")) renderPublicProfilePage();
       }
 
       window.DuoRenderSettingsCounts = renderSettingsCounts;
+
+      const publicProfileFields = [
+        { key: "bio", label: "Bio", icon: "✍️" },
+        { key: "location", label: "Lives In", icon: "📍" },
+        { key: "hometown", label: "Hometown", icon: "🏡" },
+        { key: "school", label: "School", icon: "🏫" },
+        { key: "college", label: "College / University", icon: "🎓" },
+        { key: "dob", label: "Birthday", icon: "🎂" },
+        { key: "relationshipStatus", label: "Relationship Status", icon: "❤️" },
+        { key: "gender", label: "Gender", icon: "⚥" },
+        { key: "country", label: "Country", icon: "🌍" },
+        { key: "languages", label: "Languages", icon: "🗣️" },
+        { key: "hobbies", label: "Hobbies & Interests", icon: "⭐" },
+        { key: "workplace", label: "Work / Workplace", icon: "💼" },
+        { key: "website", label: "Website", icon: "🔗" },
+        { key: "aboutMe", label: "About Me", icon: "ℹ️" }
+      ];
+
+      function escapeProfileText(value) {
+        return String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[ch]));
+      }
+
+      function renderPublicProfilePage() {
+        const page = $("publicProfilePage");
+        if (!page || !core.currentUserId) return;
+        const me = core.usersCache.get(core.currentUserId) || {};
+        const name = getUserDisplayName(core.currentUserId);
+        const photo = me.photoURL || "";
+        const cover = me.coverURL || "";
+        const initial = escapeProfileText((name || core.currentUserId).slice(0, 1).toUpperCase());
+
+        $("publicProfileDisplayName").textContent = name;
+        $("publicProfileUserId").textContent = "@" + core.currentUserId;
+        $("publicProfileAvatar").innerHTML = photo
+          ? '<img src="' + escapeProfileText(photo) + '" alt="' + escapeProfileText(name) + '" class="public-profile-avatar-image" />'
+          : '<span>' + initial + '</span>';
+        const coverImage = $("publicProfileCoverImage");
+        if (coverImage) {
+          if (cover) { coverImage.src = cover; coverImage.classList.remove("hidden"); }
+          else { coverImage.removeAttribute("src"); coverImage.classList.add("hidden"); }
+        }
+
+        const stats = computeUserSocialStats(core.currentUserId);
+        $("publicProfileFollowingCount").textContent = String(stats.following.length);
+        $("publicProfileFriendsCount").textContent = String(stats.friends.length);
+        $("publicProfileFollowersCount").textContent = String(stats.followers.length);
+
+        const info = $("publicProfileInfoList");
+        if (info) {
+          info.innerHTML = publicProfileFields.map((field) => {
+            const value = String(me[field.key] || "").trim();
+            return '<div class="public-profile-info-row">' +
+              '<div class="public-profile-info-icon">' + field.icon + '</div>' +
+              '<div class="public-profile-info-copy"><small>' + field.label + '</small><strong>' +
+              (value ? escapeProfileText(value) : '<span class="public-profile-add-value">Add ' + field.label.toLowerCase() + '</span>') +
+              '</strong></div><button type="button" class="public-profile-edit-btn" data-profile-field="' + field.key + '" aria-label="Edit ' + field.label + '">✎</button></div>';
+          }).join("");
+          info.querySelectorAll("[data-profile-field]").forEach((button) => {
+            button.addEventListener("click", () => openPublicProfileFieldEditor(button.dataset.profileField));
+          });
+        }
+      }
+
+      function openOwnPublicProfile() {
+        const page = $("publicProfilePage");
+        if (!page) return;
+        renderPublicProfilePage();
+        page.classList.remove("hidden");
+        core.pushNavClose(() => page.classList.add("hidden"));
+      }
+
+      async function savePublicProfileValue(fieldKey, value) {
+        if (!db || !core.currentUserId) return core.showToast("Firebase is not connected");
+        const patch = { [fieldKey]: value, updatedAt: Date.now() };
+        try {
+          await db.collection("users").doc(core.currentUserId).set(patch, { merge: true });
+          const previous = core.usersCache.get(core.currentUserId) || {};
+          core.usersCache.set(core.currentUserId, { ...previous, ...patch, userId: core.currentUserId });
+          if (fieldKey === "name") core.currentUserName = value;
+          syncMyHeaderProfileUI();
+          renderPublicProfilePage();
+          core.showToast("Profile updated");
+        } catch (error) {
+          console.error("Profile update failed:", error);
+          core.showToast("Could not save profile. Please try again.");
+        }
+      }
+
+      function openPublicProfileFieldEditor(fieldKey) {
+        const field = publicProfileFields.find((item) => item.key === fieldKey);
+        if (!field) return;
+        const me = core.usersCache.get(core.currentUserId) || {};
+        const modal = document.createElement("div");
+        modal.className = "profile-field-edit-backdrop";
+        modal.innerHTML = '<div class="profile-field-edit-card" role="dialog" aria-modal="true">' +
+          '<strong>Edit ' + field.label + '</strong>' +
+          '<textarea maxlength="500" rows="3" aria-label="Edit ' + field.label + '"></textarea>' +
+          '<div class="profile-field-edit-actions"><button type="button" class="profile-field-cancel">Cancel</button><button type="button" class="profile-field-save">Save</button></div></div>';
+        document.body.appendChild(modal);
+        const input = modal.querySelector("textarea");
+        input.value = String(me[fieldKey] || "");
+        modal.querySelector(".profile-field-cancel").addEventListener("click", () => modal.remove());
+        modal.addEventListener("click", (event) => { if (event.target === modal) modal.remove(); });
+        modal.querySelector(".profile-field-save").addEventListener("click", async () => {
+          const value = input.value.trim();
+          const saveButton = modal.querySelector(".profile-field-save");
+          saveButton.disabled = true;
+          await savePublicProfileValue(fieldKey, value);
+          saveButton.disabled = false;
+          modal.remove();
+        });
+        input.focus();
+      }
+
+      function savePublicProfileImage(fieldKey, dataUrl) {
+        if (!dataUrl) return;
+        savePublicProfileValue(fieldKey, dataUrl);
+      }
+
+      if ($("publicProfileCoverCameraBtn")) {
+        $("publicProfileCoverCameraBtn").addEventListener("click", () => {
+          triggerGalleryPhotoForProfile((dataUrl) => savePublicProfileImage("coverURL", dataUrl));
+        });
+      }
+      if ($("publicProfileAvatarCameraBtn")) {
+        $("publicProfileAvatarCameraBtn").addEventListener("click", () => {
+          triggerGalleryPhotoForProfile((dataUrl) => savePublicProfileImage("photoURL", dataUrl));
+        });
+      }
+      if ($("closePublicProfileBtn")) $("closePublicProfileBtn").addEventListener("click", () => $("publicProfilePage").classList.add("hidden"));
+      if ($("copyPublicProfileUserIdBtn")) {
+        $("copyPublicProfileUserIdBtn").addEventListener("click", () => {
+          const uid = core.currentUserId || "";
+          if (!uid) return;
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(uid).catch(() => {});
+          core.showToast("Copied @" + uid);
+        });
+      }
+      if ($("publicProfileFollowingBtn")) $("publicProfileFollowingBtn").addEventListener("click", () => renderSocialListForUser(core.currentUserId, "following", "Following"));
+      if ($("publicProfileFriendsBtn")) $("publicProfileFriendsBtn").addEventListener("click", () => renderSocialListForUser(core.currentUserId, "friends", "Friends"));
+      if ($("publicProfileFollowersBtn")) $("publicProfileFollowersBtn").addEventListener("click", () => renderSocialListForUser(core.currentUserId, "followers", "Followers"));
 
       function encodePcmChunksToWavBase64(chunks, sampleRate) {
         let totalLen = 0;
@@ -3247,7 +3439,7 @@
         row.addEventListener("click", () => openSettingsSubPage(row.dataset.subpage));
       });
 
-      if ($("openProfileDetailPageBtn")) $("openProfileDetailPageBtn").addEventListener("click", () => openSettingsSubPage("editProfile"));
+      if ($("viewOwnProfileBtn")) $("viewOwnProfileBtn").addEventListener("click", openOwnPublicProfile);
       if ($("openPremiumPageBtn")) $("openPremiumPageBtn").addEventListener("click", () => openSettingsSubPage("premium"));
       if ($("statFollowersBtn")) $("statFollowersBtn").addEventListener("click", () => openSettingsSubPage("followersList"));
       if ($("statFriendsBtn")) $("statFriendsBtn").addEventListener("click", () => openSettingsSubPage("friendsList"));
