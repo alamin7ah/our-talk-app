@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#f5faff" id="metaThemeColor" />
-  <meta name="app-version" content="1.1.4" />
+  <meta name="app-version" content="1.1.5" />
   <title>Duo Talk</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -815,6 +815,7 @@
           <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
         </svg>
       </div>
+      <span id="callAvatarMutedBadge" class="call-avatar-muted-badge hidden" aria-label="Other person is muted">🔇</span>
       <span class="call-mini-phone-badge">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor">
           <path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.85 21 3 13.15 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z" />
@@ -1548,10 +1549,14 @@
       let voiceTimer = null;
 
       let callTimerInterval = null;
+      let callRingTimeout = null;
       let callElapsedSec = 0;
       let isCallConnected = false;
       let isCallMuted = false;
+      let isRemoteCallMuted = false;
       let isSpeakerOn = false;
+      let isCallEnding = false;
+      const CALL_RING_TIMEOUT_MS = 30000;
       let callPrivacyMode = "Everyone";
       let activeCallMode = "Audio Call";
       let activeCallPeerId = "";
@@ -2464,7 +2469,9 @@
         const callTypeLabel = isVideo ? "Video call" : "Audio call";
         const logText = status === "connected"
           ? `${callTypeLabel} • ${durText}`
-          : `Missed ${callTypeLabel.toLowerCase()}`;
+          : status === "declined"
+            ? `Declined ${callTypeLabel.toLowerCase()}`
+            : `Missed ${callTypeLabel.toLowerCase()}`;
 
         const entry = {
           id: callId,
@@ -2498,6 +2505,8 @@
           text: logText,
           callMode: isVideo ? "Video Call" : "Audio Call",
           callStatus: status,
+          durationSec: Number(durationSec || 0),
+          callTime: core.formatClockNow(),
           deletedFor: [],
           deletedForEveryone: false,
           time: core.formatClockNow(),
@@ -2812,13 +2821,17 @@
             callRow.className = "messenger-call-log-pill";
             const isVideo = (m.callMode || "").toLowerCase().includes("video");
             const isMissed = m.callStatus === "missed";
+            const peerId = core.sanitizeId(m.senderId) === core.currentUserId ? core.sanitizeId(m.receiverId) : core.sanitizeId(m.senderId);
+            const durationText = Number(m.durationSec || 0) > 0 ? ` • ${formatDurationLabel(m.durationSec)}` : "";
             callRow.innerHTML = `
               <span class="call-log-badge ${isMissed ? "missed" : "ok"}">${isVideo ? "🎥" : "📞"}</span>
-              <span>${m.text || "Call"}</span>
-              <small>${m.time || ""}</small>
+              <span class="call-log-details"><strong>${m.text || "Call"}</strong><small>${m.callTime || m.time || ""}${durationText}</small></span>
+              <button type="button" class="call-log-callback">Call back</button>
             `;
-            callRow.addEventListener("click", () => {
-              core.activePeerId = m.senderId === core.currentUserId ? m.receiverId : m.senderId;
+            callRow.querySelector(".call-log-callback").addEventListener("click", (ev) => {
+              ev.stopPropagation();
+              if (!peerId) return;
+              core.activePeerId = peerId;
               startOutgoingCall(isVideo ? "Video Call" : "Audio Call");
             });
             box.appendChild(callRow);
@@ -4003,8 +4016,13 @@
       }
 
       async function activateCallTimer() {
-        if (isCallConnected) return;
+        if (isCallConnected || isCallEnding) return;
         clearInterval(callTimerInterval);
+        clearTimeout(callRingTimeout);
+        callRingTimeout = null;
+        callNativeBridge("stopCallRingtone", []);
+        callNativeBridge("setCallAudioActive", [true]);
+        callNativeBridge("setCallAudioRoute", [false]);
         isCallConnected = true;
         callElapsedSec = 0;
         $("callStatusLabel").textContent = formatHms(callElapsedSec);
@@ -4048,15 +4066,21 @@
           if (!snap.exists) return;
           const d = snap.data() || {};
           if (d.status === "accepted") {
+            clearTimeout(callRingTimeout);
+            callRingTimeout = null;
+            callNativeBridge("stopCallRingtone", []);
             if (rtcPeerConnection && d.answer && !rtcPeerConnection.currentRemoteDescription) {
               try {
                 await rtcPeerConnection.setRemoteDescription(new RTCSessionDescription(d.answer));
               } catch {}
             }
             activateCallTimer();
-          } else if (d.status === "declined" || d.status === "ended") {
+          } else if (d.status === "declined" || d.status === "ended" || d.status === "missed") {
             endActiveCall(true, false);
           }
+          const remoteMuted = isOutgoingCall ? !!d.receiverMuted : !!d.callerMuted;
+          isRemoteCallMuted = remoteMuted;
+          if ($("callAvatarMutedBadge")) $("callAvatarMutedBadge").classList.toggle("hidden", !remoteMuted);
         });
       }
 
@@ -4075,10 +4099,17 @@
 
         cleanupRtcMedia();
         clearInterval(callTimerInterval);
-        callElapsedSec = 0;
+        clearTimeout(callRingTimeout);
+        callRingTimeout = null;
+        isCallEnding = false;
         isCallConnected = false;
         isCallMuted = false;
+        isRemoteCallMuted = false;
         isSpeakerOn = false;
+        callNativeBridge("stopCallRingtone", []);
+        callNativeBridge("setCallAudioActive", [true]);
+        callNativeBridge("setCallAudioRoute", [false]);
+        if ($("callAvatarMutedBadge")) $("callAvatarMutedBadge").classList.add("hidden");
         isOutgoingCall = true;
         incomingCallData = null;
         activeCallMode = isVideo ? "Video Call" : "Audio Call";
@@ -4122,17 +4153,18 @@
             });
             sendDuoPush("call", activeCallRecordId);
             listenToCallSession(activeCallRecordId);
+            callNativeBridge("startCallRingtone", []);
+            const ringingCallId = activeCallRecordId;
+            callRingTimeout = setTimeout(async () => {
+              if (isCallConnected || isCallEnding || activeCallRecordId !== ringingCallId) return;
+              callNativeBridge("stopCallRingtone", []);
+              await db.collection("callSessions").doc(ringingCallId).set({ status: "missed", endedAt: Date.now(), missedAt: Date.now(), timeout: true }, { merge: true }).catch(() => {});
+              await sendDuoPush("call_cancel", ringingCallId);
+              if (!isCallEnding && activeCallRecordId === ringingCallId) endActiveCall(true, false);
+            }, CALL_RING_TIMEOUT_MS);
           } catch {}
         }
 
-        await recordCallLogEntry({
-          callId: activeCallRecordId,
-          callerId: core.currentUserId,
-          receiverId: cleanPeer,
-          mode: activeCallMode,
-          status: "missed",
-          durationSec: 0
-        });
       }
 
       async function acceptIncomingCall() {
@@ -4140,6 +4172,16 @@
         const callDoc = incomingCallData;
         clearNativeCallNotification();
         incomingCallData = null;
+        clearTimeout(callRingTimeout);
+        callRingTimeout = null;
+        callNativeBridge("stopCallRingtone", []);
+        callNativeBridge("setCallAudioActive", [true]);
+        callNativeBridge("setCallAudioRoute", [false]);
+        isCallEnding = false;
+        isCallMuted = false;
+        isRemoteCallMuted = !!callDoc.callerMuted;
+        isSpeakerOn = false;
+        if ($("callAvatarMutedBadge")) $("callAvatarMutedBadge").classList.toggle("hidden", isRemoteCallMuted);
 
         const callerUid = core.sanitizeId(callDoc.callerId);
         const isVideo = (callDoc.mode || "").toLowerCase().includes("video");
@@ -4188,6 +4230,8 @@
       async function declineIncomingCall() {
         if (!incomingCallData) return;
         const callDoc = incomingCallData;
+        callNativeBridge("stopCallRingtone", []);
+        callNativeBridge("setCallAudioActive", [false]);
         clearNativeCallNotification();
         incomingCallData = null;
 
@@ -4208,7 +4252,13 @@
       }
 
       async function endActiveCall(wasMissed, notifyRemote) {
+        if (isCallEnding) return;
+        isCallEnding = true;
         clearInterval(callTimerInterval);
+        clearTimeout(callRingTimeout);
+        callRingTimeout = null;
+        callNativeBridge("stopCallRingtone", []);
+        callNativeBridge("setCallAudioActive", [false]);
         const finalStatus = isCallConnected ? "connected" : "missed";
         const finalSec = isCallConnected ? callElapsedSec : 0;
         const callerUid = isOutgoingCall ? core.currentUserId : ((incomingCallData && incomingCallData.callerId) || activeCallPeerId);
@@ -4243,20 +4293,21 @@
         cleanupRtcMedia();
         clearNativeCallNotification();
         isCallConnected = false;
+        isCallMuted = false;
+        isRemoteCallMuted = false;
+        isSpeakerOn = false;
+        if ($("callAvatarMutedBadge")) $("callAvatarMutedBadge").classList.add("hidden");
         isOutgoingCall = false;
         callElapsedSec = 0;
         activeCallRecordId = "";
         $("callScreen").classList.add("hidden");
+        isCallEnding = false;
       }
 
       if ($("inboxCallBtn")) $("inboxCallBtn").addEventListener("click", () => startOutgoingCall("Audio Call"));
       if ($("inboxVideoBtn")) $("inboxVideoBtn").addEventListener("click", () => startOutgoingCall("Video Call"));
 
-      if ($("callStatusPill")) {
-        $("callStatusPill").addEventListener("click", () => {
-          if (!isCallConnected) activateCallTimer();
-        });
-      }
+      if ($("callStatusPill")) $("callStatusPill").style.pointerEvents = "none";
 
       if ($("callMuteBtn")) {
         $("callMuteBtn").addEventListener("click", () => {
@@ -4266,14 +4317,16 @@
           }
           $("callMuteCircle").classList.toggle("active-state", isCallMuted);
           $("callMuteText").textContent = isCallMuted ? "Unmute" : "Mute";
+          if (db && activeCallRecordId) {
+            const muteField = isOutgoingCall ? "callerMuted" : "receiverMuted";
+            db.collection("callSessions").doc(activeCallRecordId).set({ [muteField]: isCallMuted }, { merge: true }).catch(() => {});
+          }
         });
       }
       if ($("callSpeakerBtn")) {
         $("callSpeakerBtn").addEventListener("click", () => {
           isSpeakerOn = !isSpeakerOn;
-          if ($("remoteCallAudio")) {
-            $("remoteCallAudio").volume = isSpeakerOn ? 1.0 : 0.75;
-          }
+          callNativeBridge("setCallAudioRoute", [isSpeakerOn]);
           $("callSpeakerCircle").classList.toggle("active-state", isSpeakerOn);
           $("callSpeakerText").textContent = isSpeakerOn ? "Speaker On" : "Speaker";
         });
@@ -4575,9 +4628,9 @@
               snap.forEach((doc) => {
                 const d = doc.data() || {};
                 const cid = d.callId || doc.id;
-                if (d.status === "ringing" && Date.now() - (d.createdAt || 0) < 90000) {
+                if (d.status === "ringing" && Date.now() - (d.createdAt || 0) < CALL_RING_TIMEOUT_MS + 5000) {
                   foundIncoming = { ...d, callId: cid };
-                } else if ((d.status === "declined" || d.status === "ended") && !d.answeredAt && Date.now() - (d.createdAt || 0) < 90000) {
+                } else if ((d.status === "missed" || d.status === "declined" || d.status === "ended") && !d.answeredAt && Date.now() - (d.createdAt || 0) < 120000) {
                   if (!notifiedMissedCallIds.has(cid)) {
                     notifiedMissedCallIds.add(cid);
                     const callerName = getUserDisplayName(d.callerId);
@@ -4592,6 +4645,7 @@
                   core.requestSystemCallPermissionsIfNotAllowed();
                 }
                 incomingCallData = foundIncoming;
+                callNativeBridge("startCallRingtone", []);
                 const callerName = getUserDisplayName(foundIncoming.callerId);
                 if (!notifiedIncomingCallIds.has(foundIncoming.callId)) {
                   notifiedIncomingCallIds.add(foundIncoming.callId);
@@ -4606,6 +4660,7 @@
                 }
               } else if (!foundIncoming) {
                 incomingCallData = null;
+                callNativeBridge("stopCallRingtone", []);
                 clearNativeCallNotification();
               }
             });
