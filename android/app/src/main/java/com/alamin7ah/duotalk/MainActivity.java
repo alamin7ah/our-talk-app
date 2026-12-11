@@ -467,6 +467,7 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
+    // v1.1.8: Keep caller name and incoming call type on separate notification lines.
     @JavascriptInterface
     public void showIncomingCallNotification(final String title, final String message, final String callId, final String photoData) {
         runOnUiThread(() -> {
