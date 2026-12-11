@@ -1206,6 +1206,7 @@
         document.querySelectorAll(".tab-panel").forEach((panel) => {
           panel.classList.toggle("active", panel.id === targetId);
         });
+        if (targetId === "viewGroups" && typeof loadGroupsList === "function") loadGroupsList();
         if (targetId === "viewSettings" && typeof window.DuoRenderSettingsCounts === "function") {
           window.DuoRenderSettingsCounts();
         }
@@ -3151,6 +3152,8 @@
 
       function openInboxRoom(peerId, peerName) {
         activeGroupId = ""; activeGroupData = null;
+        const composer = $("inboxComposerBar"), voiceBar = $("messengerVoiceBar");
+        if (composer) composer.classList.remove("hidden"); if (voiceBar) voiceBar.classList.remove("hidden");
         $("groupMembersOpenBtn")?.classList.add("hidden");
         $("inboxCallBtn")?.classList.remove("hidden"); $("inboxVideoBtn")?.classList.remove("hidden"); $("inboxMoreBtn")?.classList.remove("hidden");
         const cleanPeer = core.sanitizeId(peerId);
@@ -3161,6 +3164,19 @@
         const peerBlocked = isPeerBlocked(cleanPeer);
         if ($("inboxMessageInput")) { $("inboxMessageInput").disabled = peerBlocked; $("inboxMessageInput").placeholder = peerBlocked ? "You blocked this user" : "Message..."; }
         if ($("inboxSendBtn")) $("inboxSendBtn").disabled = peerBlocked;
+        if ($("inboxComposerBar")) $("inboxComposerBar").classList.toggle("hidden", peerBlocked);
+        if ($("messengerVoiceBar")) $("messengerVoiceBar").classList.toggle("hidden", peerBlocked);
+
+        if (db) db.collection("users").doc(cleanPeer).get().then(s => {
+          const data = s.exists ? s.data() || {} : {};
+          const theyBlockedMe = Array.isArray(data.blockedUsers) && data.blockedUsers.includes(core.currentUserId);
+          if (core.activePeerId === cleanPeer && !activeGroupId) {
+            if ($("inboxComposerBar")) $("inboxComposerBar").classList.toggle("hidden", peerBlocked || theyBlockedMe);
+            if ($("messengerVoiceBar")) $("messengerVoiceBar").classList.toggle("hidden", peerBlocked || theyBlockedMe);
+            if ($("inboxMessageInput")) { $("inboxMessageInput").disabled = peerBlocked || theyBlockedMe; $("inboxMessageInput").placeholder = theyBlockedMe ? "You cannot message this user" : (peerBlocked ? "You blocked this user" : "Message..."); }
+            if ($("inboxSendBtn")) $("inboxSendBtn").disabled = peerBlocked || theyBlockedMe;
+          }
+        }).catch(() => {});
 
         applyWallpaperAndBrightness(cleanPeer);
         if ($("inboxPeerAvatar")) $("inboxPeerAvatar").innerHTML = renderAvatarHtml(cleanPeer, displayName);
@@ -4061,7 +4077,7 @@
         if (!friends.length) list.innerHTML = '<p class="panel-muted">No friends available yet.</p>';
         friends.forEach(uid => {
           const row = document.createElement("label"); row.className = "group-choice-row";
-          row.innerHTML = '<input type="checkbox" value="' + escapeProfileText(uid) + '" checked><span>' + escapeProfileText(getUserDisplayName(uid)) + '</span><small>@' + escapeProfileText(uid) + '</small>';
+          row.innerHTML = '<input type="checkbox" value="' + escapeProfileText(uid) + '"><span>' + escapeProfileText(getUserDisplayName(uid)) + '</span><small>@' + escapeProfileText(uid) + '</small>';
           list.appendChild(row);
         });
         $("groupCreateScreen").classList.remove("hidden");
@@ -4113,6 +4129,7 @@
           $("inboxPeerAvatar").textContent = "👥";
           $("inboxCallBtn").classList.add("hidden"); $("inboxVideoBtn").classList.add("hidden");
           $("inboxMoreBtn").classList.add("hidden"); $("groupMembersOpenBtn").classList.remove("hidden");
+          $("inboxComposerBar")?.classList.remove("hidden"); $("messengerVoiceBar")?.classList.remove("hidden");
           $("inboxMessageInput").disabled = false; $("inboxMessageInput").placeholder = "Message group...";
           $("inboxScreen").classList.remove("hidden"); renderInboxMessages(rk);
           if (typeof unsubscribeActiveRoom === "function") unsubscribeActiveRoom();
@@ -4120,7 +4137,7 @@
             const remote=[]; snap2.forEach(d=>remote.push({...d.data(),id:(d.data()||{}).id||d.id,docId:d.id}));
             mergeRealtimeMessages(rk,remote); renderInboxMessages(rk);
           });
-          core.pushNavClose(() => { activeGroupId=""; activeGroupData=null; $("inboxScreen").classList.add("hidden"); $("groupMembersOpenBtn").classList.add("hidden"); });
+          core.pushNavClose(() => { activeGroupId=""; activeGroupData=null; $("inboxScreen").classList.add("hidden"); $("groupMembersOpenBtn").classList.add("hidden"); $("inboxComposerBar")?.classList.remove("hidden"); $("messengerVoiceBar")?.classList.remove("hidden"); });
         } catch (err) { console.error(err); core.showToast("Could not open group"); }
       }
       async function openGroupMembers() {
