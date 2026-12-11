@@ -3332,7 +3332,7 @@
             const firestorePayload = { ...payload };
             delete firestorePayload.audioBlobUrl;
             await db.collection("messages").doc(msgId).set(firestorePayload);
-            if (!groupMode) sendDuoPush("message", msgId);
+            sendDuoPush("message", msgId);
             payload.docId = msgId;
             saveLocalMessages(rk, next);
           } catch (err) {

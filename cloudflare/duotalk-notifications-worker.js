@@ -85,13 +85,43 @@ export default {
       const fields = eventDoc.fields || {};
       const senderUserId = readString(fields.senderId || fields.callerId);
       const receiverUid = readString(fields.receiverId);
-      if (!senderUserId || !receiverUid || receiverUid === senderUserId) {
+      const isGroupMessage = kind === "message" && fields.isGroup && fields.isGroup.booleanValue === true;
+      const groupId = readString(fields.groupId);
+      if (!senderUserId || (!isGroupMessage && (!receiverUid || receiverUid === senderUserId)) || (isGroupMessage && !groupId)) {
         return Response.json({ error: "Not authorized for this notification" }, { status: 403, headers: cors });
       }
       const sender = await firestoreGet(accessToken, `users/${encodeURIComponent(senderUserId)}`);
       if (!sender || readString(sender.fields && sender.fields.uid) !== callerUid) {
         return Response.json({ error: "Authenticated user does not own this event" }, { status: 403, headers: cors });
       }
+      if (isGroupMessage) {
+        const group = await firestoreGet(accessToken, `groups/${encodeURIComponent(groupId)}`);
+        const memberIds = readStringArray(group && group.fields && group.fields.memberIds);
+        if (!memberIds.includes(senderUserId)) return Response.json({ error: "Sender is not a group member" }, { status: 403, headers: cors });
+        const senderName = readString(fields.senderName) || "New Message";
+        const avatar = readString(sender && sender.fields && sender.fields.photoURL);
+        const avatarUrl = avatar.startsWith("https://") ? avatar : avatar.startsWith("data:image/") ? "https://duotalk-notifications.alamin-7ah.workers.dev/avatar?uid=" + encodeURIComponent(senderUserId) : "";
+        const preview = messagePreview(fields);
+        let sent = 0, skipped = 0;
+        for (const memberId of memberIds.filter(id => id !== senderUserId)) {
+          const recipient = await firestoreGet(accessToken, `users/${encodeURIComponent(memberId)}`);
+          if (!recipient) { skipped++; continue; }
+          const muted = readStringArray(recipient.fields && recipient.fields.mutedUsers);
+          const blocked = readStringArray(recipient.fields && recipient.fields.blockedUsers);
+          if (muted.includes(senderUserId) || blocked.includes(senderUserId)) { skipped++; continue; }
+          const tokens = readStringArray(recipient.fields && recipient.fields.fcmTokens);
+          for (const token of tokens) {
+            const result = await fetch(`https://fcm.googleapis.com/v1/projects/${PROJECT_ID}/messages:send`, {
+              method: "POST",
+              headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+              body: JSON.stringify({ message: { token, data: { type: "message", senderId: senderUserId, senderName: (readString(group.fields && group.fields.name) || "Group") + " · " + senderName, avatarUrl, preview, messageId: documentId, groupId }, android: { priority: "HIGH", ttl: "60s" } } })
+            });
+            if (result.ok) sent++;
+          }
+        }
+        return Response.json({ sent, skipped }, { headers: cors });
+      }
+
       if (kind === "call" && readString(fields.status) !== "ringing") {
         return Response.json({ sent: 0, reason: "Call is no longer ringing" }, { headers: cors });
       }
