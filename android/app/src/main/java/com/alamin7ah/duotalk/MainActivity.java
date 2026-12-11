@@ -63,6 +63,7 @@ public class MainActivity extends BridgeActivity {
     private static final String ACTION_CALL_REDIAL = "com.alamin7ah.duotalk.ACTION_CALL_REDIAL";
     private static final String ACTION_PUSH_ANSWER = "com.alamin7ah.duotalk.PUSH_ANSWER";
     private static final String ACTION_PUSH_DECLINE = "com.alamin7ah.duotalk.PUSH_DECLINE";
+    private static final String ACTION_CALL_ENDED = "com.alamin7ah.duotalk.ACTION_CALL_ENDED";
     private static final int CALL_NOTIFICATION_ID = 9001;
     private static final int MSG_NOTIFICATION_ID = 9002;
     private static final int MISSED_CALL_NOTIFICATION_ID = 9003;
@@ -103,6 +104,12 @@ public class MainActivity extends BridgeActivity {
             String act = intent.getAction();
             String callId = intent.getStringExtra("callId");
             String peerUid = intent.getStringExtra("peerUid");
+
+            if (ACTION_CALL_ENDED.equals(act)) {
+                NotificationManagerCompat.from(context).cancel(CALL_NOTIFICATION_ID);
+                dispatchJsCallAction("remoteEnded", callId != null ? callId : "");
+                return;
+            }
 
             NotificationManagerCompat.from(context).cancel(CALL_NOTIFICATION_ID);
             NotificationManagerCompat.from(context).cancel(MISSED_CALL_NOTIFICATION_ID);
@@ -289,6 +296,7 @@ public class MainActivity extends BridgeActivity {
         filter.addAction(ACTION_CALL_ANSWER);
         filter.addAction(ACTION_CALL_DECLINE);
         filter.addAction(ACTION_CALL_REDIAL);
+        filter.addAction(ACTION_CALL_ENDED);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(callActionReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         } else {
