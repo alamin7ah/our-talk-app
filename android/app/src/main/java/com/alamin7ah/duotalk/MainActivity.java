@@ -48,7 +48,8 @@ public class MainActivity extends BridgeActivity {
     private static final int REQ_VOICE_PERM = 2002;
     private static final int REQ_PHOTOS_PERM = 2003;
     private static final int REQ_CALL_PERM = 2004;
-    private static final int REQ_PROFILE_PHOTO = 2005;\n    private static final int REQ_CHAT_PHOTOS = 2006;
+    private static final int REQ_PROFILE_PHOTO = 2005;
+    private static final int REQ_CHAT_PHOTOS = 2006;
     private static final String CALL_CHANNEL_ID = "duotalk_incoming_call_channel";
     private static final String MISSED_CALL_CHANNEL_ID = "duotalk_missed_call_channel";
     private static final String MSG_CHANNEL_ID = "duotalk_messages_channel";
