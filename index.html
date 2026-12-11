@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#f5faff" id="metaThemeColor" />
-  <meta name="app-version" content="1.1.3" />
+  <meta name="app-version" content="1.1.4" />
   <title>Duo Talk</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -2457,6 +2457,8 @@
         const cleanReceiver = core.sanitizeId(receiverId || core.activePeerId);
         if (!cleanCaller || !cleanReceiver) return;
         const rk = core.getRoomKey(cleanCaller, cleanReceiver);
+        if (cleanCaller === core.currentUserId) movePeerToTop(cleanReceiver);
+        else if (cleanReceiver === core.currentUserId) movePeerToTop(cleanCaller);
         const durText = formatDurationLabel(durationSec);
         const isVideo = (mode || "").toLowerCase().includes("video");
         const callTypeLabel = isVideo ? "Video call" : "Audio call";
@@ -2687,6 +2689,19 @@
         try {
           localStorage.setItem(`duotalk_chats_${core.currentUserId}`, JSON.stringify(core.chatListIds));
         } catch {}
+      }
+
+      function movePeerToTop(peerId) {
+        const clean = core.sanitizeId(peerId);
+        if (!clean || clean === core.currentUserId) return;
+        core.chatListIds = [clean, ...core.chatListIds.map(core.sanitizeId).filter(id => id && id !== clean && id !== core.currentUserId)];
+        saveChatListLocally();
+        if (db && core.currentUserId) {
+          db.collection("users").doc(core.currentUserId).set({
+            chatList: core.chatListIds
+          }, { merge: true }).catch(err => console.warn("Chat order sync failed:", err));
+        }
+        renderChatListUI();
       }
 
       function persistChatListToCloud(peerIds) {
@@ -3133,6 +3148,7 @@
 
         const next = [...(core.messagesCache.get(rk) || []), payload];
         saveLocalMessages(rk, next);
+        movePeerToTop(cleanPeer);
         renderInboxMessages(rk);
         renderChatListUI();
 
@@ -3153,10 +3169,17 @@
       function openListItemMenu(uid) {
         selectedListMenuUid = core.sanitizeId(uid);
         if (!selectedListMenuUid) return;
+        const menuModal = $("listUserMenuModal");
+        if (menuModal && menuModal.parentElement !== document.body) {
+          document.body.appendChild(menuModal);
+        }
         const name = getUserDisplayName(selectedListMenuUid);
         if ($("listUserMenuHeader")) $("listUserMenuHeader").textContent = `${name} (@${selectedListMenuUid})`;
-        if ($("listUserMenuModal")) $("listUserMenuModal").classList.remove("hidden");
-        core.pushNavClose(() => $("listUserMenuModal").classList.add("hidden"));
+        if (menuModal) {
+          menuModal.style.zIndex = "9999";
+          menuModal.classList.remove("hidden");
+        }
+        core.pushNavClose(() => menuModal && menuModal.classList.add("hidden"));
       }
 
       if ($("listMenuCancelBtn")) {
