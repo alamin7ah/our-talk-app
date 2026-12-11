@@ -4151,7 +4151,7 @@
             callRingTimeout = setTimeout(async () => {
               if (isCallConnected || isCallEnding || activeCallRecordId !== ringingCallId) return;
               callNativeBridge("stopCallRingtone", []);
-              await db.collection("callSessions").doc(ringingCallId).set({ status: "missed", endedAt: Date.now(), missedAt: Date.now(), timeout: true }, { merge: true }).catch(() => {});
+              await db.collection("callSessions").doc(ringingCallId).set({ status: "ended", endedAt: Date.now(), missedAt: Date.now(), timeout: true }, { merge: true }).catch(() => {});
               await sendDuoPush("call_cancel", ringingCallId);
               if (!isCallEnding && activeCallRecordId === ringingCallId) endActiveCall(true, false);
             }, CALL_RING_TIMEOUT_MS);
