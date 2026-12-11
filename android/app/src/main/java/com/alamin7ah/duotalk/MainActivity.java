@@ -599,6 +599,19 @@ public class MainActivity extends BridgeActivity {
 
 
     @JavascriptInterface
+    public void setStatusBarTheme(final String mode) {
+        runOnUiThread(() -> {
+            boolean darkTheme = "dark".equalsIgnoreCase(mode);
+            Window window = getWindow();
+            if (window == null) return;
+            window.setStatusBarColor(Color.parseColor(darkTheme ? "#0b1b34" : "#ffffff"));
+            WindowInsetsControllerCompat controller =
+                    new WindowInsetsControllerCompat(window, window.getDecorView());
+            controller.setAppearanceLightStatusBars(!darkTheme);
+        });
+    }
+
+    @JavascriptInterface
     public void pickProfilePhoto() {
         runOnUiThread(this::requestProfilePhotoPermissionThenOpen);
     }
