@@ -1454,7 +1454,7 @@ body { position: fixed; inset: 0; width: 100%; touch-action: pan-y; }
   .composer-emoji-btn { width: 26px; flex-basis: 26px; }
 }
 
-/* v1.1.0: clear, consistent outlines for interactive surfaces */
+/* v1.1.2: clear, consistent outlines for interactive surfaces */
 .public-profile-card,
 .public-profile-info-card,
 .login-card,
@@ -1468,3 +1468,18 @@ body { position: fixed; inset: 0; width: 100%; touch-action: pan-y; }
 input, textarea, select, .input-2101-box {
   border-color: var(--border-soft);
 }
+
+
+/* v1.1.2: compact chat attachment options */
+.attachment-tray {
+  position: relative; z-index: 4; display: flex; gap: 12px; padding: 12px 16px;
+  background: var(--surface); border-top: 1px solid var(--border-soft);
+}
+.attachment-option-btn {
+  min-width: 92px; display: flex; align-items: center; gap: 9px; padding: 10px 14px;
+  border: 1px solid var(--border-soft); border-radius: 14px; background: var(--surface-soft);
+  color: var(--text-main); cursor: pointer; font: inherit;
+}
+.attachment-option-btn span { font-size: 20px; }
+.attachment-option-btn strong { font-size: 13px; }
+.msg-file-link { display: inline-flex; align-items: center; gap: 8px; max-width: 230px; overflow-wrap: anywhere; color: inherit; text-decoration: underline; font-weight: 650; }

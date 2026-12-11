@@ -48,7 +48,7 @@ public class MainActivity extends BridgeActivity {
     private static final int REQ_VOICE_PERM = 2002;
     private static final int REQ_PHOTOS_PERM = 2003;
     private static final int REQ_CALL_PERM = 2004;
-    private static final int REQ_PROFILE_PHOTO = 2005;
+    private static final int REQ_PROFILE_PHOTO = 2005;\n    private static final int REQ_CHAT_PHOTOS = 2006;
     private static final String CALL_CHANNEL_ID = "duotalk_incoming_call_channel";
     private static final String MISSED_CALL_CHANNEL_ID = "duotalk_missed_call_channel";
     private static final String MSG_CHANNEL_ID = "duotalk_messages_channel";
@@ -612,6 +612,39 @@ public class MainActivity extends BridgeActivity {
     }
 
     @JavascriptInterface
+    public void pickChatPhotos(final int requestedMax) {
+        runOnUiThread(() -> {
+            final int maxItems = Math.max(1, Math.min(5, requestedMax));
+            try {
+                Intent pick;
+                if (Build.VERSION.SDK_INT >= 33) {
+                    pick = new Intent(MediaStore.ACTION_PICK_IMAGES);
+                    pick.setType("image/*");
+                    if (Build.VERSION.SDK_INT >= 34) {
+                        pick.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, maxItems);
+                    }
+                } else {
+                    pick = new Intent(Intent.ACTION_GET_CONTENT);
+                    pick.setType("image/*");
+                    pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                }
+                startActivityForResult(pick, REQ_CHAT_PHOTOS);
+            } catch (Exception error) {
+                notifyChatPhotoError();
+            }
+        });
+    }
+
+    private void notifyChatPhotoError() {
+        runOnUiThread(() -> {
+            if (this.bridge != null && this.bridge.getWebView() != null) {
+                this.bridge.getWebView().evaluateJavascript(
+                        "window.DuoNativeChatPhotoError && window.DuoNativeChatPhotoError();", null);
+            }
+        });
+    }
+
+    @JavascriptInterface
     public void pickProfilePhoto() {
         runOnUiThread(this::requestProfilePhotoPermissionThenOpen);
     }
@@ -708,6 +741,37 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_CHAT_PHOTOS) {
+            if (resultCode != RESULT_OK || data == null) return;
+            try {
+                ArrayList<Uri> selectedUris = new ArrayList<>();
+                if (data.getClipData() != null) {
+                    android.content.ClipData clip = data.getClipData();
+                    for (int i = 0; i < clip.getItemCount() && selectedUris.size() < 5; i++) {
+                        Uri uri = clip.getItemAt(i).getUri();
+                        if (uri != null) selectedUris.add(uri);
+                    }
+                } else if (data.getData() != null) {
+                    selectedUris.add(data.getData());
+                }
+                org.json.JSONArray result = new org.json.JSONArray();
+                for (Uri uri : selectedUris) {
+                    String photo = readProfilePhotoDataUrl(uri);
+                    if (!photo.isEmpty()) result.put(photo);
+                }
+                if (this.bridge != null && this.bridge.getWebView() != null && result.length() > 0) {
+                    this.bridge.getWebView().evaluateJavascript(
+                            "window.DuoNativeChatPhotosPicked && window.DuoNativeChatPhotosPicked("
+                                    + JSONObject.quote(result.toString()) + " && JSON.parse(" + JSONObject.quote(result.toString()) + "));", null);
+                } else if (result.length() == 0) {
+                    notifyChatPhotoError();
+                }
+            } catch (Exception error) {
+                Log.e("DuoTalkPhoto", "Unable to process selected chat photos", error);
+                notifyChatPhotoError();
+            }
+            return;
+        }
         if (requestCode != REQ_PROFILE_PHOTO) return;
         if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
         String photoData = readProfilePhotoDataUrl(data.getData());

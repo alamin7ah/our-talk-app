@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#f5faff" id="metaThemeColor" />
-  <meta name="app-version" content="1.1.1" />
+  <meta name="app-version" content="1.1.2" />
   <title>Duo Talk</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -569,6 +569,11 @@
       <button type="button" class="close-mini-btn" id="closeInboxContextBtn">✕</button>
     </div>
 
+    <div id="attachmentTray" class="attachment-tray hidden">
+      <button type="button" class="attachment-option-btn" id="openChatFilesBtn"><span>📁</span><strong>Files</strong></button>
+      <button type="button" class="attachment-option-btn" id="openStickersFromTrayBtn"><span>😊</span><strong>Stickers</strong></button>
+    </div>
+
     <div id="stickerPickerTray" class="sticker-tray hidden">
       <div class="sticker-grid" id="stickerGridBox"></div>
     </div>
@@ -596,17 +601,14 @@
         <button type="button" class="ico-2101-btn composer-action-btn composer-plus-btn" id="openStickerBtn" title="More" aria-label="More">
           <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
         </button>
-        <button type="button" class="ico-2101-btn composer-action-btn" id="openCameraPickerBtn" title="Camera" aria-label="Camera">
-          <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>
-        </button>
         <button type="button" class="ico-2101-btn composer-action-btn" id="openPhotoPickerBtn" title="Gallery" aria-label="Gallery">
           <svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
         </button>
         <button type="button" class="ico-2101-btn composer-action-btn" id="startVoiceBtn" title="Voice Message" aria-label="Voice Message">
           <svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.91-3c-.49 0-.9.36-.98.85C16.52 14.2 14.47 16 12 16s-4.52-1.8-4.93-4.15c-.08-.49-.49-.85-.98-.85-.61 0-1.09.54-1 1.14.49 3 2.89 5.35 5.91 5.78V21c0 .55.45 1 1 1s1-.45 1-1v-3.06c3.02-.43 5.42-2.78 5.91-5.78.1-.6-.39-1.14-1-1.14z"/></svg>
         </button>
-        <input type="file" id="cameraFileInput" accept="image/*" capture="environment" class="hidden" />
-        <input type="file" id="galleryFileInput" accept="image/*,video/*" class="hidden" />
+        <input type="file" id="galleryFileInput" accept="image/*,video/*" multiple class="hidden" />
+        <input type="file" id="chatFilesInput" accept="*/*" class="hidden" />
         <input type="text" id="inboxMessageInput" class="input-2101-box" placeholder="Message..." autocomplete="off" enterkeyhint="send" />
         <button type="button" class="composer-emoji-btn" id="openComposerEmojiBtn" title="Emoji" aria-label="Emoji">☺</button>
         <button type="button" class="send-2101-circle hidden" id="inboxSendBtn" title="Send" aria-label="Send">
@@ -2658,6 +2660,7 @@
               else if (lastMsg.kind === "voice") preview = `Voice message (${lastMsg.duration || "0:01"})`;
               else if (lastMsg.kind === "video") preview = "Video";
               else if (lastMsg.kind === "photo") preview = "Photo";
+              else if (lastMsg.kind === "file") preview = lastMsg.fileName || "File";
               else if (lastMsg.kind === "sticker") preview = lastMsg.text || "Sticker";
               else preview = lastMsg.text || preview;
             }
@@ -2845,6 +2848,9 @@
             bubble.innerHTML = `<video src="${m.videoData}" controls playsinline class="msg-video-thumb"></video><span class="msg-meta-time">${m.time || ""} ${ticksHtml}</span>`;
           } else if (m.kind === "photo" && m.photoData) {
             bubble.innerHTML = `<img src="${m.photoData}" alt="Sent photo" class="msg-photo-thumb" /><span class="msg-meta-time">${m.time || ""} ${ticksHtml}</span>`;
+          } else if (m.kind === "file" && m.fileData) {
+            const safeName = escapeProfileText(m.fileName || "Shared file");
+            bubble.innerHTML = `<a class="msg-file-link" href="${m.fileData}" download="${safeName}">📎 ${safeName}</a><span class="msg-meta-time">${m.time || ""} ${ticksHtml}</span>`;
           } else if (m.kind === "sticker") {
             bubble.innerHTML = `<span class="msg-sticker-big">${m.text || "😊"}</span><span class="msg-meta-time">${m.time || ""} ${ticksHtml}</span>`;
           } else {
@@ -3069,7 +3075,7 @@
         } catch {}
       }
 
-      async function sendInboxMessage({ text = "", kind = "text", audioData = "", audioBlobUrl = "", photoData = "", videoData = "", duration = "" }) {
+      async function sendInboxMessage({ text = "", kind = "text", audioData = "", audioBlobUrl = "", photoData = "", videoData = "", fileData = "", fileName = "", fileMime = "", duration = "" }) {
         const cleanPeer = core.sanitizeId(core.activePeerId);
         if (!cleanPeer || !core.currentUserId) return;
         const rk = core.getRoomKey(core.currentUserId, cleanPeer);
@@ -3107,6 +3113,9 @@
           audioBlobUrl,
           photoData,
           videoData,
+          fileData,
+          fileName,
+          fileMime,
           duration,
           replyPreview: replyingMsg ? (replyingMsg.text || (replyingMsg.kind === "voice" ? "Voice message" : "Media")) : "",
           deliveryStatus: "sent",
@@ -3498,52 +3507,82 @@
         });
       }
 
-      if ($("openStickerBtn")) $("openStickerBtn").addEventListener("click", () => $("stickerPickerTray").classList.toggle("hidden"));
+      if ($("openStickerBtn")) $("openStickerBtn").addEventListener("click", () => {
+        $("stickerPickerTray").classList.add("hidden");
+        $("attachmentTray").classList.toggle("hidden");
+      });
 
-      if ($("openCameraPickerBtn")) {
-        $("openCameraPickerBtn").addEventListener("click", () => {
-          core.requestSystemPhotosIfNotAllowed();
-          const picker = $("cameraFileInput");
-          if (picker) { picker.value = ""; picker.click(); }
+      if ($("openStickersFromTrayBtn")) $("openStickersFromTrayBtn").addEventListener("click", () => {
+        $("attachmentTray").classList.add("hidden");
+        $("stickerPickerTray").classList.toggle("hidden");
+      });
+
+      if ($("openChatFilesBtn")) $("openChatFilesBtn").addEventListener("click", () => {
+        $("attachmentTray").classList.add("hidden");
+        const picker = $("chatFilesInput");
+        if (picker) { picker.value = ""; picker.click(); }
+      });
+
+      if ($("chatFilesInput")) $("chatFilesInput").addEventListener("change", async (event) => {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+        if (file.size > 500 * 1024) {
+          core.showToast("Please choose a file up to 500 KB");
+          event.target.value = "";
+          return;
+        }
+        const fileData = await readFileAsDataUrl(file);
+        if (fileData) await sendInboxMessage({
+          kind: "file",
+          fileData,
+          fileName: file.name || "Shared file",
+          fileMime: file.type || "application/octet-stream"
         });
-      }
-      if ($("cameraFileInput")) {
-        $("cameraFileInput").addEventListener("change", async (e) => {
-          const file = e.target.files && e.target.files[0];
-          if (!file) return;
-          const imgData = await compressImageToDataUrl(file, 720, 0.82);
-          if (imgData) await sendInboxMessage({ kind: "photo", photoData: imgData });
-          e.target.value = "";
-          keepInboxKeyboardOpen();
-        });
-      }
+        event.target.value = "";
+      });
+
       if ($("openComposerEmojiBtn")) {
         $("openComposerEmojiBtn").addEventListener("click", () => $("stickerPickerTray").classList.toggle("hidden"));
       }
-      if ($("openPhotoPickerBtn")) {
-        $("openPhotoPickerBtn").addEventListener("click", () => {
-          core.requestSystemPhotosIfNotAllowed();
-          if ($("galleryFileInput")) {
-            $("galleryFileInput").value = "";
-            $("galleryFileInput").click();
-          }
-        });
-      }
 
-      if ($("galleryFileInput")) {
-        $("galleryFileInput").addEventListener("change", async (e) => {
-          const file = e.target.files && e.target.files[0];
-          if (!file) return;
-          if (file.type && file.type.startsWith("video/")) {
-            const vidData = await readFileAsDataUrl(file);
-            if (vidData) await sendInboxMessage({ kind: "video", videoData: vidData });
-          } else {
+      window.DuoNativeChatPhotosPicked = async (photos) => {
+        const selected = Array.isArray(photos) ? photos.slice(0, 5) : [];
+        if (!selected.length) return;
+        $("attachmentTray").classList.add("hidden");
+        $("stickerPickerTray").classList.add("hidden");
+        core.showToast("Sending " + selected.length + (selected.length === 1 ? " photo..." : " photos..."));
+        for (const photoData of selected) {
+          if (typeof photoData === "string" && photoData.startsWith("data:image/")) {
+            await sendInboxMessage({ kind: "photo", photoData });
+          }
+        }
+      };
+      window.DuoNativeChatPhotoError = () => core.showToast("Unable to open Gallery");
+
+      if ($("openPhotoPickerBtn")) $("openPhotoPickerBtn").addEventListener("click", () => {
+        const openedNative = callNativeBridge("pickChatPhotos", [5]);
+        if (!openedNative && $("galleryFileInput")) {
+          $("galleryFileInput").value = "";
+          $("galleryFileInput").click();
+        }
+      });
+
+      if ($("galleryFileInput")) $("galleryFileInput").addEventListener("change", async (event) => {
+        const files = Array.from(event.target.files || []).slice(0, 5);
+        if (!files.length) return;
+        const images = files.filter(file => !file.type || file.type.startsWith("image/"));
+        const video = files.find(file => file.type && file.type.startsWith("video/"));
+        if (video) {
+          const videoData = await readFileAsDataUrl(video);
+          if (videoData) await sendInboxMessage({ kind: "video", videoData });
+        } else {
+          for (const file of images) {
             const imgData = await compressImageToDataUrl(file, 720, 0.8);
             if (imgData) await sendInboxMessage({ kind: "photo", photoData: imgData });
           }
-          e.target.value = "";
-        });
-      }
+        }
+        event.target.value = "";
+      });
 
       if ($("startVoiceBtn")) {
         $("startVoiceBtn").addEventListener("click", async () => {
