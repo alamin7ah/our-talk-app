@@ -58,6 +58,15 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
             sendBroadcast(cancelled);
             NotificationManagerCompat.from(this).cancel(CALL_ID);
             showMissedCall(title, body, senderUid, callId, null);
+        } else if ("call_end".equals(type)) {
+            Intent cancelled = new Intent(IncomingCallActivity.ACTION_CALL_CANCELLED);
+            cancelled.setPackage(getPackageName());
+            sendBroadcast(cancelled);
+            Intent ended = new Intent("com.alamin7ah.duotalk.ACTION_CALL_ENDED");
+            ended.setPackage(getPackageName());
+            ended.putExtra("callId", callId);
+            sendBroadcast(ended);
+            NotificationManagerCompat.from(this).cancel(CALL_ID);
         } else if ("message".equals(type)) {
             showMessage(title, body, messageId, senderUid, null);
         }
@@ -148,7 +157,8 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CALL_CHANNEL)
                 .setSmallIcon(android.R.drawable.sym_call_incoming)
                 .setContentTitle(title)
-                .setContentText("")
+                .setContentText(body == null || body.trim().isEmpty() ? "Incoming Audio Call" : body)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(body == null || body.trim().isEmpty() ? "Incoming Audio Call" : body))
                 .setCategory(NotificationCompat.CATEGORY_CALL)
                 .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
