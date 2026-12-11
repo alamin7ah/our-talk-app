@@ -302,6 +302,9 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onDestroy() {
+        stopOutgoingRingbackInternal();
+        try { if (callRingtone != null && callRingtone.isPlaying()) callRingtone.stop(); } catch (Exception ignored) { }
+        callRingtone = null;
         if (callActionReceiverRegistered) {
             try {
                 unregisterReceiver(callActionReceiver);
