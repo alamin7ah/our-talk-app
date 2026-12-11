@@ -4111,6 +4111,7 @@
         isRemoteCallMuted = false;
         isSpeakerOn = false;
         callNativeBridge("stopCallRingtone", []);
+        callNativeBridge("stopOutgoingRingback", []);
         callNativeBridge("setCallAudioActive", [true]);
         callNativeBridge("setCallAudioRoute", [false]);
         if ($("callAvatarMutedBadge")) $("callAvatarMutedBadge").classList.add("hidden");
@@ -4163,6 +4164,7 @@
             callRingTimeout = setTimeout(async () => {
               if (isCallConnected || isCallEnding || activeCallRecordId !== ringingCallId) return;
               callNativeBridge("stopCallRingtone", []);
+              callNativeBridge("stopOutgoingRingback", []);
               await db.collection("callSessions").doc(ringingCallId).set({ status: "ended", endedAt: Date.now(), missedAt: Date.now(), timeout: true }, { merge: true }).catch(() => {});
               await sendDuoPush("call_cancel", ringingCallId);
               if (!isCallEnding && activeCallRecordId === ringingCallId) endActiveCall(true, false);
@@ -4274,6 +4276,7 @@
         clearTimeout(callRingTimeout);
         callRingTimeout = null;
         callNativeBridge("stopCallRingtone", []);
+        callNativeBridge("stopOutgoingRingback", []);
         callNativeBridge("setCallAudioActive", [false]);
         const finalStatus = isCallConnected ? "connected" : "missed";
         const finalSec = isCallConnected ? callElapsedSec : 0;
