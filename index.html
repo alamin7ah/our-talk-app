@@ -1484,8 +1484,14 @@
           if (!auth || !db) return openHomeWithUser({ userId, name, email });
 
           try {
-            const exists = await db.collection("users").doc(userId).get();
-            if (exists.exists) return window.DuoCore.showToast(`@${userId} is already taken`);
+            const availabilityResponse = await fetch("https://duotalk-notifications.alamin-7ah.workers.dev/auth/availability", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ userId })
+            });
+            const availability = await availabilityResponse.json().catch(() => ({}));
+            if (!availabilityResponse.ok) throw new Error(availability.error || "Could not check User ID");
+            if (!availability.usernameAvailable) return window.DuoCore.showToast(`@${userId} is already taken`);
 
             const cred = await auth.createUserWithEmailAndPassword(email, pw);
             const now = Date.now();
