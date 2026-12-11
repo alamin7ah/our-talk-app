@@ -46,6 +46,97 @@ export default {
     if (request.method === "GET" && url.pathname === "/") {
       return Response.json({ service: "Duo Talk notification gateway", status: "ready" }, { headers: cors });
     }
+
+    if (request.method === "POST" && url.pathname.startsWith("/auth/")) {
+      try {
+        if (!env.FIREBASE_SERVICE_ACCOUNT) {
+          return Response.json({ error: "Authentication service unavailable" }, { status: 503, headers: cors });
+        }
+        const serviceAccount = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);
+        if (serviceAccount.project_id !== PROJECT_ID) {
+          return Response.json({ error: "Authentication service unavailable" }, { status: 500, headers: cors });
+        }
+        const accessToken = await getGoogleAccessToken(serviceAccount);
+        const body = await request.json();
+
+        if (url.pathname === "/auth/availability") {
+          const userId = String(body.userId || "").trim();
+          const phone = normalizePhone(body.phone || "");
+          if (!/^[A-Za-z0-9._-]{3,40}$/.test(userId)) {
+            return Response.json({ error: "Invalid username" }, { status: 400, headers: cors });
+          }
+          const existingUser = await firestoreGet(accessToken, `users/${encodeURIComponent(userId)}`);
+          let phoneTaken = false;
+          if (phone) phoneTaken = Boolean(await firestoreQueryOne(accessToken, "users", "phone", phone));
+          return Response.json({ usernameAvailable: !existingUser, phoneAvailable: !phoneTaken }, { headers: cors });
+        }
+
+        if (url.pathname === "/auth/login") {
+          const identifier = String(body.identifier || "").trim();
+          const password = String(body.password || "");
+          if (!identifier || password.length < 6 || password.length > 256) {
+            return Response.json({ error: "Invalid login details" }, { status: 400, headers: cors });
+          }
+          let profile = null;
+          if (identifier.includes("@")) {
+            profile = await firestoreQueryOne(accessToken, "users", "email", identifier.toLowerCase());
+          } else if (/^[+0-9() .-]{7,24}$/.test(identifier)) {
+            profile = await firestoreQueryOne(accessToken, "users", "phone", normalizePhone(identifier));
+          } else if (/^[A-Za-z0-9._-]{3,40}$/.test(identifier)) {
+            profile = await firestoreGet(accessToken, `users/${encodeURIComponent(identifier)}`);
+          }
+          const fields = profile && profile.fields || {};
+          const email = readString(fields.email).toLowerCase();
+          const uid = readString(fields.uid);
+          const userId = readString(fields.userId);
+          if (!email || !uid || !userId) {
+            return Response.json({ error: "Invalid login details" }, { status: 401, headers: cors });
+          }
+          const verify = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FIREBASE_API_KEY}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, password, returnSecureToken: true })
+          });
+          if (!verify.ok) {
+            return Response.json({ error: "Invalid login details" }, { status: 401, headers: cors });
+          }
+          const verified = await verify.json();
+          if (verified.localId !== uid) {
+            return Response.json({ error: "Account identity mismatch" }, { status: 403, headers: cors });
+          }
+          const customToken = await createFirebaseCustomToken(serviceAccount, uid, { userId });
+          return Response.json({ customToken }, { headers: cors });
+        }
+
+        if (url.pathname === "/auth/claim") {
+          const authHeader = request.headers.get("Authorization") || "";
+          const idToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+          const userId = String(body.userId || "").trim();
+          if (!idToken || !/^[A-Za-z0-9._-]{3,40}$/.test(userId)) {
+            return Response.json({ error: "Invalid account setup request" }, { status: 400, headers: cors });
+          }
+          const lookup = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FIREBASE_API_KEY}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ idToken })
+          });
+          if (!lookup.ok) return Response.json({ error: "Invalid Firebase session" }, { status: 401, headers: cors });
+          const identity = await lookup.json();
+          const uid = identity.users && identity.users[0] && identity.users[0].localId;
+          const profile = await firestoreGet(accessToken, `users/${encodeURIComponent(userId)}`);
+          if (!uid || !profile || readString(profile.fields && profile.fields.uid) !== uid) {
+            return Response.json({ error: "Account profile does not match" }, { status: 403, headers: cors });
+          }
+          const customToken = await createFirebaseCustomToken(serviceAccount, uid, { userId });
+          return Response.json({ customToken }, { headers: cors });
+        }
+
+        return Response.json({ error: "Not found" }, { status: 404, headers: cors });
+      } catch (error) {
+        return Response.json({ error: "Authentication service error", detail: String(error && error.message || error) }, { status: 500, headers: cors });
+      }
+    }
+
     if (request.method !== "POST" || url.pathname !== "/notify") {
       return Response.json({ error: "Not found" }, { status: 404, headers: cors });
     }
@@ -194,6 +285,55 @@ export default {
     }
   }
 };
+
+
+async function firestoreQueryOne(accessToken, collection, field, value) {
+  const response = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents:runQuery`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: collection }],
+        where: { fieldFilter: { field: { fieldPath: field }, op: "EQUAL", value: { stringValue: String(value) } } },
+        limit: 1
+      }
+    })
+  });
+  if (!response.ok) throw new Error("Firestore lookup failed: " + response.status);
+  const rows = await response.json();
+  const row = Array.isArray(rows) && rows.find(item => item.document);
+  return row ? row.document : null;
+}
+function normalizePhone(value) {
+  let phone = String(value || "").trim().replace(/[() .-]/g, "");
+  if (phone.startsWith("00")) phone = "+" + phone.slice(2);
+  if (phone.startsWith("01") && phone.length === 11) phone = "+88" + phone;
+  if (phone.startsWith("8801") && phone.length === 13) phone = "+" + phone;
+  return phone;
+}
+async function createFirebaseCustomToken(serviceAccount, uid, claims) {
+  const now = Math.floor(Date.now() / 1000);
+  const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const payload = base64url(JSON.stringify({
+    iss: serviceAccount.client_email,
+    sub: serviceAccount.client_email,
+    aud: "https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit",
+    iat: now,
+    exp: now + 3600,
+    uid,
+    claims
+  }));
+  const unsigned = header + "." + payload;
+  const key = await crypto.subtle.importKey(
+    "pkcs8",
+    pemToArrayBuffer(serviceAccount.private_key),
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(unsigned));
+  return unsigned + "." + base64urlBytes(new Uint8Array(signature));
+}
 
 function readString(value) {
   if (!value) return "";
