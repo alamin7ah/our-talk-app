@@ -40,7 +40,15 @@ service cloud.firestore {
     match /users/{uid} {
       // User directory/profile data is visible to authenticated DuoTalk users.
       allow read: if signedIn();
-      allow create, update: if self(uid);
+      // App profile documents are keyed by public username, while Firebase Auth UID
+      // remains the immutable owner identity stored in the profile's uid field.
+      allow create: if signedIn() &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.userId == uid;
+      allow update: if self(uid) ||
+        (signedIn() && resource.data.uid == request.auth.uid &&
+         request.resource.data.uid == resource.data.uid &&
+         request.resource.data.userId == resource.data.userId);
       allow delete: if false;
 
       match /private/push {
