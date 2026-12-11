@@ -3983,7 +3983,7 @@
         });
       }
 
-      async async function openChatSettingsScreen() {
+      async function openChatSettingsScreen() {
         if (db && core.currentUserId) {
           try {
             const mineSnap = await db.collection("users").doc(core.currentUserId).get();
