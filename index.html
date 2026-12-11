@@ -3989,6 +3989,10 @@
             unsubscribeActiveRoom();
             unsubscribeActiveRoom = null;
           }
+          activeGroupId = ""; activeGroupData = null;
+          $("groupMembersOpenBtn")?.classList.add("hidden");
+          $("inboxCallBtn")?.classList.remove("hidden"); $("inboxVideoBtn")?.classList.remove("hidden"); $("inboxMoreBtn")?.classList.remove("hidden");
+          $("inboxComposerBar")?.classList.remove("hidden"); $("messengerVoiceBar")?.classList.remove("hidden");
           $("inboxScreen").classList.add("hidden");
         });
       }
@@ -4066,8 +4070,19 @@
         try {
           await savePeerList("blockedUsers", uid, blocked);
           $("csBlockBtn").querySelector(".cs-row-label").textContent = blocked ? "Unblock User" : "Block User";
-          if ($("inboxMessageInput")) { $("inboxMessageInput").disabled = blocked; $("inboxMessageInput").placeholder = blocked ? "You blocked this user" : "Message..."; }
-          if ($("inboxSendBtn")) $("inboxSendBtn").disabled = blocked;
+          let otherBlocked = false;
+          if (!blocked && db) {
+            try {
+              const peerSnap = await db.collection("users").doc(uid).get();
+              const peerData = peerSnap.exists ? peerSnap.data() || {} : {};
+              otherBlocked = Array.isArray(peerData.blockedUsers) && peerData.blockedUsers.includes(core.currentUserId);
+            } catch {}
+          }
+          const cannotMessage = blocked || otherBlocked;
+          if ($("inboxMessageInput")) { $("inboxMessageInput").disabled = cannotMessage; $("inboxMessageInput").placeholder = blocked ? "You blocked this user" : (otherBlocked ? "You cannot message this user" : "Message..."); }
+          if ($("inboxSendBtn")) $("inboxSendBtn").disabled = cannotMessage;
+          $("inboxComposerBar")?.classList.toggle("hidden", cannotMessage);
+          $("messengerVoiceBar")?.classList.toggle("hidden", cannotMessage);
           core.showToast(blocked ? "User blocked" : "User unblocked");
         } catch (err) { core.showToast("Could not update block setting"); }
       });
