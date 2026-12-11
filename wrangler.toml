@@ -1,4 +1,4 @@
 name = "duotalk-notifications"
 main = "cloudflare/duotalk-notifications-worker.js"
-compatibility_date = "2026-12-12"
+compatibility_date = "2026-12-10"
 workers_dev = true
