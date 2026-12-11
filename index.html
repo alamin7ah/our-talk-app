@@ -1884,6 +1884,15 @@
         return `<span>${(fallbackText || uid || "U").slice(0, 1).toUpperCase()}</span>`;
       }
 
+      function setCallPeerAvatar(uid) {
+        const avatar = $("callMainAvatar");
+        if (!avatar) return;
+        const name = getUserDisplayName(uid);
+        avatar.innerHTML = renderAvatarHtml(uid, name);
+        avatar.style.fontSize = "40px";
+        avatar.style.fontWeight = "800";
+      }
+
       function openFullscreenPhoto(src) {
         if (!src || !$("fullPhotoViewerModal") || !$("fullPhotoViewerImg")) return;
         $("fullPhotoViewerImg").src = src;
@@ -4111,6 +4120,7 @@
 
         $("callPeerName").textContent = name;
         $("callPeerHandle").textContent = `@${cleanPeer}`;
+        setCallPeerAvatar(cleanPeer);
         $("callStatusLabel").textContent = `${activeCallMode}: ${isOnline ? "Ringing..." : "Calling..."}`;
         $("callExtraPanel").classList.add("hidden");
         $("callVideoStage").classList.toggle("hidden", !isVideo);
@@ -4192,6 +4202,7 @@
 
         $("callPeerName").textContent = getUserDisplayName(callerUid);
         $("callPeerHandle").textContent = `@${callerUid}`;
+        setCallPeerAvatar(callerUid);
         $("callStatusLabel").textContent = "Connecting...";
         $("callVideoStage").classList.toggle("hidden", !isVideo);
         $("callAvatarHaloBox").classList.toggle("hidden", isVideo);
