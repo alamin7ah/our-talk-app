@@ -4224,6 +4224,8 @@
       async function declineIncomingCall() {
         if (!incomingCallData) return;
         const callDoc = incomingCallData;
+        clearTimeout(callRingTimeout);
+        callRingTimeout = null;
         callNativeBridge("stopCallRingtone", []);
         callNativeBridge("setCallAudioActive", [false]);
         clearNativeCallNotification();
@@ -4644,6 +4646,16 @@
                 }
                 incomingCallData = foundIncoming;
                 if (document.visibilityState === "visible") callNativeBridge("startCallRingtone", []);
+                if (!callRingTimeout) {
+                  const incomingId = foundIncoming.callId;
+                  callRingTimeout = setTimeout(async () => {
+                    if (!incomingCallData || incomingCallData.callId !== incomingId || isCallConnected) return;
+                    await db.collection("callSessions").doc(incomingId).set({ status: "ended", endedAt: Date.now(), missedAt: Date.now(), timeout: true }, { merge: true }).catch(() => {});
+                    callNativeBridge("stopCallRingtone", []);
+                    incomingCallData = null;
+                    callRingTimeout = null;
+                  }, CALL_RING_TIMEOUT_MS);
+                }
                 const callerName = getUserDisplayName(foundIncoming.callerId);
                 if (!notifiedIncomingCallIds.has(foundIncoming.callId)) {
                   notifiedIncomingCallIds.add(foundIncoming.callId);
@@ -4658,6 +4670,8 @@
                 }
               } else if (!foundIncoming) {
                 incomingCallData = null;
+                clearTimeout(callRingTimeout);
+                callRingTimeout = null;
                 callNativeBridge("stopCallRingtone", []);
                 clearNativeCallNotification();
               }
