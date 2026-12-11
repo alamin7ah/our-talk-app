@@ -4032,7 +4032,7 @@
         callNativeBridge("stopCallRingtone", []);
         callNativeBridge("stopOutgoingRingback", []);
         callNativeBridge("setCallAudioActive", [true]);
-        callNativeBridge("setCallAudioRoute", [false]);
+        callNativeBridge("setCallAudioRoute", [isSpeakerOn]);
         isCallConnected = true;
         callElapsedSec = 0;
         $("callStatusLabel").textContent = formatHms(callElapsedSec);
