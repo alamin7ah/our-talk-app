@@ -14,6 +14,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.media.AudioAttributes;
+import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.media.Ringtone;
 import android.media.RingtoneManager;
@@ -646,11 +647,12 @@ public class MainActivity extends BridgeActivity {
                     if (!callAudioActive) previousAudioMode = callAudioManager.getMode();
                     if (previousVolumeControlStream < 0) previousVolumeControlStream = getVolumeControlStream();
                     callAudioManager.setMode(AudioManager.MODE_IN_COMMUNICATION);
-                    callAudioManager.setSpeakerphoneOn(false);
+                    applyCallAudioRoute(false);
                     setVolumeControlStream(AudioManager.STREAM_VOICE_CALL);
                     callAudioActive = true;
                 } else {
-                    callAudioManager.setSpeakerphoneOn(false);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) callAudioManager.clearCommunicationDevice();
+                    else callAudioManager.setSpeakerphoneOn(false);
                     callAudioManager.setMode(previousAudioMode);
                     setVolumeControlStream(previousVolumeControlStream >= 0 ? previousVolumeControlStream : AudioManager.STREAM_MUSIC);
                     previousVolumeControlStream = -1;
@@ -669,13 +671,25 @@ public class MainActivity extends BridgeActivity {
                 if (callAudioManager == null) callAudioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
                 if (callAudioManager == null) return;
                 callAudioManager.setMode(AudioManager.MODE_IN_COMMUNICATION);
-                callAudioManager.setSpeakerphoneOn(speakerOn);
+                applyCallAudioRoute(speakerOn);
             } catch (Exception error) {
                 Log.w("DuoTalkCall", "Unable to change speaker route", error);
             }
         });
     }
 
+    private void applyCallAudioRoute(boolean speakerOn) {
+        if (callAudioManager == null) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            int wantedType = speakerOn ? AudioDeviceInfo.TYPE_BUILTIN_SPEAKER : AudioDeviceInfo.TYPE_BUILTIN_EARPIECE;
+            for (AudioDeviceInfo device : callAudioManager.getAvailableCommunicationDevices()) {
+                if (device.getType() == wantedType) {
+                    if (callAudioManager.setCommunicationDevice(device)) return;
+                }
+            }
+        }
+        callAudioManager.setSpeakerphoneOn(speakerOn);
+    }
 
     @JavascriptInterface
     public void setStatusBarTheme(final String mode) {
