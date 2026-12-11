@@ -4030,15 +4030,6 @@
         const callerUid = isOutgoingCall ? core.currentUserId : ((incomingCallData && incomingCallData.callerId) || activeCallPeerId);
         const receiverUid = isOutgoingCall ? activeCallPeerId : core.currentUserId;
 
-        await recordCallLogEntry({
-          callId: activeCallRecordId,
-          callerId: callerUid,
-          receiverId: receiverUid,
-          mode: activeCallMode,
-          status: "connected",
-          durationSec: 0
-        });
-
         callTimerInterval = setInterval(async () => {
           callElapsedSec += 1;
           $("callStatusLabel").textContent = formatHms(callElapsedSec);
@@ -4053,6 +4044,8 @@
             });
           }
         }, 1000);
+
+        await recordCallLogEntry({ callId: activeCallRecordId, callerId: callerUid, receiverId: receiverUid, mode: activeCallMode, status: "connected", durationSec: 0 });
       }
 
       function listenToCallSession(callDocId) {
@@ -4255,6 +4248,8 @@
       async function endActiveCall(wasMissed, notifyRemote) {
         if (isCallEnding) return;
         isCallEnding = true;
+        $("callScreen").classList.add("hidden");
+        if ($("hangupCallBtn")) $("hangupCallBtn").disabled = true;
         clearInterval(callTimerInterval);
         clearTimeout(callRingTimeout);
         callRingTimeout = null;
@@ -4302,6 +4297,7 @@
         callElapsedSec = 0;
         activeCallRecordId = "";
         $("callScreen").classList.add("hidden");
+        if ($("hangupCallBtn")) $("hangupCallBtn").disabled = false;
         isCallEnding = false;
       }
 
@@ -4647,7 +4643,7 @@
                   core.requestSystemCallPermissionsIfNotAllowed();
                 }
                 incomingCallData = foundIncoming;
-                callNativeBridge("startCallRingtone", []);
+                if (document.visibilityState === "visible") callNativeBridge("startCallRingtone", []);
                 const callerName = getUserDisplayName(foundIncoming.callerId);
                 if (!notifiedIncomingCallIds.has(foundIncoming.callId)) {
                   notifiedIncomingCallIds.add(foundIncoming.callId);
