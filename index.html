@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#f5faff" id="metaThemeColor" />
-  <meta name="app-version" content="1.2.0" />
+  <meta name="app-version" content="1.2.2" />
   <title>Duo Talk</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -374,7 +374,7 @@
           <span class="smenu-ico">ⓘ</span>
           <div class="smenu-texts">
             <strong>About Duo Talk</strong>
-            <small>Version 1.2.0 • Chat, Voice &amp; Video Call</small>
+            <small>Version 1.2.2 • Chat, Voice &amp; Video Call</small>
           </div>
           <span class="cs-chevron">›</span>
         </button>
@@ -461,6 +461,11 @@
           <button type="button" id="publicProfileFollowersBtn"><strong id="publicProfileFollowersCount">0</strong> followers</button>
         </div>
       </div>
+      <button type="button" class="profile-message-card hidden" id="publicProfileMessageBtn">
+        <span class="profile-message-icon" aria-hidden="true">✉</span>
+        <span>Message</span>
+        <span class="profile-message-arrow" aria-hidden="true">›</span>
+      </button>
       <div class="public-profile-info-card">
         <div class="public-profile-info-heading">About</div>
         <div id="publicProfileInfoList" class="public-profile-info-list"></div>
@@ -670,6 +675,12 @@
           <small>Following</small>
         </button>
       </div>
+
+      <button type="button" class="cs-main-profile-btn" id="csViewMainProfileBtn">
+        <span class="cs-main-profile-icon" aria-hidden="true">👤</span>
+        <span>View Main Profile</span>
+        <span class="cs-main-profile-arrow" aria-hidden="true">›</span>
+      </button>
 
       <div class="cs-card cs-media-card">
         <div class="cs-row-head" id="csMediaHeaderBtn">
@@ -2213,6 +2224,8 @@
         if (!page || !core.currentUserId) return;
         const targetUid = core.sanitizeId(activePublicProfileUid || core.currentUserId);
         const isOwnProfile = targetUid === core.currentUserId;
+        const messageButton = $("publicProfileMessageBtn");
+        if (messageButton) messageButton.classList.toggle("hidden", isOwnProfile);
         const me = core.usersCache.get(targetUid) || {};
         const name = getUserDisplayName(targetUid);
         const photo = me.photoURL || "";
@@ -2345,6 +2358,13 @@
       if ($("closePublicProfileBtn")) $("closePublicProfileBtn").addEventListener("click", () => {
         $("publicProfilePage").classList.add("hidden");
         activePublicProfileUid = "";
+      });
+      if ($("publicProfileMessageBtn")) $("publicProfileMessageBtn").addEventListener("click", () => {
+        const target = core.sanitizeId(activePublicProfileUid);
+        if (!target || target === core.currentUserId) return;
+        $("publicProfilePage").classList.add("hidden");
+        activePublicProfileUid = "";
+        openInboxRoom(target, getUserDisplayName(target));
       });
       if ($("copyPublicProfileUserIdBtn")) {
         $("copyPublicProfileUserIdBtn").addEventListener("click", () => {
@@ -3290,6 +3310,14 @@
           if (target) openInboxRoom(target, getUserDisplayName(target));
         });
       }
+      if ($("csViewMainProfileBtn")) {
+        $("csViewMainProfileBtn").addEventListener("click", () => {
+          const target = core.sanitizeId(core.activePeerId);
+          if (!target) return;
+          $("chatSettingsScreen").classList.add("hidden");
+          openPublicProfile(target);
+        });
+      }
 
       function renderSocialListForUser(targetUid, listType, headingTitle) {
         const titleEl = $("settingsDetailTitle");
@@ -3605,7 +3633,7 @@
           bodyEl.innerHTML = `<div class="panel-card"><strong>Support</strong><p class="panel-muted" style="margin-top:6px;">Need help with User ID, chat, or calling? Contact Duo Talk Support.</p></div>`;
         } else {
           titleEl.textContent = "About Duo Talk";
-          bodyEl.innerHTML = `<div class="panel-card"><strong>Duo Talk</strong><p class="panel-muted" style="margin-top:6px;">Version 1.2.0 • Chat, Voice Call &amp; Video Call</p></div>`;
+          bodyEl.innerHTML = `<div class="panel-card"><strong>Duo Talk</strong><p class="panel-muted" style="margin-top:6px;">Version 1.2.2 • Chat, Voice Call &amp; Video Call</p></div>`;
         }
 
         $("settingsDetailPage").classList.remove("hidden");

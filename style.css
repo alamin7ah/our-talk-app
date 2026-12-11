@@ -1508,3 +1508,43 @@ input, textarea, select, .input-2101-box {
   opacity: 1;
 }
 #listUserMenuModal { z-index: 9999 !important; }
+
+
+/* v1.2.2: profile-to-chat and main-profile shortcuts */
+.profile-message-card,
+.cs-main-profile-btn {
+  width: 100%;
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 17px;
+  border: 0;
+  border-radius: 16px;
+  background: linear-gradient(100deg, #0967ee, #12a8f7);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 7px 18px rgba(9, 103, 238, .18);
+  margin: 0 0 13px;
+}
+.profile-message-icon,
+.cs-main-profile-icon {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  border-radius: 10px;
+  background: rgba(255,255,255,.18);
+  font-size: 17px;
+}
+.profile-message-card > span:nth-child(2),
+.cs-main-profile-btn > span:nth-child(2) { flex: 1; }
+.profile-message-arrow,
+.cs-main-profile-arrow { font-size: 25px; line-height: 1; opacity: .9; }
+.cs-main-profile-btn { margin: 0; min-height: 56px; border-radius: 18px; }
+.profile-message-card:active,
+.cs-main-profile-btn:active { filter: brightness(.94); transform: scale(.99); }
