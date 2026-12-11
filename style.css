@@ -499,7 +499,6 @@ body.dark-mode .corner-shadow {
   padding: 16px;
   box-shadow: 0 10px 26px rgba(15, 76, 168, 0.08);
   margin-bottom: 12px;
-  cursor: pointer;
 }
 
 .prof-hero-top { display: flex; align-items: center; gap: 14px; }
@@ -1329,3 +1328,70 @@ body { position: fixed; inset: 0; width: 100%; touch-action: pan-y; }
 .profile-crop-actions button { flex: 1; min-height: 44px; border: 0; border-radius: 999px; font-size: 14px; font-weight: 700; }
 .profile-crop-cancel { background: var(--surface-soft); color: var(--text-main); }
 .profile-crop-use { background: #0b74ff; color: #fff; }
+
+
+/* DuoTalk Step 1: full public-style owner profile page */
+.view-own-profile-btn {
+  width: 100%; min-height: 48px; margin: 0 0 13px; border: 0; border-radius: 15px;
+  background: #0b74ff; color: #fff; display: flex; align-items: center; justify-content: center;
+  gap: 9px; font-size: 15px; font-weight: 800; cursor: pointer;
+  box-shadow: 0 7px 18px rgba(11, 116, 255, .22);
+}
+.view-own-profile-btn:active { transform: scale(.99); }
+#publicProfilePage { z-index: 108; }
+#settingsDetailPage { z-index: 112; }
+.public-profile-body { padding: 0 12px calc(26px + env(safe-area-inset-bottom, 0px)); }
+.public-profile-card, .public-profile-info-card {
+  background: var(--surface); border-radius: 20px; overflow: hidden;
+  box-shadow: 0 8px 24px rgba(15, 76, 168, .07); margin-bottom: 13px;
+}
+.public-profile-cover {
+  height: 178px; position: relative; overflow: hidden;
+  background: linear-gradient(135deg, #dbeafe 0%, #93c5fd 48%, #2563eb 100%);
+}
+.public-profile-cover-image { width: 100%; height: 100%; object-fit: cover; display: block; }
+.public-profile-cover-camera, .public-profile-avatar-camera {
+  position: absolute; border: 0; border-radius: 50%; background: rgba(255,255,255,.94);
+  color: #0b74ff; display: grid; place-items: center; box-shadow: 0 3px 12px rgba(0,0,0,.18); cursor: pointer;
+}
+.public-profile-cover-camera { width: 39px; height: 39px; right: 13px; bottom: 12px; }
+.public-profile-identity { display: flex; align-items: flex-end; gap: 13px; padding: 0 15px; margin-top: -48px; position: relative; }
+.public-profile-avatar-wrap { width: 108px; height: 108px; flex: 0 0 108px; position: relative; }
+.public-profile-avatar {
+  width: 108px; height: 108px; border-radius: 50%; border: 4px solid var(--surface);
+  background: #dbeafe; color: #0b74ff; display: grid; place-items: center; overflow: hidden;
+  font-size: 36px; font-weight: 800; box-shadow: 0 3px 12px rgba(0,0,0,.12);
+}
+.public-profile-avatar-image { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 50%; }
+.public-profile-avatar-camera { width: 32px; height: 32px; right: 1px; bottom: 4px; font-size: 14px; border: 2px solid var(--surface); }
+.public-profile-name-block { min-width: 0; flex: 1; padding-bottom: 7px; }
+.public-profile-name-block h1 { margin: 0 0 4px; font-size: 20px; line-height: 1.2; color: var(--text-main); overflow-wrap: anywhere; }
+.public-profile-username-row { display: flex; align-items: center; gap: 5px; color: var(--text-muted); font-size: 13px; }
+.public-profile-copy-btn { border: 0; padding: 3px; background: transparent; color: #0b74ff; display: grid; place-items: center; cursor: pointer; }
+.public-profile-stats { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; padding: 15px 16px 14px; margin-top: 5px; border-top: 1px solid var(--border-soft); color: var(--text-muted); font-size: 13px; }
+.public-profile-stats button { border: 0; padding: 2px 0; background: transparent; color: var(--text-main); font-size: 13px; cursor: pointer; }
+.public-profile-stats button strong { font-weight: 800; color: #0b74ff; }
+.public-profile-info-card { padding: 16px; }
+.public-profile-info-heading { color: var(--text-main); font-size: 18px; font-weight: 800; margin-bottom: 8px; }
+.public-profile-info-row { display: flex; align-items: center; gap: 11px; min-height: 58px; border-bottom: 1px solid var(--border-soft); padding: 8px 0; }
+.public-profile-info-row:last-child { border-bottom: 0; }
+.public-profile-info-icon { width: 34px; height: 34px; flex: 0 0 34px; border-radius: 11px; display: grid; place-items: center; background: var(--surface-soft); font-size: 17px; }
+.public-profile-info-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.public-profile-info-copy small { color: var(--text-muted); font-size: 11px; }
+.public-profile-info-copy strong { color: var(--text-main); font-size: 13px; font-weight: 650; overflow-wrap: anywhere; white-space: pre-wrap; }
+.public-profile-add-value { color: var(--text-muted); font-weight: 500; }
+.public-profile-edit-btn { width: 34px; height: 34px; flex: 0 0 34px; border: 0; border-radius: 50%; background: var(--surface-soft); color: #0b74ff; font-size: 19px; cursor: pointer; }
+.profile-field-edit-backdrop { position: fixed; inset: 0; z-index: 11000; background: rgba(3,10,25,.58); display: flex; align-items: center; justify-content: center; padding: 18px; }
+.profile-field-edit-card { width: min(100%, 390px); border-radius: 20px; background: var(--surface); color: var(--text-main); padding: 19px; display: flex; flex-direction: column; gap: 13px; box-shadow: 0 18px 55px rgba(0,0,0,.25); }
+.profile-field-edit-card > strong { font-size: 17px; }
+.profile-field-edit-card textarea { width: 100%; min-height: 92px; resize: vertical; border: 1px solid var(--border-soft); border-radius: 12px; padding: 11px; color: var(--text-main); background: var(--surface-soft); font: inherit; }
+.profile-field-edit-actions { display: flex; justify-content: flex-end; gap: 9px; }
+.profile-field-edit-actions button { border: 0; border-radius: 10px; padding: 10px 16px; font-weight: 700; cursor: pointer; }
+.profile-field-cancel { background: var(--surface-soft); color: var(--text-main); }
+.profile-field-save { background: #0b74ff; color: #fff; }
+@media (max-width: 360px) {
+  .public-profile-cover { height: 150px; }
+  .public-profile-avatar-wrap, .public-profile-avatar { width: 94px; height: 94px; }
+  .public-profile-avatar-wrap { flex-basis: 94px; }
+  .public-profile-name-block h1 { font-size: 18px; }
+}
