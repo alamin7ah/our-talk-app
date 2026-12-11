@@ -723,6 +723,7 @@
           <input type="checkbox" id="csMuteSwitch" class="cs-switch" />
         </div>
         <div class="cs-divider"></div>
+        <div id="csNicknameContext" class="panel-muted" style="padding:0 12px 10px;font-size:12px;"></div>
         <div class="cs-toggle-item"><span class="cs-ico-badge blue">✏️</span><span class="cs-row-label">Nickname</span><input type="text" id="csNicknameInput" maxlength="32" placeholder="Set nickname" style="width:42%;min-width:0;padding:8px;border:1px solid var(--border-soft);border-radius:10px;background:var(--surface-soft);color:var(--text-main);" /><button type="button" class="mini-pill-btn" id="csNicknameSaveBtn">Save</button></div>
         <div class="cs-divider"></div>
         <button type="button" class="cs-row-btn" id="csCreateGroupBtn"><span class="cs-ico-badge blue">👥</span><span class="cs-row-label">Create group with this user</span><span class="cs-chevron">›</span></button>
@@ -4002,6 +4003,7 @@
         renderPeerStatsInChatSettings();
         if ($("csMuteSwitch")) $("csMuteSwitch").checked = isPeerMuted(cleanPeer);
         if ($("csNicknameInput")) $("csNicknameInput").value = getPeerNickname(cleanPeer);
+        if ($("csNicknameContext")) $("csNicknameContext").textContent = "You: " + (core.currentUserName || getUserDisplayName(core.currentUserId)) + "  •  Chat partner: " + name;
         if ($("csBlockBtn")) $("csBlockBtn").querySelector(".cs-row-label").textContent = isPeerBlocked(cleanPeer) ? "Unblock User" : "Block User";
         if ($("csPrivacySwitch")) $("csPrivacySwitch").checked = localStorage.getItem(`duotalk_priv_${cleanPeer}`) === "1";
         if ($("csInvisibleSwitch")) $("csInvisibleSwitch").checked = localStorage.getItem(`duotalk_invis_${cleanPeer}`) === "1";
@@ -4064,7 +4066,8 @@
         if (!reason || !reason.trim()) return;
         if (!db || !core.currentUserId || !uid) return core.showToast("Firebase is not connected");
         try {
-          await db.collection("reports").add({ reporterId: core.currentUserId, reportedUserId: uid, roomKey: core.getRoomKey(core.currentUserId, uid), reason: reason.trim().slice(0, 500), status: "pending", createdAt: Date.now() });
+          const recent = (core.messagesCache.get(core.getRoomKey(core.currentUserId, uid)) || []).slice(-5).map(m => ({ senderId: m.senderId || "", text: String(m.text || m.kind || "message").slice(0, 240), createdAt: m.createdAt || 0 }));
+          await db.collection("reports").add({ reporterId: core.currentUserId, reportedUserId: uid, roomKey: core.getRoomKey(core.currentUserId, uid), reason: reason.trim().slice(0, 500), recentMessages: recent, status: "pending", createdAt: Date.now() });
           core.showToast("Report submitted");
         } catch (err) { core.showToast("Could not submit report"); }
       });
