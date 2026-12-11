@@ -2109,12 +2109,27 @@
         });
       }
 
-      function isSocialListPrivate(targetUid) {
+      function isSocialListPrivate(targetUid, listType) {
         const uid = core.sanitizeId(targetUid || core.currentUserId);
+        if (listType === "followers") return false;
         const user = core.usersCache.get(uid) || {};
+        const field = listType === "friends" ? "friendsListPrivate" : "followingListPrivate";
+        if (typeof user[field] === "boolean") return user[field];
         if (typeof user.socialListPrivate === "boolean") return user.socialListPrivate;
         return uid === core.currentUserId &&
           localStorage.getItem(`duotalk_private_social_${core.currentUserId}`) === "1";
+      }
+
+      function isSocialCountVisible(targetUid, countType) {
+        const uid = core.sanitizeId(targetUid || core.currentUserId);
+        const user = core.usersCache.get(uid) || {};
+        const field = countType === "followers" ? "followersCountVisible" : "followingCountVisible";
+        if (typeof user[field] === "boolean") return user[field];
+        if (uid === core.currentUserId) {
+          const saved = localStorage.getItem(`duotalk_${field}_${uid}`);
+          if (saved !== null) return saved !== "0";
+        }
+        return true;
       }
 
       function renderPeerStatsInChatSettings() {
@@ -2217,6 +2232,8 @@
         $("publicProfileFollowingCount").textContent = String(stats.following.length);
         $("publicProfileFriendsCount").textContent = String(stats.friends.length);
         $("publicProfileFollowersCount").textContent = String(stats.followers.length);
+        $("publicProfileFollowingCount").style.display = isSocialCountVisible(targetUid, "following") ? "" : "none";
+        $("publicProfileFollowersCount").style.display = isSocialCountVisible(targetUid, "followers") ? "" : "none";
 
         const info = $("publicProfileInfoList");
         if (info) {
@@ -3277,8 +3294,8 @@
 
         titleEl.textContent = headingTitle;
         const isSelf = core.sanitizeId(targetUid) === core.currentUserId;
-        if (isSocialListPrivate(targetUid)) {
-          bodyEl.innerHTML = `<div class="panel-card" style="text-align:center;padding:28px 16px;"><strong>Private</strong><p class="panel-muted" style="margin-top:6px;">Following &amp; friends list is set to private.</p></div>`;
+        if (isSocialListPrivate(targetUid, listType)) {
+          bodyEl.innerHTML = `<div class="panel-card" style="text-align:center;padding:28px 16px;"><strong>Private</strong><p class="panel-muted" style="margin-top:6px;">${headingTitle} list is set to private.</p></div>`;
         } else {
           const stats = computeUserSocialStats(targetUid);
           const arr = stats[listType] || [];
@@ -3460,7 +3477,11 @@
         const bodyEl = $("settingsDetailBody");
         if (!titleEl || !bodyEl) return;
 
-        const isPriv = isSocialListPrivate();
+        const mePrivacy = core.usersCache.get(core.currentUserId) || {};
+        const friendsPrivate = typeof mePrivacy.friendsListPrivate === "boolean" ? mePrivacy.friendsListPrivate : Boolean(mePrivacy.socialListPrivate);
+        const followingPrivate = typeof mePrivacy.followingListPrivate === "boolean" ? mePrivacy.followingListPrivate : Boolean(mePrivacy.socialListPrivate);
+        const followingCountVisible = isSocialCountVisible(core.currentUserId, "following");
+        const followersCountVisible = isSocialCountVisible(core.currentUserId, "followers");
 
         if (pageKey === "followingList") {
           return renderSocialListForUser(core.currentUserId, "following", "Following");
@@ -3481,25 +3502,57 @@
         if (pageKey === "privacySecurity") {
           titleEl.textContent = "Privacy & Security";
           bodyEl.innerHTML = `
-            <div class="panel-card" style="display:flex;flex-direction:column;gap:14px;">
-              <div style="display:flex;align-items:center;justify-content:space-between;">
-                <div>
-                  <strong>Private Following &amp; Friends List</strong>
-                  <div class="panel-muted">Shows count, shows "Private" when opened</div>
-                </div>
-                <input type="checkbox" id="subPrivateListToggle" class="cs-switch" ${isPriv ? "checked" : ""} />
+            <div class="panel-card" style="display:flex;flex-direction:column;gap:16px;">
+              <div style="font-weight:800;">List Privacy</div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                <div><strong>Friends List</strong><div class="panel-muted">Public / Private</div></div>
+                <input type="checkbox" id="privacyFriendsList" class="cs-switch" ${friendsPrivate ? "checked" : ""} />
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                <div><strong>Following List</strong><div class="panel-muted">Public / Private</div></div>
+                <input type="checkbox" id="privacyFollowingList" class="cs-switch" ${followingPrivate ? "checked" : ""} />
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                <div><strong>Followers List</strong><div class="panel-muted">Always Public</div></div>
+                <span class="panel-muted" style="font-weight:800;">Public</span>
+              </div>
+            </div>
+            <div class="panel-card" style="display:flex;flex-direction:column;gap:16px;margin-top:14px;">
+              <div style="font-weight:800;">Number Visibility</div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                <div><strong>Following Number</strong><div class="panel-muted">Show / Private</div></div>
+                <input type="checkbox" id="privacyFollowingCount" class="cs-switch" ${followingCountVisible ? "checked" : ""} />
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                <div><strong>Followers Number</strong><div class="panel-muted">Show / Private</div></div>
+                <input type="checkbox" id="privacyFollowersCount" class="cs-switch" ${followersCountVisible ? "checked" : ""} />
               </div>
             </div>
           `;
           setTimeout(() => {
-            const sw = $("subPrivateListToggle");
-            if (sw) sw.addEventListener("change", (e) => {
-              const isPrivate = e.target.checked;
-              localStorage.setItem(`duotalk_private_social_${core.currentUserId}`, isPrivate ? "1" : "0");
+            const savePrivacy = (field, value, storageKey, toastLabel) => {
               const cached = core.usersCache.get(core.currentUserId) || {};
-              core.usersCache.set(core.currentUserId, { ...cached, userId: core.currentUserId, socialListPrivate: isPrivate });
-              if (db) db.collection("users").doc(core.currentUserId).set({ socialListPrivate: isPrivate, updatedAt: Date.now() }, { merge: true }).catch(() => {});
-              core.showToast(isPrivate ? "Following & Friends list set to Private" : "Following & Friends list set to Public");
+              core.usersCache.set(core.currentUserId, { ...cached, userId: core.currentUserId, [field]: value });
+              localStorage.setItem(storageKey, value ? "1" : "0");
+              if (db) db.collection("users").doc(core.currentUserId).set({ [field]: value, updatedAt: Date.now() }, { merge: true }).catch(() => {});
+              core.showToast(toastLabel);
+              if (typeof renderPublicProfilePage === "function" && activePublicProfileUid === core.currentUserId) renderPublicProfilePage();
+            };
+            const friends = $("privacyFriendsList");
+            if (friends) friends.addEventListener("change", (e) => {
+              savePrivacy("friendsListPrivate", e.target.checked, `duotalk_friends_private_${core.currentUserId}`, e.target.checked ? "Friends List set to Private" : "Friends List set to Public");
+            });
+            const following = $("privacyFollowingList");
+            if (following) following.addEventListener("change", (e) => {
+              savePrivacy("followingListPrivate", e.target.checked, `duotalk_following_private_${core.currentUserId}`, e.target.checked ? "Following List set to Private" : "Following List set to Public");
+            });
+            const followingCount = $("privacyFollowingCount");
+            if (followingCount) followingCount.addEventListener("change", (e) => {
+              savePrivacy("followingCountVisible", e.target.checked, `duotalk_followingCountVisible_${core.currentUserId}`, e.target.checked ? "Following Number set to Show" : "Following Number set to Private");
+            });
+            const followersCount = $("privacyFollowersCount");
+            if (followersCount) followersCount.addEventListener("change", (e) => {
+              savePrivacy("followersCountVisible", e.target.checked, `duotalk_followersCountVisible_${core.currentUserId}`, e.target.checked ? "Followers Number set to Show" : "Followers Number set to Private");
             });
           }, 0);
         } else if (pageKey === "notificationsPref") {
