@@ -1552,3 +1552,6 @@ input, textarea, select, .input-2101-box {
 /* v1.2.4 chat settings actions */
 #csNicknameInput{font:inherit;font-size:13px;}
 #csCreateGroupBtn,#csReportBtn,#csBlockBtn{min-height:48px;}
+
+/* v1.2.4 group screens */
+.group-choice-row,.group-member-row{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--border-soft);}.group-choice-row span,.group-member-row strong{flex:1;font-weight:700;}.group-choice-row small,.group-member-row small{color:var(--muted);font-size:11px;}.group-member-row>div{display:flex;flex-direction:column;flex:1;}.group-thread-card{width:100%;text-align:left;border:0;margin:8px 0;}

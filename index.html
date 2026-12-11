@@ -248,13 +248,8 @@
     </main>
 
     <main id="viewGroups" class="tab-panel">
-      <div class="panel-card">
-        <div class="panel-card-head">
-          <strong>Groups</strong>
-          <button type="button" class="mini-pill-btn" id="createGroupBtn">+ New Group</button>
-        </div>
-        <p class="panel-muted">Create a group and add members by User ID.</p>
-      </div>
+      <div class="panel-card"><div class="panel-card-head"><strong>Groups</strong><button type="button" class="mini-pill-btn" id="createGroupBtn">+ New Group</button></div><p class="panel-muted">Your group conversations</p></div>
+      <div id="groupsListBox" class="sub-body"></div>
     </main>
 
     <main id="viewCalls" class="tab-panel">
@@ -524,6 +519,7 @@
         </div>
 
         <div class="actions-2100-right">
+          <button type="button" class="tile-2100-btn hidden" id="groupMembersOpenBtn" title="Group members">👥</button>
           <button type="button" class="tile-2100-btn" id="inboxCallBtn" title="Call">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
               <path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.85 21 3 13.15 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z" />
@@ -621,6 +617,17 @@
         </button>
       </div>
     </div>
+  </section>
+
+  <section id="groupCreateScreen" class="cs-screen hidden">
+    <header class="cs-topbar"><button type="button" class="soft-circle-btn" id="groupCreateBackBtn">←</button><div class="cs-title-wrap"><strong>Create Group</strong><small>Choose a name and friends</small></div></header>
+    <div class="cs-card" style="padding:16px;"><label for="groupNameInput">Group Name</label><input id="groupNameInput" maxlength="48" placeholder="Enter group name (emoji allowed)" class="search-pill-input" style="width:100%;margin-top:8px;" /><div id="groupFixedPeer" class="panel-muted" style="margin-top:12px;"></div></div>
+    <div class="cs-card" style="padding:16px;"><strong>Friends</strong><div id="groupFriendsList" style="margin-top:12px;"></div></div>
+    <button type="button" class="mini-pill-btn" id="groupCreateSubmitBtn" style="position:sticky;bottom:16px;width:calc(100% - 32px);margin:16px;">Create Group</button>
+  </section>
+  <section id="groupMembersScreen" class="cs-screen hidden">
+    <header class="cs-topbar"><button type="button" class="soft-circle-btn" id="groupMembersBackBtn">←</button><div class="cs-title-wrap"><strong id="groupMembersTitle">Group Members</strong><small>Member options</small></div></header>
+    <div id="groupMembersList" class="cs-card" style="padding:12px;"></div>
   </section>
 
   <!-- CHAT SETTINGS SCREEN -->
@@ -2215,6 +2222,9 @@
         }
         publicProfileReturnToChatSettings = false;
       }
+      let activeGroupId = "";
+      let groupCreatePeerId = "";
+      let activeGroupData = null;
       const publicProfileFields = [
         { key: "bio", label: "Bio", icon: "✍️" },
         { key: "location", label: "Lives In", icon: "📍" },
@@ -2246,6 +2256,16 @@
         const messageButton = $("publicProfileMessageBtn");
         if (messageButton) messageButton.classList.toggle("hidden", isOwnProfile);
         const me = core.usersCache.get(targetUid) || {};
+        const blockedProfile = !isOwnProfile && isPeerBlocked(targetUid);
+        let blockedNotice = page.querySelector("#blockedProfileNotice");
+        if (blockedProfile) {
+          if (!blockedNotice) { blockedNotice = document.createElement("div"); blockedNotice.id = "blockedProfileNotice"; blockedNotice.style.cssText = "padding:36px 18px;text-align:center;color:#ef4444;font-size:18px;font-weight:800;"; page.prepend(blockedNotice); }
+          blockedNotice.textContent = "User Not Found For You";
+          Array.from(page.children).forEach(el => { if (el !== blockedNotice) el.classList.add("hidden"); });
+          return;
+        }
+        if (blockedNotice) blockedNotice.remove();
+        Array.from(page.children).forEach(el => el.classList.remove("hidden"));
         const name = getUserDisplayName(targetUid);
         const photo = me.photoURL || "";
         const cover = me.coverURL || "";
@@ -3130,6 +3150,9 @@
       }
 
       function openInboxRoom(peerId, peerName) {
+        activeGroupId = ""; activeGroupData = null;
+        $("groupMembersOpenBtn")?.classList.add("hidden");
+        $("inboxCallBtn")?.classList.remove("hidden"); $("inboxVideoBtn")?.classList.remove("hidden"); $("inboxMoreBtn")?.classList.remove("hidden");
         const cleanPeer = core.sanitizeId(peerId);
         if (!cleanPeer) return;
         core.activePeerId = cleanPeer;
@@ -3215,10 +3238,11 @@
       }
 
       async function sendInboxMessage({ text = "", kind = "text", audioData = "", audioBlobUrl = "", photoData = "", videoData = "", fileData = "", fileName = "", fileMime = "", duration = "" }) {
+        const groupMode = !!activeGroupId;
         const cleanPeer = core.sanitizeId(core.activePeerId);
-        if (!cleanPeer || !core.currentUserId) return;
-        if (isPeerBlocked(cleanPeer)) { core.showToast("Unblock this user to send messages"); return; }
-        if (db) {
+        if (!core.currentUserId || (!groupMode && !cleanPeer)) return;
+        if (!groupMode && isPeerBlocked(cleanPeer)) { core.showToast("Unblock this user to send messages"); return; }
+        if (!groupMode && db) {
           try {
             const receiverSnap = await db.collection("users").doc(cleanPeer).get();
             const receiver = receiverSnap.exists ? receiverSnap.data() || {} : {};
@@ -3227,7 +3251,7 @@
             }
           } catch (err) { core.showToast("Could not verify message permissions"); return; }
         }
-        const rk = core.getRoomKey(core.currentUserId, cleanPeer);
+        const rk = groupMode ? ("group_" + activeGroupId) : core.getRoomKey(core.currentUserId, cleanPeer);
 
         if (editingMsg && kind === "text") {
           const targetId = editingMsg.id;
@@ -3255,7 +3279,8 @@
           roomKey: rk,
           senderId: core.currentUserId,
           senderName: getUserDisplayName(core.currentUserId),
-          receiverId: cleanPeer,
+          receiverId: groupMode ? "" : cleanPeer,
+          ...(groupMode ? { isGroup: true, groupId: activeGroupId, groupName: activeGroupData?.name || "Group" } : {}),
           kind,
           text,
           audioData,
@@ -3291,7 +3316,7 @@
             const firestorePayload = { ...payload };
             delete firestorePayload.audioBlobUrl;
             await db.collection("messages").doc(msgId).set(firestorePayload);
-            sendDuoPush("message", msgId);
+            if (!groupMode) sendDuoPush("message", msgId);
             payload.docId = msgId;
             saveLocalMessages(rk, next);
           } catch (err) {
@@ -3941,7 +3966,7 @@
         });
       }
 
-      async function openChatSettingsScreen() {
+      async async function openChatSettingsScreen() {
         if (db && core.currentUserId) {
           try {
             const mineSnap = await db.collection("users").doc(core.currentUserId).get();
@@ -4027,16 +4052,102 @@
           core.showToast("Report submitted");
         } catch (err) { core.showToast("Could not submit report"); }
       });
-      if ($("csCreateGroupBtn")) $("csCreateGroupBtn").addEventListener("click", async () => {
-        const peer = core.sanitizeId(core.activePeerId), name = prompt("Enter group name (emoji allowed)");
-        if (!peer || !db || !name || !name.trim()) return;
+      function openGroupCreateScreen(peerId = "") {
+        groupCreatePeerId = core.sanitizeId(peerId);
+        $("groupNameInput").value = "";
+        $("groupFixedPeer").textContent = groupCreatePeerId ? "Included automatically: " + getUserDisplayName(groupCreatePeerId) : "You will be included as group admin.";
+        const friends = computeUserSocialStats(core.currentUserId).friends.filter(uid => uid !== groupCreatePeerId);
+        const list = $("groupFriendsList"); list.innerHTML = "";
+        if (!friends.length) list.innerHTML = '<p class="panel-muted">No friends available yet.</p>';
+        friends.forEach(uid => {
+          const row = document.createElement("label"); row.className = "group-choice-row";
+          row.innerHTML = '<input type="checkbox" value="' + escapeProfileText(uid) + '" checked><span>' + escapeProfileText(getUserDisplayName(uid)) + '</span><small>@' + escapeProfileText(uid) + '</small>';
+          list.appendChild(row);
+        });
+        $("groupCreateScreen").classList.remove("hidden");
+        core.pushNavClose(() => $("groupCreateScreen").classList.add("hidden"));
+      }
+      if ($("csCreateGroupBtn")) $("csCreateGroupBtn").addEventListener("click", () => openGroupCreateScreen(core.activePeerId));
+      if ($("createGroupBtn")) $("createGroupBtn").addEventListener("click", () => openGroupCreateScreen(""));
+      if ($("groupCreateBackBtn")) $("groupCreateBackBtn").addEventListener("click", () => $("groupCreateScreen").classList.add("hidden"));
+      if ($("groupCreateSubmitBtn")) $("groupCreateSubmitBtn").addEventListener("click", async () => {
+        const name = String($("groupNameInput").value || "").trim();
+        if (!name) return core.showToast("Enter a group name");
+        if (!db || !core.currentUserId) return core.showToast("Firebase is not connected");
+        const selected = Array.from($("groupFriendsList").querySelectorAll('input[type="checkbox"]:checked')).map(x => core.sanitizeId(x.value));
+        const memberIds = Array.from(new Set([core.currentUserId, groupCreatePeerId, ...selected].filter(Boolean)));
+        if (memberIds.length < 2) return core.showToast("Select at least one friend");
         try {
-          const friends = computeUserSocialStats(core.currentUserId).friends.map(core.sanitizeId).filter(Boolean);
-          const memberIds = Array.from(new Set([core.currentUserId, peer, ...friends]));
-          await db.collection("groups").add({ name: name.trim().slice(0, 48), adminId: core.currentUserId, memberIds, createdAt: Date.now(), updatedAt: Date.now() });
-          core.showToast("Group created with " + memberIds.length + " members");
-        } catch (err) { core.showToast("Could not create group"); }
+          const ref = await db.collection("groups").add({ name: name.slice(0,48), creatorId: core.currentUserId, adminIds: [core.currentUserId], memberIds, createdAt: Date.now(), updatedAt: Date.now(), lastMessage: "", lastMessageAt: Date.now() });
+          $("groupCreateScreen").classList.add("hidden"); core.showToast("Group created");
+          await loadGroupsList(); openGroupRoom(ref.id);
+        } catch (err) { console.error(err); core.showToast("Could not create group"); }
       });
+      async function loadGroupsList() {
+        const box = $("groupsListBox"); if (!box || !db || !core.currentUserId) return;
+        try {
+          const snap = await db.collection("groups").where("memberIds", "array-contains", core.currentUserId).get();
+          box.innerHTML = "";
+          if (snap.empty) { box.innerHTML = '<div class="panel-card"><p class="panel-muted">No groups yet. Create your first group.</p></div>'; return; }
+          snap.forEach(doc => {
+            const g = doc.data() || {}, card = document.createElement("button");
+            card.type = "button"; card.className = "chat-thread-card group-thread-card";
+            card.innerHTML = '<div class="chat-thread-av">👥</div><div class="chat-thread-info"><strong></strong><small></small></div>';
+            card.querySelector("strong").textContent = g.name || "Group";
+            card.querySelector("small").textContent = (g.memberIds || []).length + " members";
+            card.addEventListener("click", () => openGroupRoom(doc.id)); box.appendChild(card);
+          });
+        } catch (err) { console.warn("Groups load failed", err); box.innerHTML = '<p class="panel-muted">Could not load groups.</p>'; }
+      }
+      async function openGroupRoom(groupId) {
+        if (!db || !core.currentUserId) return;
+        try {
+          const snap = await db.collection("groups").doc(groupId).get();
+          if (!snap.exists) return core.showToast("Group not found");
+          const g = snap.data() || {};
+          if (!Array.isArray(g.memberIds) || !g.memberIds.includes(core.currentUserId)) return core.showToast("You are not a group member");
+          activeGroupId = groupId; activeGroupData = g; core.activePeerId = "";
+          const rk = "group_" + groupId;
+          $("inboxPeerName").textContent = g.name || "Group";
+          $("inboxPeerSub").textContent = (g.memberIds || []).length + " members";
+          $("inboxPeerAvatar").textContent = "👥";
+          $("inboxCallBtn").classList.add("hidden"); $("inboxVideoBtn").classList.add("hidden");
+          $("inboxMoreBtn").classList.add("hidden"); $("groupMembersOpenBtn").classList.remove("hidden");
+          $("inboxMessageInput").disabled = false; $("inboxMessageInput").placeholder = "Message group...";
+          $("inboxScreen").classList.remove("hidden"); renderInboxMessages(rk);
+          if (typeof unsubscribeActiveRoom === "function") unsubscribeActiveRoom();
+          unsubscribeActiveRoom = db.collection("messages").where("roomKey","==",rk).onSnapshot(snap2 => {
+            const remote=[]; snap2.forEach(d=>remote.push({...d.data(),id:(d.data()||{}).id||d.id,docId:d.id}));
+            mergeRealtimeMessages(rk,remote); renderInboxMessages(rk);
+          });
+          core.pushNavClose(() => { activeGroupId=""; activeGroupData=null; $("inboxScreen").classList.add("hidden"); $("groupMembersOpenBtn").classList.add("hidden"); });
+        } catch (err) { console.error(err); core.showToast("Could not open group"); }
+      }
+      async function openGroupMembers() {
+        if (!activeGroupId || !activeGroupData) return;
+        $("groupMembersTitle").textContent = activeGroupData.name || "Group Members";
+        const box = $("groupMembersList"); box.innerHTML = "";
+        const isAdmin = (activeGroupData.adminIds || [activeGroupData.creatorId]).includes(core.currentUserId);
+        for (const uid of (activeGroupData.memberIds || [])) {
+          const row = document.createElement("div"); row.className = "group-member-row";
+          row.innerHTML = '<div><strong></strong><small></small></div><button type="button" class="mini-pill-btn">⋮</button>';
+          row.querySelector("strong").textContent = getUserDisplayName(uid);
+          row.querySelector("small").textContent = "@" + uid + (isAdmin && uid === core.currentUserId ? " • Admin" : "");
+          row.querySelector("button").addEventListener("click", async () => {
+            const action = prompt("Type 1 to view profile" + (isAdmin && uid !== core.currentUserId ? " or 2 to remove member" : ""));
+            if (action === "1") { $("groupMembersScreen").classList.add("hidden"); openPublicProfile(uid); }
+            else if (action === "2" && isAdmin && uid !== core.currentUserId && confirm("Remove this member from group?")) {
+              const next = (activeGroupData.memberIds || []).filter(x => x !== uid);
+              await db.collection("groups").doc(activeGroupId).update({ memberIds: next, updatedAt: Date.now() });
+              activeGroupData.memberIds = next; openGroupMembers(); core.showToast("Member removed");
+            }
+          });
+          box.appendChild(row);
+        }
+        $("groupMembersScreen").classList.remove("hidden");
+      }
+      if ($("groupMembersOpenBtn")) $("groupMembersOpenBtn").addEventListener("click", openGroupMembers);
+      if ($("groupMembersBackBtn")) $("groupMembersBackBtn").addEventListener("click", () => $("groupMembersScreen").classList.add("hidden"));
       if ($("csPrivacySwitch")) {
         $("csPrivacySwitch").addEventListener("change", (e) => {
           localStorage.setItem(`duotalk_priv_${core.activePeerId}`, e.target.checked ? "1" : "0");
