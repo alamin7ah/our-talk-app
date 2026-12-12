@@ -9,6 +9,7 @@ public class DuoTalkNotificationActionReceiver extends BroadcastReceiver {
     public static final String ACTION_REPLY = "com.alamin7ah.duotalk.NOTIFICATION_REPLY";
     public static final String EXTRA_REPLY = "duotalk_reply_text";
     public static final String EXTRA_PEER_UID = "peerUid";
+    public static final String EXTRA_GROUP_ID = "groupId";
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -39,6 +40,7 @@ public class DuoTalkNotificationActionReceiver extends BroadcastReceiver {
         open.setAction("com.alamin7ah.duotalk.PUSH_REPLY");
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         open.putExtra(EXTRA_PEER_UID, intent.getStringExtra(EXTRA_PEER_UID));
+        open.putExtra(EXTRA_GROUP_ID, intent.getStringExtra(EXTRA_GROUP_ID));
         open.putExtra(EXTRA_REPLY, reply.toString());
         context.startActivity(open);
     }
