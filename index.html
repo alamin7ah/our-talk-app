@@ -2657,16 +2657,19 @@
         savePublicProfileValue(fieldKey, dataUrl);
       }
 
-      if ($("publicProfileCoverCameraBtn")) {
-        $("publicProfileCoverCameraBtn").addEventListener("click", () => {
+      // Delegate camera taps so the cover/avatar controls remain clickable after profile re-renders.
+      document.addEventListener("click", (event) => {
+        const coverButton = event.target.closest("#publicProfileCoverCameraBtn");
+        const avatarButton = event.target.closest("#publicProfileAvatarCameraBtn");
+        if (!coverButton && !avatarButton) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (coverButton) {
           triggerGalleryPhotoForProfile((dataUrl) => savePublicProfileImage("coverURL", dataUrl));
-        });
-      }
-      if ($("publicProfileAvatarCameraBtn")) {
-        $("publicProfileAvatarCameraBtn").addEventListener("click", () => {
+        } else {
           triggerGalleryPhotoForProfile((dataUrl) => savePublicProfileImage("photoURL", dataUrl));
-        });
-      }
+        }
+      }, true);
       if ($("closePublicProfileBtn")) $("closePublicProfileBtn").addEventListener("click", closePublicProfilePage);
       if ($("publicProfileMessageBtn")) $("publicProfileMessageBtn").addEventListener("click", () => {
         const target = core.sanitizeId(activePublicProfileUid);
@@ -4145,60 +4148,76 @@
         event.target.value = "";
       });
 
-      if ($("startVoiceBtn")) {
-        $("startVoiceBtn").addEventListener("click", async () => {
-          const requestId = ++voiceStartRequestId;
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !AudioCtx) {
-            core.showToast("Voice recording not supported");
+      async function beginVoiceRecording() {
+        const requestId = ++voiceStartRequestId;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !AudioCtx) {
+          core.showToast("Voice recording not supported");
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          if (requestId !== voiceStartRequestId) {
+            stream.getTracks().forEach((track) => track.stop());
             return;
           }
+          pcmStream = stream;
+          pcmAudioCtx = new AudioCtx();
+          pcmSampleRate = pcmAudioCtx.sampleRate || 16000;
+          pcmSource = pcmAudioCtx.createMediaStreamSource(pcmStream);
+          pcmProcessor = pcmAudioCtx.createScriptProcessor(4096, 1, 1);
+          pcmSamples = [];
+
+          pcmProcessor.onaudioprocess = (ev) => {
+            if (!isVoiceRecording || isVoicePaused) return;
+            const input = ev.inputBuffer.getChannelData(0);
+            pcmSamples.push(new Float32Array(input));
+          };
+
+          pcmSource.connect(pcmProcessor);
+          pcmProcessor.connect(pcmAudioCtx.destination);
+
+          $("inboxComposerBar").classList.add("hidden");
+          $("stickerPickerTray").classList.add("hidden");
+          $("messengerVoiceBar").classList.remove("hidden");
+          isVoiceRecording = true;
+          isVoicePaused = false;
+          voiceSeconds = 0;
+          $("voiceTimerLabel").textContent = "0:00";
+          $("voicePauseBtn").textContent = "❚❚";
+
+          clearInterval(voiceTimer);
+          voiceTimer = setInterval(() => {
+            if (isVoicePaused) return;
+            voiceSeconds += 1;
+            $("voiceTimerLabel").textContent = `${Math.floor(voiceSeconds / 60)}:${String(voiceSeconds % 60).padStart(2, "0")}`;
+          }, 1000);
+        } catch (err) {
+          if (requestId !== voiceStartRequestId) return;
+          console.warn("Mic capture error:", err);
+          stopPcmMicrophoneCapture();
+          core.showToast("Microphone permission required");
+      }
+      window.DuoNativeVoicePermissionResult = (granted) => {
+        if (!granted) {
+          core.showToast("Microphone permission required");
+          return;
+        }
+        beginVoiceRecording();
+      };
+      if ($("startVoiceBtn")) {
+        $("startVoiceBtn").addEventListener("click", () => {
           try {
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            if (requestId !== voiceStartRequestId) {
-              stream.getTracks().forEach((track) => track.stop());
+            if (window.MainActivity && typeof window.MainActivity.requestVoicePermissionIfNeeded === "function") {
+              window.MainActivity.requestVoicePermissionIfNeeded();
               return;
             }
-            pcmStream = stream;
-            pcmAudioCtx = new AudioCtx();
-            pcmSampleRate = pcmAudioCtx.sampleRate || 16000;
-            pcmSource = pcmAudioCtx.createMediaStreamSource(pcmStream);
-            pcmProcessor = pcmAudioCtx.createScriptProcessor(4096, 1, 1);
-            pcmSamples = [];
-
-            pcmProcessor.onaudioprocess = (ev) => {
-              if (!isVoiceRecording || isVoicePaused) return;
-              const input = ev.inputBuffer.getChannelData(0);
-              pcmSamples.push(new Float32Array(input));
-            };
-
-            pcmSource.connect(pcmProcessor);
-            pcmProcessor.connect(pcmAudioCtx.destination);
-
-            $("inboxComposerBar").classList.add("hidden");
-            $("stickerPickerTray").classList.add("hidden");
-            $("messengerVoiceBar").classList.remove("hidden");
-            isVoiceRecording = true;
-            isVoicePaused = false;
-            voiceSeconds = 0;
-            $("voiceTimerLabel").textContent = "0:00";
-            $("voicePauseBtn").textContent = "❚❚";
-
-            clearInterval(voiceTimer);
-            voiceTimer = setInterval(() => {
-              if (isVoicePaused) return;
-              voiceSeconds += 1;
-              $("voiceTimerLabel").textContent = `${Math.floor(voiceSeconds / 60)}:${String(voiceSeconds % 60).padStart(2, "0")}`;
-            }, 1000);
-          } catch (err) {
-            if (requestId !== voiceStartRequestId) return;
-            console.warn("Mic capture error:", err);
-            stopPcmMicrophoneCapture();
-            core.showToast("Microphone permission required");
+          } catch (error) {
+            console.warn("Native microphone permission request failed:", error);
           }
+          beginVoiceRecording();
         });
       }
-
       if ($("voiceDiscardBtn")) {
         $("voiceDiscardBtn").addEventListener("click", () => {
           voiceStartRequestId += 1;
