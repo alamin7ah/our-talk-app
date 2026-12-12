@@ -1226,12 +1226,14 @@
         window.DuoCore.currentUserName = fullName;
         setTimeout(() => {
           const pending = window.__duoPendingNativeMessageAction;
-          if (!pending) return;
-          const handler = pending.type === "reply" ? window.DuoNativeMessageReply : window.DuoNativeOpenChat;
-          if (typeof handler !== "function") return;
-          window.__duoPendingNativeMessageAction = null;
-          if (pending.type === "reply") handler(pending.peerUid, pending.replyText, pending.groupId);
-          else handler(pending.peerUid, pending.msgId, pending.groupId);
+          if (pending) {
+            const handler = pending.type === "reply" ? window.DuoNativeMessageReply : window.DuoNativeOpenChat;
+            if (typeof handler === "function") {
+              window.__duoPendingNativeMessageAction = null;
+              if (pending.type === "reply") handler(pending.peerUid, pending.replyText, pending.groupId);
+              else handler(pending.peerUid, pending.msgId, pending.groupId);
+            }
+          }
           const pendingCall = window.__duoPendingNativeCallAction;
           if (pendingCall && typeof window.DuoNativeCallAction === "function") {
             window.__duoPendingNativeCallAction = null;
