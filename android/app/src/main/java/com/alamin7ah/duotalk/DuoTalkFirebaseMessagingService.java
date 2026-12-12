@@ -56,6 +56,13 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
         String callId = safe(data.get("callId"), "");
         String messageId = safe(data.get("messageId"), "");
         String groupId = safe(data.get("groupId"), "");
+        final String notificationTitle = title;
+        final String notificationBody = body;
+        final String notificationSenderUid = senderUid;
+        final String notificationCallId = callId;
+        final String notificationMessageId = messageId;
+        final String notificationGroupId = groupId;
+        final String notificationType = type;
         if ("call".equals(type)) {
             showCall(title, body, callId, null);
         } else if ("call_cancel".equals(type)) {
@@ -82,11 +89,11 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
             new Thread(() -> {
                 Bitmap avatar = downloadAvatar(avatarUrl);
                 if (avatar == null) return;
-                if ("call".equals(type)) showCall(title, body, callId, avatar);
-                else if ("call_cancel".equals(type) && !(isAppForeground() && isScreenInteractive() && !isDeviceLocked())) {
-                    showMissedCall(title, body, senderUid, callId, avatar);
+                if ("call".equals(notificationType)) showCall(notificationTitle, notificationBody, notificationCallId, avatar);
+                else if ("call_cancel".equals(notificationType) && !(isAppForeground() && isScreenInteractive() && !isDeviceLocked())) {
+                    showMissedCall(notificationTitle, notificationBody, notificationSenderUid, notificationCallId, avatar);
                 }
-                else if ("message".equals(type)) showMessage(title, body, messageId, senderUid, groupId, avatar);
+                else if ("message".equals(notificationType)) showMessage(notificationTitle, notificationBody, notificationMessageId, notificationSenderUid, notificationGroupId, avatar);
             }).start();
         }
     }
