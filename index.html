@@ -4405,7 +4405,6 @@
       }
 
       async function prepareLocalCallMedia(isVideo) {
-        core.requestSystemCallPermissionsIfNotAllowed();
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return null;
         try {
           const stream = await navigator.mediaDevices.getUserMedia({
@@ -4566,7 +4565,7 @@
 
         if (!firstCallPrompted) {
           firstCallPrompted = true;
-          core.requestSystemCallPermissionsIfNotAllowed();
+          core.requestSystemNotificationIfNotAllowed();
         }
 
         cleanupRtcMedia();
