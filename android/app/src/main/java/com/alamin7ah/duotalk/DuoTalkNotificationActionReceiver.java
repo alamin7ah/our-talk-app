@@ -20,8 +20,11 @@ public class DuoTalkNotificationActionReceiver extends BroadcastReceiver {
             String callId = intent.getStringExtra("callId");
             String activeId = context.getSharedPreferences("duotalk_call_state", Context.MODE_PRIVATE)
                     .getString("active_call_id", "");
-            if (callId == null || callId.isEmpty() || !callId.equals(activeId)) return;
+            if (callId == null || callId.isEmpty()) return;
             if ("com.alamin7ah.duotalk.ACTION_CALL_DECLINE".equals(action)) {
+                context.getSharedPreferences("duotalk_call_state", Context.MODE_PRIVATE)
+                        .edit().remove("active_call_id").apply();
+                androidx.core.app.NotificationManagerCompat.from(context).cancel(9001);
                 Intent decline = new Intent(action);
                 decline.setPackage(context.getPackageName());
                 decline.putExtra("callId", callId);
