@@ -1778,3 +1778,31 @@ body.dark-mode .prof-stat-col strong { color: #ffffff; }
 .cs-peer-name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .chat-thread-name { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; }
 .chat-thread-name .duo-verified-tick { width: 16px; height: 16px; flex-basis: 16px; }
+
+
+/* v1.3.5: composer follows the active light/dark theme */
+body:not(.dark-mode) .messenger-composer-pill {
+  background: #ffffff;
+  color: #172033;
+  border: 1px solid #dce3ed;
+  box-shadow: 0 4px 16px rgba(15, 35, 65, .10);
+}
+body:not(.dark-mode) .input-2101-box {
+  background: #ffffff;
+  color: #172033;
+  border: 1px solid #dce3ed;
+}
+body:not(.dark-mode) .input-2101-box::placeholder { color: #788397; }
+body:not(.dark-mode) .composer-emoji-btn { color: #64748b; }
+
+/* Call log bubbles follow the side of the person who placed the call. */
+.messenger-call-log-pill.mine {
+  align-self: flex-end;
+  margin-left: auto;
+  margin-right: 0;
+}
+.messenger-call-log-pill.theirs {
+  align-self: flex-start;
+  margin-left: 0;
+  margin-right: auto;
+}
