@@ -1194,7 +1194,11 @@
         formatClockNow() {
           return new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
         },
-        pushNavClose
+        pushNavClose,
+        backNav() {
+          if (!navStack.length) return false;
+          try { history.back(); return true; } catch { return false; }
+        }
       };
 
       function showAuthView() {
@@ -2624,7 +2628,8 @@
         editor.innerHTML = '<header class="profile-field-page-head"><button type="button" class="profile-field-back" aria-label="Back">' + duoIcon("back",18) + '</button><strong>Edit ' + field.label + '</strong><button type="button" class="profile-field-top-save">' + duoIcon("save",17) + '<span>Save</span></button></header><div class="profile-field-page-content"><label class="profile-field-search-label">' + (isBirthday ? "Select date of birth" : "Search " + field.label) + '</label>' + (isBirthday ? '<div class="profile-birthday-selects"><div class="profile-dob-control" data-dob-type="day"><button type="button" class="profile-dob-trigger" aria-label="Date" aria-expanded="false"><span class="profile-dob-label">1</span><span class="profile-dob-chevron"></span></button><div class="profile-dob-menu hidden" role="listbox" aria-label="Choose date"></div></div><div class="profile-dob-control" data-dob-type="month"><button type="button" class="profile-dob-trigger" aria-label="Month" aria-expanded="false"><span class="profile-dob-label">January</span><span class="profile-dob-chevron"></span></button><div class="profile-dob-menu hidden" role="listbox" aria-label="Choose month"></div></div><div class="profile-dob-control" data-dob-type="year"><button type="button" class="profile-dob-trigger" aria-label="Year" aria-expanded="false"><span class="profile-dob-label">2000</span><span class="profile-dob-chevron"></span></button><div class="profile-dob-menu hidden" role="listbox" aria-label="Choose year"></div></div><select id="profileDobDay" class="profile-dob-value" aria-hidden="true" tabindex="-1"></select><select id="profileDobMonth" class="profile-dob-value" aria-hidden="true" tabindex="-1"></select><select id="profileDobYear" class="profile-dob-value" aria-hidden="true" tabindex="-1"></select></div>' : '<div class="profile-field-search-wrap"><input id="profileFieldSearch" type="search" autocomplete="off" placeholder="Type to search or add ' + field.label.toLowerCase() + '"><button type="button" class="profile-field-add" aria-label="Add typed value">' + duoIcon("plus",20) + '</button></div><div class="profile-field-suggestions" id="profileFieldSuggestions"></div>') + '</div>';
         document.body.appendChild(editor);
         const closeEditor = () => editor.remove();
-        editor.querySelector(".profile-field-back").onclick = closeEditor;
+        core.pushNavClose(closeEditor);
+        editor.querySelector(".profile-field-back").onclick = () => core.backNav();
         // Keep the profile editor open when tapping unused space; close only with Back or Save.
         let chosenValue = saved;
         if (isBirthday) {
@@ -2745,7 +2750,7 @@
           button.disabled = true;
           await savePublicProfileValue(fieldKey, value);
           button.disabled = false;
-          closeEditor();
+          core.backNav();
         };
       }
 
@@ -2767,7 +2772,7 @@
           triggerGalleryPhotoForProfile((dataUrl) => savePublicProfileImage("photoURL", dataUrl));
         }
       }, true);
-      if ($("closePublicProfileBtn")) $("closePublicProfileBtn").addEventListener("click", closePublicProfilePage);
+      if ($("closePublicProfileBtn")) $("closePublicProfileBtn").addEventListener("click", () => core.backNav());
       if ($("publicProfileMessageBtn")) $("publicProfileMessageBtn").addEventListener("click", () => {
         const target = core.sanitizeId(activePublicProfileUid);
         if (!target || target === core.currentUserId) return;
@@ -5418,29 +5423,39 @@
       }
       if ($("closeForwardModalBtn")) $("closeForwardModalBtn").addEventListener("click", () => $("forwardTargetModal").classList.add("hidden"));
 
+      function closeSearchOverlay() {
+        $("searchUserOverlay").classList.add("hidden");
+      }
+
       function openSearchOverlay() {
         $("searchUserOverlay").classList.remove("hidden");
         $("searchUserIdInput").value = "";
         $("searchUsersResults").innerHTML = "";
         $("searchUserIdInput").focus();
-        core.pushNavClose(() => $("searchUserOverlay").classList.add("hidden"));
+        core.pushNavClose(closeSearchOverlay);
       }
       if ($("topAddUserBtn")) $("topAddUserBtn").addEventListener("click", openSearchOverlay);
       if ($("fabComposeBtn")) $("fabComposeBtn").addEventListener("click", openSearchOverlay);
-      if ($("closeSearchOverlayBtn")) $("closeSearchOverlayBtn").addEventListener("click", () => $("searchUserOverlay").classList.add("hidden"));
+      if ($("closeSearchOverlayBtn")) $("closeSearchOverlayBtn").addEventListener("click", () => core.backNav());
 
+      let userSearchRequestId = 0;
       if ($("searchUserIdInput")) {
         $("searchUserIdInput").addEventListener("input", async (e) => {
-          const q = core.sanitizeId(e.target.value);
+          const requestId = ++userSearchRequestId;
+          const rawQuery = String(e.target.value || "").trim().toLocaleLowerCase().replace(/\\s+/g, " ");
           const box = $("searchUsersResults");
           box.innerHTML = "";
-          if (!q || !db) return;
+          if (!rawQuery || !db) return;
           const myStats = computeUserSocialStats(core.currentUserId);
-          const snap = await db.collection("users").limit(25).get();
+          const snap = await db.collection("users").get();
+          if (requestId !== userSearchRequestId || rawQuery !== String($("searchUserIdInput").value || "").trim().toLocaleLowerCase().replace(/\\s+/g, " ")) return;
           snap.forEach((doc) => {
             const d = doc.data() || {};
             const uid = core.sanitizeId(d.userId || doc.id);
-            if (uid && uid !== core.currentUserId && uid.includes(q)) {
+            const displayName = String(d.name || d.displayName || d.fullName || uid).trim().toLocaleLowerCase();
+            const matchesUserId = uid.toLocaleLowerCase().includes(rawQuery);
+            const matchesName = displayName.includes(rawQuery);
+            if (uid && uid !== core.currentUserId && (matchesUserId || matchesName)) {
               core.usersCache.set(uid, { ...d, userId: uid });
               const label = getUserDisplayName(uid);
               const pStr = core.formatPresenceText({ ...d, userId: uid });
