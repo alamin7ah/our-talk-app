@@ -1224,6 +1224,15 @@
 
         window.DuoCore.currentUserId = uid;
         window.DuoCore.currentUserName = fullName;
+        setTimeout(() => {
+          const pending = window.__duoPendingNativeMessageAction;
+          if (!pending) return;
+          const handler = pending.type === "reply" ? window.DuoNativeMessageReply : window.DuoNativeOpenChat;
+          if (typeof handler !== "function") return;
+          window.__duoPendingNativeMessageAction = null;
+          if (pending.type === "reply") handler(pending.peerUid, pending.replyText, pending.groupId);
+          else handler(pending.peerUid, pending.msgId, pending.groupId);
+        }, 350);
         if (typeof window.DuoTalkSavePendingFcmToken === "function") {
           window.DuoTalkSavePendingFcmToken();
         }
@@ -1624,6 +1633,40 @@
           { urls: "stun:stun.l.google.com:19302" },
           { urls: "stun:stun1.l.google.com:19302" }
         ]
+      };
+
+      window.DuoNativeOpenChat = async function (peerUid, msgId, groupId) {
+        if (!core.currentUserId) {
+          window.__duoPendingNativeMessageAction = { type: "open", peerUid, msgId, groupId };
+          return;
+        }
+        if (groupId) {
+          await openGroupRoom(groupId);
+        } else {
+          const cleanPeer = core.sanitizeId(peerUid);
+          if (!cleanPeer) return;
+          openInboxRoom(cleanPeer, getUserDisplayName(cleanPeer));
+        }
+      };
+
+      window.DuoNativeMessageReply = async function (peerUid, replyText, groupId) {
+        const reply = String(replyText || "").trim();
+        if (!reply) return;
+        if (!core.currentUserId) {
+          window.__duoPendingNativeMessageAction = { type: "reply", peerUid, replyText: reply, groupId };
+          return;
+        }
+        if (groupId) {
+          await openGroupRoom(groupId);
+        } else {
+          const cleanPeer = core.sanitizeId(peerUid);
+          if (!cleanPeer) return;
+          openInboxRoom(cleanPeer, getUserDisplayName(cleanPeer));
+        }
+        const input = $("inboxMessageInput");
+        if (input) input.value = reply;
+        await sendInboxMessage({ text: reply, kind: "text" });
+        if (input) input.value = "";
       };
 
       window.DuoNativeCallAction = function (actionName, callId) {
