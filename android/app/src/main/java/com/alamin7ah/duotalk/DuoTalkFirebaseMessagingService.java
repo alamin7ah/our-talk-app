@@ -50,6 +50,7 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
         String avatarUrl = data.get("avatarUrl");
         String callId = safe(data.get("callId"), "");
         String messageId = safe(data.get("messageId"), "");
+        String groupId = safe(data.get("groupId"), "");
         if ("call".equals(type)) {
             showCall(title, body, callId, null);
         } else if ("call_cancel".equals(type)) {
@@ -70,7 +71,7 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
             sendBroadcast(ended);
             NotificationManagerCompat.from(this).cancel(CALL_ID);
         } else if ("message".equals(type)) {
-            showMessage(title, body, messageId, senderUid, null);
+            showMessage(title, body, messageId, senderUid, groupId, null);
         }
         if (avatarUrl != null && (avatarUrl.startsWith("https://") || avatarUrl.startsWith("data:image/"))) {
             new Thread(() -> {
@@ -78,7 +79,7 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
                 if (avatar == null) return;
                 if ("call".equals(type)) showCall(title, body, callId, avatar);
                 else if ("call_cancel".equals(type)) showMissedCall(title, body, senderUid, callId, avatar);
-                else if ("message".equals(type)) showMessage(title, body, messageId, senderUid, avatar);
+                else if ("message".equals(type)) showMessage(title, body, messageId, senderUid, groupId, avatar);
             }).start();
         }
     }
@@ -210,7 +211,7 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
         catch (SecurityException error) { Log.w("DuoTalkPush", "Missed-call notification permission denied", error); }
     }
 
-    private void showMessage(String title, String body, String messageId, String senderUid, Bitmap avatar) {
+    private void showMessage(String title, String body, String messageId, String senderUid, String groupId, Bitmap avatar) {
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
         Intent open = new Intent(this, MainActivity.class);
         open.setAction("com.alamin7ah.duotalk.PUSH_OPEN_MESSAGE");
@@ -218,12 +219,14 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         open.putExtra("msgId", messageId);
         open.putExtra("senderUid", senderUid);
+        open.putExtra("groupId", groupId);
         PendingIntent content = PendingIntent.getActivity(this, messageId.hashCode(), open, flags);
 
         Intent replyIntent = new Intent(this, DuoTalkNotificationActionReceiver.class);
         replyIntent.setAction(DuoTalkNotificationActionReceiver.ACTION_REPLY);
         replyIntent.setData(Uri.parse("duotalk://message/reply/" + messageId));
         replyIntent.putExtra(DuoTalkNotificationActionReceiver.EXTRA_PEER_UID, senderUid);
+        replyIntent.putExtra(DuoTalkNotificationActionReceiver.EXTRA_GROUP_ID, groupId);
         int replyFlags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) replyFlags |= PendingIntent.FLAG_MUTABLE;
         PendingIntent replyPending = PendingIntent.getBroadcast(this, messageId.hashCode() ^ 0x51A7, replyIntent, replyFlags);
