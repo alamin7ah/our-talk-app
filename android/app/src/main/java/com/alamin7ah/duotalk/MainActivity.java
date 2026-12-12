@@ -246,20 +246,23 @@ public class MainActivity extends BridgeActivity {
         } else if ("com.alamin7ah.duotalk.PUSH_OPEN_MESSAGE".equals(action)) {
             String peerUid = intent.getStringExtra("senderUid");
             String msgId = intent.getStringExtra("msgId");
-            new Handler(Looper.getMainLooper()).postDelayed(() -> dispatchJsMessageAction("DuoNativeOpenChat", peerUid, msgId), 1100);
+            String groupId = intent.getStringExtra("groupId");
+            new Handler(Looper.getMainLooper()).postDelayed(() -> dispatchJsMessageAction("DuoNativeOpenChat", peerUid, msgId, groupId), 1100);
         } else if ("com.alamin7ah.duotalk.PUSH_REPLY".equals(action)) {
             String peerUid = intent.getStringExtra("peerUid");
             String reply = intent.getStringExtra(DuoTalkNotificationActionReceiver.EXTRA_REPLY);
-            new Handler(Looper.getMainLooper()).postDelayed(() -> dispatchJsMessageAction("DuoNativeMessageReply", peerUid, reply), 1100);
+            String groupId = intent.getStringExtra(DuoTalkNotificationActionReceiver.EXTRA_GROUP_ID);
+            new Handler(Looper.getMainLooper()).postDelayed(() -> dispatchJsMessageAction("DuoNativeMessageReply", peerUid, reply, groupId), 1100);
         }
     }
 
-    private void dispatchJsMessageAction(final String action, final String peerUid, final String value) {
+    private void dispatchJsMessageAction(final String action, final String peerUid, final String value, final String groupId) {
         runOnUiThread(() -> {
             if (this.bridge != null && this.bridge.getWebView() != null) {
                 String js = "if(window." + action + "){window." + action + "("
                         + JSONObject.quote(peerUid == null ? "" : peerUid) + ","
-                        + JSONObject.quote(value == null ? "" : value) + ");}";
+                        + JSONObject.quote(value == null ? "" : value) + ","
+                        + JSONObject.quote(groupId == null ? "" : groupId) + ");}";
                 this.bridge.getWebView().evaluateJavascript(js, null);
             }
         });
