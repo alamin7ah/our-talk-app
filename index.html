@@ -2561,7 +2561,19 @@
         const customKey = "duotalk_profile_suggestions_" + fieldKey;
         let customSuggestions = [];
         try { customSuggestions = JSON.parse(localStorage.getItem(customKey) || "[]"); } catch {}
-        const suggestions = [...new Set([...(suggestionSets[fieldKey] || []), ...customSuggestions])];
+        const dhakaSubAreas = [
+          "Mirpur, Dhaka, Bangladesh","Pallabi, Dhaka, Bangladesh","Kazipara, Dhaka, Bangladesh","Shewrapara, Dhaka, Bangladesh","Kafrul, Dhaka, Bangladesh",
+          "Banani, Dhaka, Bangladesh","Gulshan, Dhaka, Bangladesh","Baridhara, Dhaka, Bangladesh","Mohakhali, Dhaka, Bangladesh","Niketan, Dhaka, Bangladesh",
+          "Motijheel, Dhaka, Bangladesh","Paltan, Dhaka, Bangladesh","Shahbag, Dhaka, Bangladesh","Ramna, Dhaka, Bangladesh","Segunbagicha, Dhaka, Bangladesh",
+          "Tejgaon, Dhaka, Bangladesh","Farmgate, Dhaka, Bangladesh","Karwan Bazar, Dhaka, Bangladesh","Dhanmondi, Dhaka, Bangladesh","Kalabagan, Dhaka, Bangladesh",
+          "Lalmatia, Dhaka, Bangladesh","Mohammadpur, Dhaka, Bangladesh","Adabor, Dhaka, Bangladesh","Shyamoli, Dhaka, Bangladesh","Agargaon, Dhaka, Bangladesh",
+          "Uttara, Dhaka, Bangladesh","Airport, Dhaka, Bangladesh","Khilkhet, Dhaka, Bangladesh","Bashundhara, Dhaka, Bangladesh","Badda, Dhaka, Bangladesh",
+          "Rampura, Dhaka, Bangladesh","Aftabnagar, Dhaka, Bangladesh","Khilgaon, Dhaka, Bangladesh","Basabo, Dhaka, Bangladesh","Mugda, Dhaka, Bangladesh",
+          "Jatrabari, Dhaka, Bangladesh","Sayedabad, Dhaka, Bangladesh","Wari, Dhaka, Bangladesh","Gendaria, Dhaka, Bangladesh","Lalbagh, Dhaka, Bangladesh",
+          "Chawkbazar, Dhaka, Bangladesh","Hazaribagh, Dhaka, Bangladesh","Sutrapur, Dhaka, Bangladesh","Bangshal, Dhaka, Bangladesh","Kotwali, Dhaka, Bangladesh",
+          "Cantonment, Dhaka, Bangladesh","DOHS, Dhaka, Bangladesh","Demra, Dhaka, Bangladesh","Keraniganj, Dhaka, Bangladesh","Sonargaon, Dhaka, Bangladesh"
+        ];
+        const suggestions = [...new Set([...(suggestionSets[fieldKey] || []), ...((fieldKey === "location" || fieldKey === "hometown") ? dhakaSubAreas : []), ...customSuggestions])];
         const isBirthday = fieldKey === "dob";
         const isLongText = fieldKey === "bio" || fieldKey === "aboutMe";
         editor.innerHTML = '<header class="profile-field-page-head"><button type="button" class="profile-field-back" aria-label="Back">' + duoIcon("back",18) + '</button><strong>Edit ' + field.label + '</strong><button type="button" class="profile-field-top-save">' + duoIcon("save",17) + '<span>Save</span></button></header><div class="profile-field-page-content"><label class="profile-field-search-label">' + (isBirthday ? "Select date of birth" : "Search " + field.label) + '</label>' + (isBirthday ? '<div class="profile-birthday-selects"><select id="profileDobDay" aria-label="Date"></select><select id="profileDobMonth" aria-label="Month"></select><select id="profileDobYear" aria-label="Year"></select></div>' : '<div class="profile-field-search-wrap"><input id="profileFieldSearch" type="search" autocomplete="off" placeholder="Type to search or add ' + field.label.toLowerCase() + '"><button type="button" class="profile-field-add" aria-label="Add typed value">' + duoIcon("plus",20) + '</button></div><div class="profile-field-suggestions" id="profileFieldSuggestions"></div>') + '</div>';
@@ -2589,14 +2601,15 @@
           const input = editor.querySelector("#profileFieldSearch");
           const results = editor.querySelector("#profileFieldSuggestions");
           const esc = value => String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+          let hasTyped = false;
           const renderSuggestions = () => {
             const query = input.value.trim().toLowerCase();
-            const matches = suggestions.filter(value => !query || value.toLowerCase().includes(query)).slice(0,12);
+            if (!hasTyped || query.length < 1) { results.innerHTML = ""; return; }
+            const matches = suggestions.filter(value => value.toLowerCase().includes(query)).slice(0,12);
             results.innerHTML = matches.map(value => '<button type="button" class="profile-suggestion-row" data-value="'+esc(value)+'"><span>'+esc(value)+'</span>'+duoIcon("plus",17)+'</button>').join("");
-            if (query && !matches.some(value => value.toLowerCase() === query)) {
+            if (!matches.some(value => value.toLowerCase() === query)) {
               results.innerHTML += '<button type="button" class="profile-suggestion-row profile-suggestion-custom" data-value="'+esc(input.value.trim())+'"><span>Add "'+esc(input.value.trim())+'"</span>'+duoIcon("plus",18)+'</button>';
             }
-            if (!matches.length && !query) results.innerHTML = '<div class="profile-suggestion-empty">Start typing to see suggestions.</div>';
           };
           const choose = value => { chosenValue = value; input.value = value; };
           results.addEventListener("click", event => {
@@ -2604,7 +2617,7 @@
             if (!row) return;
             choose(row.dataset.value);
           });
-          input.addEventListener("input", () => { chosenValue = input.value.trim(); renderSuggestions(); });
+          input.addEventListener("input", () => { hasTyped = true; chosenValue = input.value.trim(); renderSuggestions(); });
           editor.querySelector(".profile-field-add").onclick = () => {
             const value = input.value.trim();
             if (!value) return;
