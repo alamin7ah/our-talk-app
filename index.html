@@ -1232,6 +1232,11 @@
           window.__duoPendingNativeMessageAction = null;
           if (pending.type === "reply") handler(pending.peerUid, pending.replyText, pending.groupId);
           else handler(pending.peerUid, pending.msgId, pending.groupId);
+          const pendingCall = window.__duoPendingNativeCallAction;
+          if (pendingCall && typeof window.DuoNativeCallAction === "function") {
+            window.__duoPendingNativeCallAction = null;
+            window.DuoNativeCallAction(pendingCall.actionName, pendingCall.callId);
+          }
         }, 350);
         if (typeof window.DuoTalkSavePendingFcmToken === "function") {
           window.DuoTalkSavePendingFcmToken();
@@ -1670,6 +1675,10 @@
       };
 
       window.DuoNativeCallAction = function (actionName, callId) {
+        if (!core.currentUserId) {
+          window.__duoPendingNativeCallAction = { actionName, callId };
+          return;
+        }
         if (actionName === "answer") {
           if (incomingCallData) {
             acceptIncomingCall();
