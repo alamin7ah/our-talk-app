@@ -490,7 +490,7 @@
   <section id="searchUserOverlay" class="sub-overlay hidden">
     <div class="sub-topbar">
       <button type="button" class="soft-circle-btn" id="closeSearchOverlayBtn">←</button>
-      <input type="text" id="searchUserIdInput" class="search-pill-input" placeholder="Search User ID to chat or follow..." />
+      <input type="text" id="searchUserIdInput" class="search-pill-input" placeholder="Search Name or User ID to chat or follow..." />
     </div>
     <div id="searchUsersResults" class="sub-body"></div>
   </section>
@@ -5452,7 +5452,7 @@
           snap.forEach((doc) => {
             const d = doc.data() || {};
             const uid = core.sanitizeId(d.userId || doc.id);
-            const displayName = String(d.name || d.displayName || d.fullName || uid).trim().toLocaleLowerCase();
+            const displayName = String(d.name || d.displayName || d.fullName || uid).trim().toLocaleLowerCase().replace(/\s+/g, " ");
             const matchesUserId = uid.toLocaleLowerCase().includes(rawQuery);
             const matchesName = displayName.includes(rawQuery);
             if (uid && uid !== core.currentUserId && (matchesUserId || matchesName)) {
