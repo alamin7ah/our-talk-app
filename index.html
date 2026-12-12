@@ -3337,7 +3337,8 @@
         visible.forEach((m) => {
           if (m.kind === "call_log") {
             const callRow = document.createElement("div");
-            callRow.className = "messenger-call-log-pill";
+            const callIsMine = core.sanitizeId(m.senderId) === core.currentUserId;
+            callRow.className = "messenger-call-log-pill " + (callIsMine ? "mine" : "theirs");
             const isVideo = (m.callMode || "").toLowerCase().includes("video");
             const isMissed = m.callStatus === "missed";
             const peerId = core.sanitizeId(m.senderId) === core.currentUserId ? core.sanitizeId(m.receiverId) : core.sanitizeId(m.senderId);
@@ -4661,12 +4662,52 @@
       }
       if ($("csClearHistoryBtn")) {
         $("csClearHistoryBtn").addEventListener("click", () => {
-          const rk = core.getRoomKey(core.currentUserId, core.activePeerId);
-          saveLocalMessages(rk, []);
-          renderInboxMessages(rk);
-          renderChatListUI();
-          $("chatSettingsScreen").classList.add("hidden");
-          core.showToast("Chat history cleared");
+          const peerId = core.sanitizeId(core.activePeerId);
+          const rk = core.getRoomKey(core.currentUserId, peerId);
+          if (!rk || !peerId) return;
+          document.getElementById("duoClearHistoryDialog")?.remove();
+          const dialog = document.createElement("div");
+          dialog.id = "duoClearHistoryDialog";
+          dialog.className = "duo-action-backdrop";
+          dialog.innerHTML = '<div class="duo-action-card" role="dialog" aria-modal="true"><div class="duo-action-icon"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/></svg></div><h3>Clear chat history?</h3><p>This will remove all messages from this chat on your account. The other person will still have their messages.</p><div class="duo-action-buttons"><button type="button" class="duo-action-no">Cancel</button><button type="button" class="duo-action-yes">Clear History</button></div></div>';
+          document.body.appendChild(dialog);
+          dialog.querySelector(".duo-action-no").onclick = () => dialog.remove();
+          dialog.querySelector(".duo-action-yes").onclick = async () => {
+            const confirmBtn = dialog.querySelector(".duo-action-yes");
+            confirmBtn.disabled = true;
+            confirmBtn.textContent = "Clearing...";
+            try {
+              const uid = core.currentUserId;
+              const roomMessages = core.messagesCache.get(rk) || [];
+              const hiddenMessages = roomMessages.map(m => ({
+                ...m,
+                deletedFor: Array.from(new Set([...(Array.isArray(m.deletedFor) ? m.deletedFor : []), uid]))
+              }));
+              if (db) {
+                const snap = await db.collection("messages").where("roomKey", "==", rk).get();
+                const docs = snap.docs.filter(doc => {
+                  const data = doc.data() || {};
+                  return !Array.isArray(data.deletedFor) || !data.deletedFor.includes(uid);
+                });
+                for (let start = 0; start < docs.length; start += 450) {
+                  const batch = db.batch();
+                  docs.slice(start, start + 450).forEach(doc => batch.update(doc.ref, { deletedFor: firebase.firestore.FieldValue.arrayUnion(uid) }));
+                  await batch.commit();
+                }
+              }
+              saveLocalMessages(rk, hiddenMessages);
+              renderInboxMessages(rk);
+              renderChatListUI();
+              dialog.remove();
+              $("chatSettingsScreen").classList.add("hidden");
+              core.showToast("Chat history cleared");
+            } catch (error) {
+              console.error("Clear chat history failed:", error);
+              confirmBtn.disabled = false;
+              confirmBtn.textContent = "Try Again";
+              core.showToast("Could not clear chat history. Please try again.");
+            }
+          };
         });
       }
 
