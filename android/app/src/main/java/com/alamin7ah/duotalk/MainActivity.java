@@ -68,6 +68,7 @@ public class MainActivity extends BridgeActivity {
     private static final int MSG_NOTIFICATION_ID = 9002;
     private static final int MISSED_CALL_NOTIFICATION_ID = 9003;
     private PermissionRequest pendingWebPermissionRequest;
+    private boolean pendingVoicePermissionCallback = false;
     private boolean callActionReceiverRegistered = false;
     private Ringtone callRingtone;
     private ToneGenerator outgoingRingback;
@@ -450,14 +451,33 @@ public class MainActivity extends BridgeActivity {
     public void requestVoicePermissionIfNeeded() {
         runOnUiThread(() -> {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-                    != PackageManager.PERMISSION_GRANTED && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    == PackageManager.PERMISSION_GRANTED) {
+                notifyVoicePermissionResult(true);
+                return;
+            }
+            pendingVoicePermissionCallback = true;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 ActivityCompat.requestPermissions(
                         this,
                         new String[]{Manifest.permission.RECORD_AUDIO},
                         REQ_VOICE_PERM
                 );
+            } else {
+                pendingVoicePermissionCallback = false;
+                notifyVoicePermissionResult(true);
             }
         });
+    }
+
+    private void notifyVoicePermissionResult(boolean granted) {
+        if (!pendingVoicePermissionCallback) return;
+        pendingVoicePermissionCallback = false;
+        if (this.bridge != null && this.bridge.getWebView() != null) {
+            this.bridge.getWebView().evaluateJavascript(
+                    "window.DuoNativeVoicePermissionResult && window.DuoNativeVoicePermissionResult(" + granted + ");",
+                    null
+            );
+        }
     }
 
     @JavascriptInterface
@@ -1026,6 +1046,11 @@ public class MainActivity extends BridgeActivity {
         if (requestCode == REQ_PROFILE_PHOTO) {
             if (hasProfilePhotoPermission()) launchProfileGallery();
             else notifyProfilePhotoError();
+            return;
+        }
+        if (requestCode == REQ_VOICE_PERM && pendingVoicePermissionCallback) {
+            notifyVoicePermissionResult(ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                    == PackageManager.PERMISSION_GRANTED);
             return;
         }
         if ((requestCode == REQ_VOICE_PERM || requestCode == REQ_CALL_PERM) && pendingWebPermissionRequest != null) {
