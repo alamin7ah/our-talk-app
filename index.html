@@ -1418,50 +1418,48 @@
         if (field) field.addEventListener("input", () => loginError(""));
       });
 
+      let duoClaimPromise = null;
+      async function ensureDuoClaim(user, userId) {
+        if (!user || !userId) throw new Error("Account identity is missing");
+        if (duoClaimPromise) return duoClaimPromise;
+        duoClaimPromise = (async () => {
+          const idToken = await user.getIdToken(true);
+          const response = await fetch("https://duotalk-notifications.alamin-7ah.workers.dev/auth/claim", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idToken },
+            body: JSON.stringify({ userId })
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || !data.customToken) throw new Error(data.error || "Could not secure account session");
+          await auth.signInWithCustomToken(data.customToken);
+          return true;
+        })();
+        try { return await duoClaimPromise; }
+        finally { duoClaimPromise = null; }
+      }
+
       if ($("loginBtn")) {
         $("loginBtn").addEventListener("click", async () => {
           loginError("");
           const rawId = ($("loginUserInput") && $("loginUserInput").value || "").trim();
           const pw = ($("loginPassInput") && $("loginPassInput").value) || "";
-          if (!rawId) return loginError("Wrong UserID");
+          if (!rawId) return loginError("Enter User ID or Email");
           if (!pw || pw.length < 6) return loginError("Wrong Password");
-
-          if (!auth || !db) {
-            const fallbackId = sanitizeId(rawId.split("@")[0] || "alamin_7ah");
-            return openHomeWithUser({ userId: fallbackId, name: fallbackId });
-          }
-
+          if (!auth || !db) return loginError("Authentication service unavailable");
           try {
-            let email = rawId.toLowerCase();
-            let resolvedId = sanitizeId(rawId.split("@")[0] || "alamin_7ah");
-            if (!email.includes("@")) {
-              const cleanId = sanitizeId(rawId);
-              if (!cleanId) return loginError("Invalid User ID");
-              const snap = await db.collection("users").doc(cleanId).get();
-              if (!snap.exists || !snap.data().email) {
-                return loginError("Wrong UserID");
-              }
-              email = snap.data().email.toLowerCase();
-              resolvedId = cleanId;
+            const response = await fetch("https://duotalk-notifications.alamin-7ah.workers.dev/auth/login", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ identifier: rawId, password: pw })
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || !data.customToken) {
+              if (response.status === 401) return loginError("Wrong User ID or Password");
+              throw new Error(data.error || "Login service unavailable");
             }
-            const cred = await auth.signInWithEmailAndPassword(email, pw);
-            await db.collection("users").doc(resolvedId).set({
-              online: true,
-              lastSeenAt: Date.now()
-            }, { merge: true }).catch(() => {});
-            let profile = { userId: resolvedId, name: resolvedId };
-            const q = await db.collection("users").where("uid", "==", cred.user.uid).limit(1).get();
-            if (!q.empty) profile = q.docs[0].data();
-            openHomeWithUser(profile);
+            await auth.signInWithCustomToken(data.customToken);
           } catch (err) {
-            const code = err && err.code;
-            if (code === "auth/user-not-found" || code === "auth/invalid-email" || code === "auth/user-disabled") {
-              loginError("Wrong UserID");
-            } else if (code === "auth/wrong-password" || code === "auth/invalid-credential" || code === "auth/invalid-login-credentials") {
-              loginError("Wrong Password");
-            } else {
-              window.DuoCore.showToast((err && err.message) || "Login failed");
-            }
+            window.DuoCore.showToast((err && err.message) || "Login failed");
           }
         });
       }
@@ -1511,7 +1509,7 @@
               createdAt: now
             };
             await db.collection("users").doc(userId).set(profile);
-            openHomeWithUser(profile);
+            await ensureDuoClaim(cred.user, userId);
           } catch (err) {
             window.DuoCore.showToast((err && err.message) || "Registration failed");
           }
@@ -1540,13 +1538,23 @@
       if (auth && db) {
         auth.onAuthStateChanged(async (user) => {
           if (!user) return showAuthView();
-          const fallbackId = sanitizeId((user.email || "").split("@")[0] || "alamin_7ah");
-          let profile = { userId: fallbackId, name: "Alamin Ahmed" };
           try {
             const q = await db.collection("users").where("uid", "==", user.uid).limit(1).get();
-            if (!q.empty) profile = q.docs[0].data();
-          } catch {}
-          openHomeWithUser(profile);
+            if (q.empty) return showAuthView();
+            const profile = q.docs[0].data() || {};
+            const userId = sanitizeId(profile.userId || q.docs[0].id);
+            if (!userId) return showAuthView();
+            const tokenResult = await user.getIdTokenResult();
+            if (tokenResult.claims.userId !== userId) {
+              await ensureDuoClaim(user, userId);
+              return;
+            }
+            openHomeWithUser(profile);
+          } catch (err) {
+            console.error("DuoTalk account session verification failed:", err);
+            window.DuoCore.showToast("Could not verify account session. Please try again.");
+            showAuthView();
+          }
         });
       }
     })();
