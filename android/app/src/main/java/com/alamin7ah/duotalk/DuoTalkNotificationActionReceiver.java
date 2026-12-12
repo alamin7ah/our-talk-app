@@ -20,7 +20,7 @@ public class DuoTalkNotificationActionReceiver extends BroadcastReceiver {
     public static final String EXTRA_PEER_UID = "peerUid";
     public static final String EXTRA_GROUP_ID = "groupId";
     private static final String TAG = "DuoTalkCallAction";
-    private static final String API_KEY = "AIzaSyAQEKQRnBsBWdaQ72dy0o325mMgfwbO8t4";
+    private static final String API_KEY = "AIzaSyAQEKQRnBsBWdaQ72dy0o325mMGdfO8t4";
     private static final String PROJECT_ID = "duo-talks";
     private static final String WORKER_NOTIFY = "https://duotalk-notifications.alamin-7ah.workers.dev/notify";
 
