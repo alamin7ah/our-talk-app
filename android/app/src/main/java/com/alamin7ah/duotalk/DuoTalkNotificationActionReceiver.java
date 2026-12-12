@@ -21,14 +21,20 @@ public class DuoTalkNotificationActionReceiver extends BroadcastReceiver {
             String activeId = context.getSharedPreferences("duotalk_call_state", Context.MODE_PRIVATE)
                     .getString("active_call_id", "");
             if (callId == null || callId.isEmpty() || !callId.equals(activeId)) return;
-            context.getSharedPreferences("duotalk_call_state", Context.MODE_PRIVATE)
-                    .edit().remove("active_call_id").apply();
-            Intent openCall = new Intent(context, MainActivity.class);
-            openCall.setAction("com.alamin7ah.duotalk.ACTION_CALL_ANSWER".equals(action)
-                    ? "com.alamin7ah.duotalk.PUSH_ANSWER" : "com.alamin7ah.duotalk.PUSH_DECLINE");
-            openCall.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            openCall.putExtra("callId", callId);
-            context.startActivity(openCall);
+            if ("com.alamin7ah.duotalk.ACTION_CALL_DECLINE".equals(action)) {
+                Intent decline = new Intent(action);
+                decline.setPackage(context.getPackageName());
+                decline.putExtra("callId", callId);
+                context.sendBroadcast(decline);
+            } else {
+                context.getSharedPreferences("duotalk_call_state", Context.MODE_PRIVATE)
+                        .edit().remove("active_call_id").apply();
+                Intent openCall = new Intent(context, MainActivity.class);
+                openCall.setAction("com.alamin7ah.duotalk.PUSH_ANSWER");
+                openCall.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                openCall.putExtra("callId", callId);
+                context.startActivity(openCall);
+            }
             return;
         }
         CharSequence reply = RemoteInput.getResultsFromIntent(intent) == null
