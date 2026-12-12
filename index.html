@@ -3890,7 +3890,6 @@
       if ($("startVoiceBtn")) {
         $("startVoiceBtn").addEventListener("click", async () => {
           const requestId = ++voiceStartRequestId;
-          core.requestSystemVoiceIfNotAllowed();
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
           if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !AudioCtx) {
             core.showToast("Voice recording not supported");
