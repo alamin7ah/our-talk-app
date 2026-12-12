@@ -1591,6 +1591,7 @@
       let pcmSampleRate = 16000;
       let isVoiceRecording = false;
       let isVoicePaused = false;
+      let voiceStartRequestId = 0;
       let voiceSeconds = 0;
       let voiceTimer = null;
 
@@ -2512,6 +2513,17 @@
         pcmAudioCtx = null;
       }
 
+      function cancelVoiceRecordingForRoomSwitch() {
+        voiceStartRequestId += 1;
+        clearInterval(voiceTimer);
+        isVoiceRecording = false;
+        isVoicePaused = false;
+        pcmSamples = [];
+        stopPcmMicrophoneCapture();
+        $("messengerVoiceBar")?.classList.add("hidden");
+        $("inboxComposerBar")?.classList.remove("hidden");
+      }
+
       function playVoiceMessage(msg, waveEl, playBtn) {
         const src = msg.audioData || msg.audioBlobUrl;
         if (!src || typeof src !== "string") {
@@ -3172,6 +3184,7 @@
       }
 
       function openInboxRoom(peerId, peerName) {
+        cancelVoiceRecordingForRoomSwitch();
         activeGroupId = ""; activeGroupData = null;
         const composer = $("inboxComposerBar"), voiceBar = $("messengerVoiceBar");
         if (composer) composer.classList.remove("hidden");
@@ -3876,6 +3889,7 @@
 
       if ($("startVoiceBtn")) {
         $("startVoiceBtn").addEventListener("click", async () => {
+          const requestId = ++voiceStartRequestId;
           core.requestSystemVoiceIfNotAllowed();
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
           if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !AudioCtx) {
@@ -3883,7 +3897,12 @@
             return;
           }
           try {
-            pcmStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            if (requestId !== voiceStartRequestId) {
+              stream.getTracks().forEach((track) => track.stop());
+              return;
+            }
+            pcmStream = stream;
             pcmAudioCtx = new AudioCtx();
             pcmSampleRate = pcmAudioCtx.sampleRate || 16000;
             pcmSource = pcmAudioCtx.createMediaStreamSource(pcmStream);
@@ -3915,6 +3934,7 @@
               $("voiceTimerLabel").textContent = `${Math.floor(voiceSeconds / 60)}:${String(voiceSeconds % 60).padStart(2, "0")}`;
             }, 1000);
           } catch (err) {
+            if (requestId !== voiceStartRequestId) return;
             console.warn("Mic capture error:", err);
             stopPcmMicrophoneCapture();
             core.showToast("Microphone permission required");
@@ -3924,6 +3944,7 @@
 
       if ($("voiceDiscardBtn")) {
         $("voiceDiscardBtn").addEventListener("click", () => {
+          voiceStartRequestId += 1;
           clearInterval(voiceTimer);
           isVoiceRecording = false;
           isVoicePaused = false;
@@ -3945,6 +3966,7 @@
 
       if ($("voiceSendBtn")) {
         $("voiceSendBtn").addEventListener("click", async () => {
+          voiceStartRequestId += 1;
           const rawTimer = $("voiceTimerLabel").textContent || "0:00";
           const durLabel = rawTimer === "0:00" ? "0:01" : rawTimer;
           clearInterval(voiceTimer);
@@ -4183,6 +4205,7 @@
         } catch (err) { console.warn("Groups load failed", err); box.innerHTML = '<p class="panel-muted">Could not load groups.</p>'; }
       }
       async function openGroupRoom(groupId) {
+        cancelVoiceRecordingForRoomSwitch();
         if (!db || !core.currentUserId) return;
         try {
           const snap = await db.collection("groups").doc(groupId).get();
