@@ -4592,21 +4592,26 @@
         }
 
         if (db && typeof RTCPeerConnection !== "undefined") {
-          const pc = attachPeerConnectionListeners(activeCallRecordId);
+          const callRef = db.collection("callSessions").doc(activeCallRecordId);
           try {
-            const offer = await pc.createOffer();
-            await pc.setLocalDescription(offer);
-            await db.collection("callSessions").doc(activeCallRecordId).set({
+            // Create the participant-owned parent document before ICE candidates are emitted.
+            await callRef.set({
               callId: activeCallRecordId,
               callerId: core.currentUserId,
               callerName: getUserDisplayName(core.currentUserId),
               receiverId: cleanPeer,
               receiverName: name,
               mode: activeCallMode,
-              status: "ringing",
-              offer: { type: offer.type, sdp: offer.sdp },
+              status: "preparing",
               createdAt: Date.now()
             });
+            const pc = attachPeerConnectionListeners(activeCallRecordId);
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            await callRef.set({
+              status: "ringing",
+              offer: { type: offer.type, sdp: offer.sdp }
+            }, { merge: true });
             sendDuoPush("call", activeCallRecordId);
             listenToCallSession(activeCallRecordId);
             callNativeBridge("startOutgoingRingback", []);
