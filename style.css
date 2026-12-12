@@ -1663,3 +1663,80 @@ input, textarea, select, .input-2101-box {
 .ep-cam-badge svg { width: 16px; height: 16px; }
 .public-profile-edit-btn { display: grid; place-items: center; }
 .public-profile-edit-btn svg { width: 17px; height: 17px; }
+
+
+/* DuoTalk v1.2.9 account dialogs and searchable profile editor */
+.switch-account-btn {
+  width: 100%; min-height: 46px; margin-top: 10px; border: 1.5px solid var(--border-soft);
+  border-radius: 999px; background: var(--surface); color: var(--text-main);
+  display: flex; align-items: center; justify-content: center; gap: 9px;
+  font-size: 14.5px; font-weight: 750; cursor: pointer;
+}
+.switch-account-btn svg { flex: 0 0 auto; color: #0b74ff; }
+.duo-action-backdrop {
+  position: fixed; inset: 0; z-index: 15000; padding: 20px; display: flex;
+  align-items: center; justify-content: center; background: rgba(2,8,20,.68);
+  backdrop-filter: blur(5px);
+}
+.duo-action-card {
+  width: min(100%, 390px); max-height: min(82dvh, 620px); overflow-y: auto;
+  padding: 23px 20px 20px; border: 1px solid var(--border-soft); border-radius: 24px;
+  background: var(--surface); color: var(--text-main); box-shadow: 0 22px 70px rgba(0,0,0,.32);
+}
+.duo-action-icon { width: 54px; height: 54px; margin: 0 auto 12px; display: grid; place-items: center; border-radius: 18px; background: var(--surface-soft); color: #0b74ff; }
+.duo-action-card h3 { text-align: center; font-size: 19px; font-weight: 850; }
+.duo-action-card > p { margin: 8px 0 20px; text-align: center; color: var(--text-muted); font-size: 13.5px; line-height: 1.5; }
+.duo-action-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.duo-action-buttons button, .duo-switch-password button { min-height: 44px; border: 0; border-radius: 13px; font-weight: 800; cursor: pointer; }
+.duo-action-no { background: var(--surface-soft); color: var(--text-main); }
+.duo-action-yes, .duo-switch-password button { background: #0b74ff; color: #fff; }
+.duo-switch-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.duo-switch-head h3 { text-align: left; }
+.duo-switch-close { width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--surface-soft); color: var(--text-main); font-size: 22px; }
+.duo-switch-list { display: flex; flex-direction: column; gap: 8px; }
+.duo-switch-account { width: 100%; display: flex; align-items: center; gap: 11px; padding: 11px; border: 1px solid var(--border-soft); border-radius: 15px; background: var(--surface-soft); color: var(--text-main); text-align: left; }
+.duo-switch-avatar { width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center; border-radius: 50%; background: #0b74ff; color: #fff; font-weight: 850; }
+.duo-switch-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.duo-switch-meta strong { font-size: 14px; }
+.duo-switch-meta small { overflow-wrap: anywhere; color: var(--text-muted); font-size: 11px; }
+.duo-switch-note, .duo-switch-empty { margin: 13px 0 0; color: var(--text-muted); font-size: 12px; text-align: center; }
+.duo-switch-password { margin-top: 13px; padding: 13px; border-radius: 15px; background: var(--surface-soft); display: flex; flex-direction: column; gap: 9px; }
+.duo-switch-password label { font-size: 12px; font-weight: 750; color: var(--text-main); }
+.duo-switch-password input { height: 44px; padding: 0 12px; border: 1px solid var(--border-soft); border-radius: 11px; background: var(--surface); color: var(--text-main); font: inherit; }
+.duo-switch-error { min-height: 14px; color: #ef4444; font-size: 11px; }
+.profile-field-page {
+  position: fixed; inset: 0; z-index: 14000; display: flex; flex-direction: column;
+  background: var(--bg-top); color: var(--text-main);
+}
+.profile-field-page-head {
+  min-height: calc(58px + env(safe-area-inset-top, 0px)); padding: calc(8px + env(safe-area-inset-top, 0px)) 14px 8px;
+  display: flex; align-items: center; gap: 10px; background: var(--surface); border-bottom: 1px solid var(--border-soft);
+}
+.profile-field-page-head > strong { flex: 1; font-size: 16px; }
+.profile-field-back, .profile-field-top-save { border: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; }
+.profile-field-back { width: 38px; height: 38px; border-radius: 50%; background: var(--surface-soft); color: var(--text-main); }
+.profile-field-top-save { min-height: 38px; padding: 0 13px; border-radius: 12px; background: #0b74ff; color: #fff; font-size: 13px; font-weight: 800; }
+.profile-field-top-save:disabled { opacity: .6; }
+.profile-field-page-content { padding: 18px 16px; overflow-y: auto; }
+.profile-field-search-label { display: block; margin-bottom: 10px; color: var(--text-muted); font-size: 13px; font-weight: 750; }
+.profile-field-search-wrap { display: flex; align-items: center; gap: 8px; }
+.profile-field-search-wrap input { min-width: 0; flex: 1; height: 50px; padding: 0 14px; border: 1px solid var(--border-soft); border-radius: 14px; outline: none; background: var(--surface); color: var(--text-main); font: inherit; }
+.profile-field-add { width: 48px; height: 48px; flex: 0 0 48px; border: 0; border-radius: 14px; display: grid; place-items: center; background: #0b74ff; color: #fff; }
+.profile-field-suggestions { display: flex; flex-direction: column; gap: 7px; margin-top: 13px; }
+.profile-suggestion-row { width: 100%; min-height: 46px; padding: 9px 12px; border: 1px solid var(--border-soft); border-radius: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--surface); color: var(--text-main); text-align: left; font: inherit; font-size: 13.5px; cursor: pointer; }
+.profile-suggestion-row svg { flex: 0 0 auto; color: #0b74ff; }
+.profile-suggestion-custom { border-style: dashed; border-color: #0b74ff; }
+.profile-suggestion-empty { padding: 16px 4px; color: var(--text-muted); font-size: 13px; }
+.profile-birthday-selects { display: grid; grid-template-columns: .8fr 1.5fr 1fr; gap: 9px; }
+.profile-birthday-selects select { min-width: 0; height: 52px; padding: 0 10px; border: 1px solid var(--border-soft); border-radius: 13px; background: var(--surface); color: var(--text-main); font: inherit; font-size: 14px; }
+.profile-stat-label { gap: 6px; }
+.public-profile-stats button { display: inline-flex; align-items: center; gap: 7px; }
+.public-profile-stats button strong { flex: 0 0 auto; margin-right: 1px; }
+body.dark-mode .prof-stat-col .profile-stat-label,
+body.dark-mode .prof-stat-col .profile-stat-label svg,
+body.dark-mode .public-profile-stats .profile-stat-label,
+body.dark-mode .public-profile-stats .profile-stat-label svg { color: #ffffff; stroke: #ffffff; }
+body.dark-mode .settings-menu-row .smenu-texts strong { color: #ffffff; }
+body.dark-mode .settings-menu-row .smenu-ico { color: #ffffff; }
+body.dark-mode .settings-menu-row .smenu-ico svg { stroke: #ffffff; }
+body.dark-mode .prof-stat-col strong { color: #ffffff; }
