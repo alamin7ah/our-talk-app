@@ -1262,7 +1262,8 @@
         }
         if ($("settingsUserName")) $("settingsUserName").textContent = fullName;
         const settingsVerifiedTick = $("settingsVerifiedTick");
-        if (settingsVerifiedTick) settingsVerifiedTick.classList.toggle("hidden", !["alamin_7ah", "priya_moni62"].includes(String(uid || "").toLowerCase()));
+        const verifiedProfileIds = [uid, profile && profile.username, profile && profile.handle, profile && profile.userName, profile && profile.userId].map(value => String(value || "").trim().replace(/^@/, "").toLowerCase());
+        if (settingsVerifiedTick) settingsVerifiedTick.classList.toggle("hidden", !verifiedProfileIds.some(value => ["alamin_7ah", "priya_moni62"].includes(value)));
         if ($("settingsUserHandle")) $("settingsUserHandle").textContent = `@${uid}`;
 
         if (typeof window.DuoSyncHome === "function") {
@@ -2065,7 +2066,11 @@
 
       const DUOTALK_VERIFIED_IDS = new Set(["alamin_7ah", "priya_moni62"]);
       function isDuoTalkVerified(uid) {
-        return DUOTALK_VERIFIED_IDS.has(String(core.sanitizeId(uid) || "").toLowerCase());
+        const clean = String(core.sanitizeId(uid) || "").trim().replace(/^@/, "").toLowerCase();
+        if (DUOTALK_VERIFIED_IDS.has(clean)) return true;
+        const user = core.usersCache.get(core.sanitizeId(uid)) || {};
+        const aliases = [user.username, user.handle, user.userName, user.userId, user.uid];
+        return aliases.some(value => DUOTALK_VERIFIED_IDS.has(String(value || "").trim().replace(/^@/, "").toLowerCase()));
       }
       function renderVerifiedTickHtml(uid) {
         return isDuoTalkVerified(uid)
