@@ -244,7 +244,9 @@ export default {
 
       const senderName = kind === "message"
         ? readString(fields.senderName) || "New Message"
-        : readString(fields.callerName) || "Incoming Call";
+        : kind === "call_end"
+          ? readString(sender.fields && sender.fields.name) || "Contact"
+          : readString(fields.callerName) || "Incoming Call";
       const avatar = readString(sender && sender.fields && sender.fields.photoURL);
       const avatarUrl = avatar.startsWith("https://")
         ? avatar
