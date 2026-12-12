@@ -2329,6 +2329,7 @@
         const name = getUserDisplayName(peerId);
         if ($("csPeerAv")) $("csPeerAv").innerHTML = renderAvatarHtml(peerId, name);
         if ($("csPeerName")) $("csPeerName").textContent = name;
+        syncVerifiedTick("csPeerVerifiedTick", peerId);
         if ($("csPeerHandle")) {
           $("csPeerHandle").textContent = `@${peerId}`;
         }
@@ -4402,6 +4403,7 @@
         const name = getUserDisplayName(cleanPeer);
         if ($("csPeerAv")) $("csPeerAv").innerHTML = renderAvatarHtml(cleanPeer, name);
         if ($("csPeerName")) $("csPeerName").textContent = name;
+        syncVerifiedTick("csPeerVerifiedTick", cleanPeer);
         if ($("csPeerHandle")) {
           $("csPeerHandle").textContent = `@${cleanPeer}`;
         }
