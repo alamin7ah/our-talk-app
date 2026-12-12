@@ -1727,9 +1727,17 @@ input, textarea, select, .input-2101-box {
 .profile-suggestion-row svg { flex: 0 0 auto; color: #0b74ff; }
 .profile-suggestion-custom { border-style: dashed; border-color: #0b74ff; }
 .profile-suggestion-empty { padding: 16px 4px; color: var(--text-muted); font-size: 13px; }
-.profile-birthday-selects { display: grid; grid-template-columns: .72fr 1.35fr .9fr; gap: 3px; width: 100%; max-width: 260px; }
-.profile-birthday-selects select { min-width: 0; width: 100%; height: 30px; min-height: 30px; padding: 0 3px; border: 1px solid var(--border-soft); border-radius: 7px; background: var(--surface); color: var(--text-main); font: inherit; font-size: 10.5px; line-height: 1; }
-.profile-birthday-selects select option { font-size: 10.5px; }
+.profile-birthday-selects { display: grid; grid-template-columns: .72fr 1.35fr .9fr; gap: 5px; width: 100%; max-width: 310px; position: relative; overflow: visible; z-index: 4; }
+.profile-dob-control { position: relative; min-width: 0; }
+.profile-dob-trigger { min-width: 0; width: 100%; height: 38px; padding: 0 9px; border: 1px solid var(--border-soft); border-radius: 9px; display: flex; align-items: center; justify-content: space-between; gap: 5px; background: var(--surface); color: var(--text-main); font: inherit; font-size: 12px; cursor: pointer; }
+.profile-dob-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-dob-chevron { width: 7px; height: 7px; flex: 0 0 7px; border-right: 1.7px solid currentColor; border-bottom: 1.7px solid currentColor; transform: rotate(45deg) translateY(-2px); opacity: .75; }
+.profile-dob-menu { position: absolute; top: calc(100% + 5px); left: 0; z-index: 10020; width: max(100%, 88px); max-width: min(170px, 72vw); max-height: 210px; overflow-y: auto; overscroll-behavior: contain; padding: 5px; border: 1px solid var(--border-soft); border-radius: 10px; background: var(--surface); box-shadow: 0 8px 26px rgba(0,0,0,.24); }
+.profile-dob-control:nth-child(2) .profile-dob-menu { width: 145px; }
+.profile-dob-control:nth-child(3) .profile-dob-menu { width: 96px; }
+.profile-dob-option { display: block; width: 100%; min-height: 34px; padding: 7px 9px; border: 0; border-radius: 7px; background: transparent; color: var(--text-main); text-align: left; font: inherit; font-size: 13px; cursor: pointer; }
+.profile-dob-option.selected { background: rgba(11,116,255,.15); color: #0b74ff; font-weight: 800; }
+.profile-dob-value { display: none !important; }
 .profile-stat-label { gap: 6px; }
 .public-profile-stats button { display: inline-flex; align-items: center; gap: 7px; }
 .public-profile-stats button strong { flex: 0 0 auto; margin-right: 1px; }
