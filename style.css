@@ -1632,3 +1632,34 @@ input, textarea, select, .input-2101-box {
   .cs-toggle-item, .cs-row-btn { gap: 9px; padding-left: 12px; padding-right: 12px; }
   .cs-row-label { font-size: 14px; }
 }
+
+
+/* v1.2.8: consistent vector icons for settings and profile actions */
+.smenu-ico svg,
+.premium-crown svg,
+.logout-pill-btn svg,
+.ep-label svg,
+.ep-cam-badge svg,
+.ep-change-photo-pill svg,
+.ep-save-gradient-btn svg,
+.public-profile-info-icon svg,
+.public-profile-edit-btn svg,
+.profile-message-icon svg,
+.profile-stat-label svg {
+  display: block;
+  flex: 0 0 auto;
+}
+.logout-pill-btn,
+.ep-change-photo-pill,
+.ep-save-gradient-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.ep-label { display: inline-flex; align-items: center; gap: 7px; }
+.profile-stat-label { display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; }
+.prof-stat-col { gap: 3px; }
+.ep-cam-badge svg { width: 16px; height: 16px; }
+.public-profile-edit-btn { display: grid; place-items: center; }
+.public-profile-edit-btn svg { width: 17px; height: 17px; }
