@@ -36,6 +36,18 @@ service cloud.firestore {
          request.resource.data.roomKey == request.resource.data.receiverId + '__' + myUserId()) &&
         notBlockedByEither(myUserId(), request.resource.data.receiverId);
     }
+    function validCallLog() {
+      return hasDuoIdentity() &&
+        request.resource.data.kind == 'call_log' &&
+        request.resource.data.senderId is string &&
+        request.resource.data.receiverId is string &&
+        request.resource.data.senderId != request.resource.data.receiverId &&
+        (request.resource.data.senderId == myUserId() ||
+         request.resource.data.receiverId == myUserId()) &&
+        (request.resource.data.roomKey == request.resource.data.senderId + '__' + request.resource.data.receiverId ||
+         request.resource.data.roomKey == request.resource.data.receiverId + '__' + request.resource.data.senderId);
+    }
+
     function validGroupMessage() {
       return hasDuoIdentity() &&
         request.resource.data.senderId == myUserId() &&
@@ -68,7 +80,7 @@ service cloud.firestore {
         resource.data.receiverId == myUserId() ||
         (resource.data.isGroup == true && isGroupMember(resource.data.groupId))
       );
-      allow create: if validDirectMessage() || validGroupMessage();
+      allow create: if validDirectMessage() || validGroupMessage() || validCallLog();
       allow update: if hasDuoIdentity() && (
         resource.data.senderId == myUserId() ||
         resource.data.receiverId == myUserId() ||
