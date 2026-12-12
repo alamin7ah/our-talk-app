@@ -450,12 +450,12 @@ public class MainActivity extends BridgeActivity {
     @JavascriptInterface
     public void requestVoicePermissionIfNeeded() {
         runOnUiThread(() -> {
+            pendingVoicePermissionCallback = true;
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
                     == PackageManager.PERMISSION_GRANTED) {
                 notifyVoicePermissionResult(true);
                 return;
             }
-            pendingVoicePermissionCallback = true;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 ActivityCompat.requestPermissions(
                         this,
