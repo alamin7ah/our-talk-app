@@ -1642,7 +1642,21 @@
           if (incomingCallData) {
             declineIncomingCall();
           } else if (callId && db) {
-            db.collection("callSessions").doc(callId).set({ status: "declined", endedAt: Date.now() }, { merge: true }).catch(() => {});
+            db.collection("callSessions").doc(callId).get().then(async (snap) => {
+              if (!snap.exists) return;
+              const callDoc = snap.data() || {};
+              if (core.sanitizeId(callDoc.receiverId) !== core.currentUserId) return;
+              await db.collection("callSessions").doc(callId).set({ status: "declined", endedAt: Date.now() }, { merge: true });
+              await sendDuoPush("call_cancel", callId);
+              await recordCallLogEntry({
+                callId,
+                callerId: callDoc.callerId,
+                receiverId: callDoc.receiverId,
+                mode: callDoc.mode || "Audio Call",
+                status: "missed",
+                durationSec: 0
+              });
+            }).catch((err) => console.warn("Call decline action failed:", err));
             clearNativeCallNotification();
           }
         } else if (actionName === "redial" && callId) {
@@ -4758,6 +4772,7 @@
             status: "declined",
             endedAt: Date.now()
           }, { merge: true }).catch(() => {});
+          await sendDuoPush("call_cancel", callDoc.callId);
         }
         await recordCallLogEntry({
           callId: callDoc.callId,
