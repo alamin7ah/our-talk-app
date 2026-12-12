@@ -78,7 +78,9 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
                 Bitmap avatar = downloadAvatar(avatarUrl);
                 if (avatar == null) return;
                 if ("call".equals(type)) showCall(title, body, callId, avatar);
-                else if ("call_cancel".equals(type)) showMissedCall(title, body, senderUid, callId, avatar);
+                else if ("call_cancel".equals(type) && !(isAppForeground() && isScreenInteractive() && !isDeviceLocked())) {
+                    showMissedCall(title, body, senderUid, callId, avatar);
+                }
                 else if ("message".equals(type)) showMessage(title, body, messageId, senderUid, groupId, avatar);
             }).start();
         }
