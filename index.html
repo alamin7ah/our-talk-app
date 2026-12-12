@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#f5faff" id="metaThemeColor" />
-  <meta name="app-version" content="1.2.8" />
+  <meta name="app-version" content="1.2.9" />
   <title>Duo Talk</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -366,13 +366,14 @@
           <span class="smenu-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 11v5m0-8h.01"/></svg></span>
           <div class="smenu-texts">
             <strong>About Duo Talk</strong>
-            <small>Version 1.2.8 • Chat, Voice &amp; Video Call</small>
+            <small>Version 1.2.9 • Chat, Voice &amp; Video Call</small>
           </div>
           <span class="cs-chevron">›</span>
         </button>
       </div>
 
       <button type="button" class="logout-pill-btn" id="logoutAppBtn"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span>Log Out</span></button>
+      <button type="button" class="switch-account-btn" id="switchAccountBtn"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M21 3l-7 7M8 7H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg><span>Switch Account</span></button>
     </main>
 
     <nav class="home-bottom-nav" aria-label="Main navigation">
@@ -1539,14 +1540,83 @@
         });
       });
 
-      if ($("logoutAppBtn")) {
-        $("logoutAppBtn").addEventListener("click", async () => {
-          clearInterval(presenceHeartbeatTimer);
-          await setMyPresence(false);
-          if (auth) await auth.signOut().catch(() => {});
-          showAuthView();
-        });
+      function readSavedAccounts() {
+        try { return JSON.parse(localStorage.getItem("duotalk_saved_accounts") || "[]").slice(0, 3); }
+        catch { return []; }
       }
+      function rememberSignedInAccount(user, profile, userId) {
+        if (!user || !user.email || !userId) return;
+        const list = readSavedAccounts().filter(item => item.uid !== user.uid);
+        list.unshift({ uid: user.uid, email: user.email, userId, name: profile.name || user.displayName || userId, photoURL: profile.photoURL || user.photoURL || "" });
+        localStorage.setItem("duotalk_saved_accounts", JSON.stringify(list.slice(0, 3)));
+      }
+      function showAccountDialog(mode) {
+        document.getElementById("duoAccountDialog")?.remove();
+        const dialog = document.createElement("div");
+        dialog.id = "duoAccountDialog";
+        dialog.className = "duo-action-backdrop";
+        if (mode === "logout") {
+          dialog.innerHTML = '<div class="duo-action-card" role="dialog" aria-modal="true"><div class="duo-action-icon"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 17l5-5-5-5M15 12H3M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg></div><h3>Log out?</h3><p>Are you sure you want to log out of this account?</p><div class="duo-action-buttons"><button type="button" class="duo-action-no">No</button><button type="button" class="duo-action-yes">Yes, Log Out</button></div></div>';
+          dialog.querySelector(".duo-action-no").onclick = () => dialog.remove();
+          dialog.querySelector(".duo-action-yes").onclick = async () => {
+            dialog.querySelector(".duo-action-yes").disabled = true;
+            clearInterval(presenceHeartbeatTimer);
+            await setMyPresence(false);
+            if (auth) await auth.signOut().catch(() => {});
+            dialog.remove();
+            showAuthView();
+          };
+        } else {
+          const accounts = readSavedAccounts();
+          dialog.innerHTML = '<div class="duo-action-card duo-switch-card" role="dialog" aria-modal="true"><div class="duo-switch-head"><h3>Switch Account</h3><button type="button" class="duo-switch-close" aria-label="Close">×</button></div><div class="duo-switch-list"></div><p class="duo-switch-note">Up to 3 accounts can be saved on this device.</p></div>';
+          const list = dialog.querySelector(".duo-switch-list");
+          if (!accounts.length) list.innerHTML = '<div class="duo-switch-empty">No saved accounts yet. Accounts you sign in to will appear here.</div>';
+          accounts.forEach(account => {
+            const row = document.createElement("button");
+            row.type = "button";
+            row.className = "duo-switch-account";
+            row.innerHTML = '<span class="duo-switch-avatar"></span><span class="duo-switch-meta"><strong></strong><small></small></span><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>';
+            row.querySelector(".duo-switch-avatar").textContent = (account.name || account.userId || "?").slice(0,1).toUpperCase();
+            row.querySelector("strong").textContent = account.name || account.userId;
+            row.querySelector("small").textContent = "@" + account.userId + " · " + account.email;
+            row.onclick = () => {
+              if (auth && auth.currentUser && auth.currentUser.uid === account.uid) {
+                dialog.remove();
+                core.showToast("This account is already active");
+                return;
+              }
+              const old = dialog.querySelector(".duo-switch-password");
+              old?.remove();
+              const form = document.createElement("form");
+              form.className = "duo-switch-password";
+              form.innerHTML = '<label>Enter password for ' + String(account.email).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])) + '</label><input type="password" autocomplete="current-password" placeholder="Account password" required><button type="submit">Continue</button><small class="duo-switch-error"></small>';
+              list.after(form);
+              form.onsubmit = async event => {
+                event.preventDefault();
+                const button = form.querySelector("button");
+                const error = form.querySelector(".duo-switch-error");
+                button.disabled = true;
+                error.textContent = "";
+                try {
+                  await auth.signInWithEmailAndPassword(account.email, form.querySelector("input").value);
+                  dialog.remove();
+                } catch (err) {
+                  error.textContent = err && err.code === "auth/wrong-password" ? "Incorrect password. Try again." : (err.message || "Could not switch account.");
+                  button.disabled = false;
+                }
+              };
+              form.querySelector("input").focus();
+            };
+            list.appendChild(row);
+          });
+          dialog.querySelector(".duo-switch-close").onclick = () => dialog.remove();
+        }
+        dialog.addEventListener("click", event => { if (event.target === dialog) dialog.remove(); });
+        document.body.appendChild(dialog);
+      }
+
+      if ($("logoutAppBtn")) $("logoutAppBtn").addEventListener("click", () => showAccountDialog("logout"));
+      if ($("switchAccountBtn")) $("switchAccountBtn").addEventListener("click", () => showAccountDialog("switch"));
 
       if (auth && db) {
         auth.onAuthStateChanged(async (user) => {
@@ -1557,6 +1627,7 @@
             const profile = q.docs[0].data() || {};
             const userId = sanitizeId(profile.userId || q.docs[0].id);
             if (!userId) return showAuthView();
+            rememberSignedInAccount(user, profile, userId);
             const tokenResult = await user.getIdTokenResult();
             if (tokenResult.claims.userId !== userId) {
               await ensureDuoClaim(user, userId);
@@ -2468,29 +2539,102 @@
       }
 
       function openPublicProfileFieldEditor(fieldKey) {
-        const field = publicProfileFields.find((item) => item.key === fieldKey);
+        const field = publicProfileFields.find(item => item.key === fieldKey);
         if (!field) return;
         const me = core.usersCache.get(core.currentUserId) || {};
-        const modal = document.createElement("div");
-        modal.className = "profile-field-edit-backdrop";
-        modal.innerHTML = '<div class="profile-field-edit-card" role="dialog" aria-modal="true">' +
-          '<strong>Edit ' + field.label + '</strong>' +
-          '<textarea maxlength="500" rows="3" aria-label="Edit ' + field.label + '"></textarea>' +
-          '<div class="profile-field-edit-actions"><button type="button" class="profile-field-cancel">' + duoIcon("info", 16) + ' Cancel</button><button type="button" class="profile-field-save">' + duoIcon("save", 16) + ' Save</button></div></div>';
-        document.body.appendChild(modal);
-        const input = modal.querySelector("textarea");
-        input.value = String(me[fieldKey] || "");
-        modal.querySelector(".profile-field-cancel").addEventListener("click", () => modal.remove());
-        modal.addEventListener("click", (event) => { if (event.target === modal) modal.remove(); });
-        modal.querySelector(".profile-field-save").addEventListener("click", async () => {
-          const value = input.value.trim();
-          const saveButton = modal.querySelector(".profile-field-save");
-          saveButton.disabled = true;
+        const editor = document.createElement("section");
+        editor.className = "profile-field-page";
+        editor.setAttribute("role", "dialog");
+        editor.setAttribute("aria-modal", "true");
+        const saved = String(me[fieldKey] || "");
+        const suggestionSets = {
+          relationshipStatus: ["Single","In a relationship","Engaged","Married","It's complicated","Separated","Widowed"],
+          gender: ["Male","Female","Other","Prefer not to say"],
+          country: ["Bangladesh","India","Pakistan","Nepal","Bhutan","Sri Lanka","United States","United Kingdom","Canada","Australia","Saudi Arabia","United Arab Emirates","Malaysia","Singapore","Japan","South Korea","China","Turkey"],
+          languages: ["Bangla","English","Hindi","Urdu","Arabic","Spanish","French","Japanese","Korean","Chinese","Tamil","Telugu"],
+          hobbies: ["Reading","Travel","Photography","Music","Movies","Gaming","Cooking","Sports","Technology","Writing","Fitness","Gardening"],
+          location: ["Lakshmipur, Chattogram, Bangladesh","Dhaka, Dhaka, Bangladesh","Chattogram, Chattogram, Bangladesh","Cumilla, Chattogram, Bangladesh","Noakhali, Chattogram, Bangladesh","Feni, Chattogram, Bangladesh","Sylhet, Sylhet, Bangladesh","Rajshahi, Rajshahi, Bangladesh","Khulna, Khulna, Bangladesh","Barishal, Barishal, Bangladesh","Rangpur, Rangpur, Bangladesh","Mymensingh, Mymensingh, Bangladesh"],
+          hometown: ["Lakshmipur, Chattogram, Bangladesh","Dhaka, Dhaka, Bangladesh","Chattogram, Chattogram, Bangladesh","Cumilla, Chattogram, Bangladesh","Noakhali, Chattogram, Bangladesh","Feni, Chattogram, Bangladesh","Sylhet, Sylhet, Bangladesh","Rajshahi, Rajshahi, Bangladesh","Khulna, Khulna, Bangladesh","Barishal, Barishal, Bangladesh","Rangpur, Rangpur, Bangladesh","Mymensingh, Mymensingh, Bangladesh"]
+        };
+        const customKey = "duotalk_profile_suggestions_" + fieldKey;
+        let customSuggestions = [];
+        try { customSuggestions = JSON.parse(localStorage.getItem(customKey) || "[]"); } catch {}
+        const suggestions = [...new Set([...(suggestionSets[fieldKey] || []), ...customSuggestions])];
+        const isBirthday = fieldKey === "dob";
+        const isLongText = fieldKey === "bio" || fieldKey === "aboutMe";
+        editor.innerHTML = '<header class="profile-field-page-head"><button type="button" class="profile-field-back" aria-label="Back">' + duoIcon("back",18) + '</button><strong>Edit ' + field.label + '</strong><button type="button" class="profile-field-top-save">' + duoIcon("save",17) + '<span>Save</span></button></header><div class="profile-field-page-content"><label class="profile-field-search-label">' + (isBirthday ? "Select date of birth" : "Search " + field.label) + '</label>' + (isBirthday ? '<div class="profile-birthday-selects"><select id="profileDobDay" aria-label="Date"></select><select id="profileDobMonth" aria-label="Month"></select><select id="profileDobYear" aria-label="Year"></select></div>' : '<div class="profile-field-search-wrap"><input id="profileFieldSearch" type="search" autocomplete="off" placeholder="Type to search or add ' + field.label.toLowerCase() + '"><button type="button" class="profile-field-add" aria-label="Add typed value">' + duoIcon("plus",20) + '</button></div><div class="profile-field-suggestions" id="profileFieldSuggestions"></div>') + '</div>';
+        document.body.appendChild(editor);
+        const closeEditor = () => editor.remove();
+        editor.querySelector(".profile-field-back").onclick = closeEditor;
+        editor.addEventListener("click", event => { if (event.target === editor) closeEditor(); });
+        let chosenValue = saved;
+        if (isBirthday) {
+          const day = editor.querySelector("#profileDobDay");
+          const month = editor.querySelector("#profileDobMonth");
+          const year = editor.querySelector("#profileDobYear");
+          const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+          const parsed = new Date(saved);
+          let d = !isNaN(parsed) ? parsed.getDate() : 1;
+          let m = !isNaN(parsed) ? parsed.getMonth() : 0;
+          let y = !isNaN(parsed) ? parsed.getFullYear() : 2000;
+          if (/^\d{4}-\d{2}-\d{2}$/.test(saved)) { const bits = saved.split("-").map(Number); y=bits[0];m=bits[1]-1;d=bits[2]; }
+          day.innerHTML = Array.from({length:31},(_,i)=>'<option value="'+(i+1)+'">'+(i+1)+'</option>').join("");
+          month.innerHTML = months.map((v,i)=>'<option value="'+i+'">'+v+'</option>').join("");
+          const thisYear = new Date().getFullYear();
+          year.innerHTML = Array.from({length:thisYear-1899},(_,i)=>{const v=thisYear-i;return '<option value="'+v+'">'+v+'</option>';}).join("");
+          day.value=String(d);month.value=String(m);year.value=String(y);
+        } else {
+          const input = editor.querySelector("#profileFieldSearch");
+          const results = editor.querySelector("#profileFieldSuggestions");
+          const esc = value => String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+          const renderSuggestions = () => {
+            const query = input.value.trim().toLowerCase();
+            const matches = suggestions.filter(value => !query || value.toLowerCase().includes(query)).slice(0,12);
+            results.innerHTML = matches.map(value => '<button type="button" class="profile-suggestion-row" data-value="'+esc(value)+'"><span>'+esc(value)+'</span>'+duoIcon("plus",17)+'</button>').join("");
+            if (query && !matches.some(value => value.toLowerCase() === query)) {
+              results.innerHTML += '<button type="button" class="profile-suggestion-row profile-suggestion-custom" data-value="'+esc(input.value.trim())+'"><span>Add "'+esc(input.value.trim())+'"</span>'+duoIcon("plus",18)+'</button>';
+            }
+            if (!matches.length && !query) results.innerHTML = '<div class="profile-suggestion-empty">Start typing to see suggestions.</div>';
+          };
+          const choose = value => { chosenValue = value; input.value = value; };
+          results.addEventListener("click", event => {
+            const row = event.target.closest("[data-value]");
+            if (!row) return;
+            choose(row.dataset.value);
+          });
+          input.addEventListener("input", () => { chosenValue = input.value.trim(); renderSuggestions(); });
+          editor.querySelector(".profile-field-add").onclick = () => {
+            const value = input.value.trim();
+            if (!value) return;
+            chosenValue = value;
+            if (!customSuggestions.some(item => item.toLowerCase() === value.toLowerCase())) {
+              customSuggestions.unshift(value);
+              localStorage.setItem(customKey, JSON.stringify(customSuggestions.slice(0,40)));
+            }
+            input.value = value;
+            renderSuggestions();
+          };
+          input.value = saved;
+          renderSuggestions();
+          input.focus();
+        }
+        editor.querySelector(".profile-field-top-save").onclick = async () => {
+          let value = chosenValue;
+          if (isBirthday) {
+            const day = Number(editor.querySelector("#profileDobDay").value);
+            const month = Number(editor.querySelector("#profileDobMonth").value);
+            const year = Number(editor.querySelector("#profileDobYear").value);
+            const date = new Date(year, month, day);
+            if (date.getMonth() !== month) return core.showToast("Select a valid date");
+            value = day + " " + ["January","February","March","April","May","June","July","August","September","October","November","December"][month] + " " + year;
+          } else if (isLongText) value = editor.querySelector("#profileFieldSearch").value.trim();
+          else value = editor.querySelector("#profileFieldSearch").value.trim() || chosenValue;
+          const button = editor.querySelector(".profile-field-top-save");
+          button.disabled = true;
           await savePublicProfileValue(fieldKey, value);
-          saveButton.disabled = false;
-          modal.remove();
-        });
-        input.focus();
+          button.disabled = false;
+          closeEditor();
+        };
       }
 
       function savePublicProfileImage(fieldKey, dataUrl) {
