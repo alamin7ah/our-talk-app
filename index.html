@@ -2576,7 +2576,7 @@
         const suggestions = [...new Set([...(suggestionSets[fieldKey] || []), ...((fieldKey === "location" || fieldKey === "hometown") ? dhakaSubAreas : []), ...customSuggestions])];
         const isBirthday = fieldKey === "dob";
         const isLongText = fieldKey === "bio" || fieldKey === "aboutMe";
-        editor.innerHTML = '<header class="profile-field-page-head"><button type="button" class="profile-field-back" aria-label="Back">' + duoIcon("back",18) + '</button><strong>Edit ' + field.label + '</strong><button type="button" class="profile-field-top-save">' + duoIcon("save",17) + '<span>Save</span></button></header><div class="profile-field-page-content"><label class="profile-field-search-label">' + (isBirthday ? "Select date of birth" : "Search " + field.label) + '</label>' + (isBirthday ? '<div class="profile-birthday-selects"><select id="profileDobDay" aria-label="Date"></select><select id="profileDobMonth" aria-label="Month"></select><select id="profileDobYear" aria-label="Year"></select></div>' : '<div class="profile-field-search-wrap"><input id="profileFieldSearch" type="search" autocomplete="off" placeholder="Type to search or add ' + field.label.toLowerCase() + '"><button type="button" class="profile-field-add" aria-label="Add typed value">' + duoIcon("plus",20) + '</button></div><div class="profile-field-suggestions" id="profileFieldSuggestions"></div>') + '</div>';
+        editor.innerHTML = '<header class="profile-field-page-head"><button type="button" class="profile-field-back" aria-label="Back">' + duoIcon("back",18) + '</button><strong>Edit ' + field.label + '</strong><button type="button" class="profile-field-top-save">' + duoIcon("save",17) + '<span>Save</span></button></header><div class="profile-field-page-content"><label class="profile-field-search-label">' + (isBirthday ? "Select date of birth" : "Search " + field.label) + '</label>' + (isBirthday ? '<div class="profile-birthday-selects"><div class="profile-dob-control" data-dob-type="day"><button type="button" class="profile-dob-trigger" aria-label="Date" aria-expanded="false"><span class="profile-dob-label">1</span><span class="profile-dob-chevron"></span></button><div class="profile-dob-menu hidden" role="listbox" aria-label="Choose date"></div></div><div class="profile-dob-control" data-dob-type="month"><button type="button" class="profile-dob-trigger" aria-label="Month" aria-expanded="false"><span class="profile-dob-label">January</span><span class="profile-dob-chevron"></span></button><div class="profile-dob-menu hidden" role="listbox" aria-label="Choose month"></div></div><div class="profile-dob-control" data-dob-type="year"><button type="button" class="profile-dob-trigger" aria-label="Year" aria-expanded="false"><span class="profile-dob-label">2000</span><span class="profile-dob-chevron"></span></button><div class="profile-dob-menu hidden" role="listbox" aria-label="Choose year"></div></div><select id="profileDobDay" class="profile-dob-value" aria-hidden="true" tabindex="-1"></select><select id="profileDobMonth" class="profile-dob-value" aria-hidden="true" tabindex="-1"></select><select id="profileDobYear" class="profile-dob-value" aria-hidden="true" tabindex="-1"></select></div>' : '<div class="profile-field-search-wrap"><input id="profileFieldSearch" type="search" autocomplete="off" placeholder="Type to search or add ' + field.label.toLowerCase() + '"><button type="button" class="profile-field-add" aria-label="Add typed value">' + duoIcon("plus",20) + '</button></div><div class="profile-field-suggestions" id="profileFieldSuggestions"></div>') + '</div>';
         document.body.appendChild(editor);
         const closeEditor = () => editor.remove();
         editor.querySelector(".profile-field-back").onclick = closeEditor;
@@ -2597,6 +2597,58 @@
           const thisYear = new Date().getFullYear();
           year.innerHTML = Array.from({length:thisYear-1899},(_,i)=>{const v=thisYear-i;return '<option value="'+v+'">'+v+'</option>';}).join("");
           day.value=String(d);month.value=String(m);year.value=String(y);
+          const dobControls = Array.from(editor.querySelectorAll(".profile-dob-control"));
+          const dobOptions = {
+            day: Array.from({length:31},(_,i)=>({value:String(i+1),label:String(i+1)})),
+            month: months.map((label,i)=>({value:String(i),label})),
+            year: Array.from({length:thisYear-1899},(_,i)=>{const v=thisYear-i;return {value:String(v),label:String(v)};})
+          };
+          const closeDobMenus = () => dobControls.forEach(control => {
+            control.querySelector(".profile-dob-menu").classList.add("hidden");
+            control.querySelector(".profile-dob-trigger").setAttribute("aria-expanded","false");
+          });
+          const syncDobLabels = () => {
+            dobControls.forEach(control => {
+              const type = control.dataset.dobType;
+              const select = type === "day" ? day : type === "month" ? month : year;
+              const option = select.options[select.selectedIndex];
+              control.querySelector(".profile-dob-label").textContent = option ? option.textContent : "";
+              control.querySelectorAll(".profile-dob-option").forEach(button => {
+                const selected = button.dataset.value === select.value;
+                button.classList.toggle("selected", selected);
+                button.setAttribute("aria-selected", selected ? "true" : "false");
+              });
+            });
+          };
+          dobControls.forEach(control => {
+            const type = control.dataset.dobType;
+            const select = type === "day" ? day : type === "month" ? month : year;
+            const menu = control.querySelector(".profile-dob-menu");
+            menu.innerHTML = dobOptions[type].map(option =>
+              '<button type="button" class="profile-dob-option" role="option" data-value="'+option.value+'" aria-selected="false">'+option.label+'</button>'
+            ).join("");
+            control.querySelector(".profile-dob-trigger").addEventListener("click", () => {
+              const shouldOpen = menu.classList.contains("hidden");
+              closeDobMenus();
+              if (shouldOpen) {
+                menu.classList.remove("hidden");
+                control.querySelector(".profile-dob-trigger").setAttribute("aria-expanded","true");
+                const selected = menu.querySelector('[data-value="'+select.value+'"]');
+                if (selected) selected.scrollIntoView({block:"nearest"});
+              }
+            });
+            menu.addEventListener("click", event => {
+              const option = event.target.closest(".profile-dob-option");
+              if (!option) return;
+              select.value = option.dataset.value;
+              syncDobLabels();
+              closeDobMenus();
+            });
+          });
+          editor.addEventListener("click", event => {
+            if (!event.target.closest(".profile-dob-control")) closeDobMenus();
+          });
+          syncDobLabels();
         } else {
           const input = editor.querySelector("#profileFieldSearch");
           const results = editor.querySelector("#profileFieldSuggestions");
