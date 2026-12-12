@@ -174,11 +174,19 @@ export default {
       const eventDoc = await firestoreGet(accessToken, `${collection}/${encodeURIComponent(documentId)}`);
       if (!eventDoc) return Response.json({ error: "Event not found" }, { status: 404, headers: cors });
       const fields = eventDoc.fields || {};
-      const senderUserId = readString(fields.senderId || fields.callerId);
-      const receiverUid = readString(fields.receiverId);
+      const authenticatedProfile = await firestoreQueryOne(accessToken, "users", "uid", callerUid);
+      const authenticatedUserId = readString(authenticatedProfile && authenticatedProfile.fields && authenticatedProfile.fields.userId);
+      const eventCallerId = readString(fields.callerId);
+      const eventReceiverId = readString(fields.receiverId);
       const isGroupMessage = kind === "message" && fields.isGroup && fields.isGroup.booleanValue === true;
       const groupId = readString(fields.groupId);
-      if (!senderUserId || (!isGroupMessage && (!receiverUid || receiverUid === senderUserId)) || (isGroupMessage && !groupId)) {
+      const senderUserId = kind === "message" ? readString(fields.senderId) : authenticatedUserId;
+      const receiverUid = kind === "message"
+        ? readString(fields.receiverId)
+        : (authenticatedUserId === eventCallerId ? eventReceiverId : eventCallerId);
+      if (!authenticatedUserId || !senderUserId ||
+          (!isGroupMessage && (!receiverUid || receiverUid === senderUserId)) ||
+          (isGroupMessage && !groupId)) {
         return Response.json({ error: "Not authorized for this notification" }, { status: 403, headers: cors });
       }
       const sender = await firestoreGet(accessToken, `users/${encodeURIComponent(senderUserId)}`);
@@ -214,14 +222,14 @@ export default {
         return Response.json({ sent, skipped }, { headers: cors });
       }
 
-      if (kind === "call" && readString(fields.status) !== "ringing") {
-        return Response.json({ sent: 0, reason: "Call is no longer ringing" }, { headers: cors });
+      if (kind === "call" && (readString(fields.status) !== "ringing" || authenticatedUserId !== eventCallerId)) {
+        return Response.json({ sent: 0, reason: "Call is no longer ringing or caller identity is invalid" }, { headers: cors });
       }
-      if (kind === "call_cancel" && (!["ended", "missed"].includes(readString(fields.status)) || senderUserId !== callerUid || !!fields.answeredAt)) {
+      if (kind === "call_cancel" && (!["ended", "missed"].includes(readString(fields.status)) || authenticatedUserId !== eventCallerId || !!fields.answeredAt)) {
         return Response.json({ sent: 0, reason: "Call cancellation is not authorized or call is still active" }, { status: 403, headers: cors });
       }
 
-      if (kind === "call_end" && (readString(fields.status) !== "ended" || !fields.answeredAt || senderUserId !== callerUid)) {
+      if (kind === "call_end" && (readString(fields.status) !== "ended" || !fields.answeredAt || ![eventCallerId, eventReceiverId].includes(authenticatedUserId))) {
         return Response.json({ sent: 0, reason: "Call end notification is not authorized or call was not answered" }, { status: 403, headers: cors });
       }
 
