@@ -183,6 +183,19 @@ public class MainActivity extends BridgeActivity {
         handlePushAction(getIntent());
     }
 
+    @JavascriptInterface
+    public void storeCallCredentials(String userId, String refreshToken) {
+        getSharedPreferences("duotalk_call_auth", MODE_PRIVATE).edit()
+                .putString("user_id", userId == null ? "" : userId)
+                .putString("refresh_token", refreshToken == null ? "" : refreshToken)
+                .apply();
+    }
+
+    @JavascriptInterface
+    public void clearCallCredentials() {
+        getSharedPreferences("duotalk_call_auth", MODE_PRIVATE).edit().clear().apply();
+    }
+
     private void installDuoTalkJavascriptBridge() {
         if (this.bridge == null || this.bridge.getWebView() == null) {
             Log.e("DuoTalkFCM", "Capacitor WebView is not ready; JS bridge install skipped");
