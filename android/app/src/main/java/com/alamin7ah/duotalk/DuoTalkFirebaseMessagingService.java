@@ -57,7 +57,9 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
             cancelled.setPackage(getPackageName());
             sendBroadcast(cancelled);
             NotificationManagerCompat.from(this).cancel(CALL_ID);
-            showMissedCall(title, body, senderUid, callId, null);
+            if (!(isAppForeground() && isScreenInteractive() && !isDeviceLocked())) {
+                showMissedCall(title, body, senderUid, callId, null);
+            }
         } else if ("call_end".equals(type)) {
             Intent cancelled = new Intent(IncomingCallActivity.ACTION_CALL_CANCELLED);
             cancelled.setPackage(getPackageName());
