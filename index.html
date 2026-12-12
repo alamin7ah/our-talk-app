@@ -1615,6 +1615,7 @@
       let localCallStream = null;
       let remoteCallStream = null;
       const processedCandidateIds = new Set();
+      let unsubscribeIceCandidates = null;
 
       const RTC_CONFIG = {
         iceServers: [
@@ -3368,7 +3369,18 @@
             saveLocalMessages(rk, next);
           } catch (err) {
             console.warn("Firestore send warning:", err);
+            const rolledBack = (core.messagesCache.get(rk) || []).filter(item => item.id !== msgId);
+            saveLocalMessages(rk, rolledBack);
+            renderInboxMessages(rk);
+            renderChatListUI();
+            core.showToast("Message could not be sent. Check your connection and try again.");
           }
+        } else {
+          const rolledBack = (core.messagesCache.get(rk) || []).filter(item => item.id !== msgId);
+          saveLocalMessages(rk, rolledBack);
+          renderInboxMessages(rk);
+          renderChatListUI();
+          core.showToast("Messaging service is unavailable.");
         }
       }
 
@@ -4357,6 +4369,10 @@
           if (rtcPeerConnection) rtcPeerConnection.close();
         } catch {}
         rtcPeerConnection = null;
+        if (typeof unsubscribeIceCandidates === "function") {
+          try { unsubscribeIceCandidates(); } catch {}
+          unsubscribeIceCandidates = null;
+        }
         processedCandidateIds.clear();
         if ($("localCallVideo")) $("localCallVideo").srcObject = null;
         if ($("remoteCallVideo")) $("remoteCallVideo").srcObject = null;
@@ -4417,7 +4433,10 @@
           } catch {}
         };
 
-        db.collection("callSessions").doc(callDocId).collection("candidates").onSnapshot(async (snap) => {
+        if (typeof unsubscribeIceCandidates === "function") {
+          try { unsubscribeIceCandidates(); } catch {}
+        }
+        unsubscribeIceCandidates = db.collection("callSessions").doc(callDocId).collection("candidates").onSnapshot(async (snap) => {
           for (const ch of snap.docChanges()) {
             if (ch.type !== "added") continue;
             const cData = ch.doc.data() || {};
@@ -4550,7 +4569,12 @@
         $("callScreen").classList.remove("hidden");
         core.pushNavClose(() => endActiveCall(true, true));
 
-        await prepareLocalCallMedia(isVideo);
+        const outgoingStream = await prepareLocalCallMedia(isVideo);
+        if (!outgoingStream) {
+          core.showToast(isVideo ? "Camera and microphone permission are required for video calls." : "Microphone permission is required for audio calls.");
+          await endActiveCall(true, false);
+          return;
+        }
 
         if (db && typeof RTCPeerConnection !== "undefined") {
           const pc = attachPeerConnectionListeners(activeCallRecordId);
@@ -4580,7 +4604,14 @@
               await sendDuoPush("call_cancel", ringingCallId);
               if (!isCallEnding && activeCallRecordId === ringingCallId) endActiveCall(true, false);
             }, CALL_RING_TIMEOUT_MS);
-          } catch {}
+          } catch (err) {
+            console.error("Outgoing call setup failed:", err);
+            core.showToast("Could not start the call. Check your connection and permissions.");
+            await endActiveCall(true, false);
+          }
+        } else {
+          core.showToast("Calling is not supported on this device.");
+          await endActiveCall(true, false);
         }
 
       }
@@ -4624,7 +4655,14 @@
         $("callScreen").classList.remove("hidden");
         core.pushNavClose(() => endActiveCall(true, true));
 
-        await prepareLocalCallMedia(isVideo);
+        const incomingStream = await prepareLocalCallMedia(isVideo);
+        if (!incomingStream) {
+          core.showToast(isVideo ? "Camera and microphone permission are required to answer." : "Microphone permission is required to answer.");
+          await db.collection("callSessions").doc(callDoc.callId).set({ status: "declined", endedAt: Date.now() }, { merge: true }).catch(() => {});
+          await recordCallLogEntry({ callId: callDoc.callId, callerId: callDoc.callerId, receiverId: core.currentUserId, mode: callDoc.mode || "Audio Call", status: "missed", durationSec: 0 });
+          endActiveCall(true, false);
+          return;
+        }
 
         if (db && typeof RTCPeerConnection !== "undefined") {
           const pc = attachPeerConnectionListeners(callDoc.callId);
@@ -4644,7 +4682,18 @@
                 answeredAt: Date.now()
               }, { merge: true });
             }
-          } catch {}
+          } catch (err) {
+            console.error("Incoming call setup failed:", err);
+            core.showToast("Could not connect the call. Check your connection and permissions.");
+            await db.collection("callSessions").doc(callDoc.callId).set({ status: "ended", endedAt: Date.now() }, { merge: true }).catch(() => {});
+            await recordCallLogEntry({ callId: callDoc.callId, callerId: callDoc.callerId, receiverId: core.currentUserId, mode: callDoc.mode || "Audio Call", status: "missed", durationSec: 0 });
+            endActiveCall(true, false);
+            return;
+          }
+        } else {
+          core.showToast("Calling is not supported on this device.");
+          endActiveCall(true, false);
+          return;
         }
 
         listenToCallSession(callDoc.callId);
