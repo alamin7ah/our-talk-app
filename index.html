@@ -269,7 +269,7 @@
           <div class="prof-hero-meta">
             <div class="prof-name-row">
               <strong id="settingsUserName">Alamin Ahmed</strong>
-              <span class="prof-verified-tick">✔</span>
+              <span id="settingsVerifiedTick" class="duo-verified-tick hidden" aria-label="Verified account" title="Verified account"></span>
             </div>
             <div class="panel-muted" id="settingsUserHandle">@alamin_7ah</div>
             <span class="prof-online-pill" id="settingsPresencePill">● Online</span>
@@ -437,8 +437,10 @@
             <button type="button" class="public-profile-avatar-camera" id="publicProfileAvatarCameraBtn" title="Change profile photo" aria-label="Change profile photo"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h-4l-2 3H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></svg></button>
           </div>
           <div class="public-profile-name-block">
-            <h1 id="publicProfileDisplayName">Your Name</h1>
-            <div class="duo-owner-badge-wrap hidden" id="publicProfileOwnerBadge"><span class="duo-owner-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 19 5.5v5.7c0 4.5-2.9 8.1-7 10-4.1-1.9-7-5.5-7-10V5.5l7-2.7Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m8.7 11.8 2.1 2.1 4.6-4.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Owner</span></span></div>
+            <div class="public-profile-name-row">
+              <h1 id="publicProfileDisplayName">Your Name</h1>
+              <span id="publicProfileVerifiedTick" class="duo-verified-tick hidden" aria-label="Verified account" title="Verified account"></span>
+            </div>
             <div class="public-profile-username-row">
               <span id="publicProfileUserId">@username</span>
               <button type="button" id="copyPublicProfileUserIdBtn" class="public-profile-copy-btn" title="Copy User ID" aria-label="Copy User ID">
@@ -513,7 +515,7 @@
         </div>
 
         <div class="meta-2100-peer" id="openChatSettingsTrigger">
-          <div id="inboxPeerName">Ronj</div>
+          <div class="inbox-peer-name-row"><span id="inboxPeerName">Ronj</span><span id="inboxPeerVerifiedTick" class="duo-verified-tick hidden" aria-label="Verified account" title="Verified account"></span></div>
           <small id="inboxPeerSub">last seen 1:47 pm</small>
         </div>
 
@@ -651,7 +653,7 @@
       <div class="cs-card cs-peer-card">
         <div class="cs-peer-av" id="csPeerAv" title="Tap to view full photo">R</div>
         <div class="cs-peer-info">
-          <strong id="csPeerName">Ronj</strong>
+          <div class="cs-peer-name-row"><strong id="csPeerName">Ronj</strong><span id="csPeerVerifiedTick" class="duo-verified-tick hidden" aria-label="Verified account" title="Verified account"></span></div>
           <div class="cs-uid-copy-row">
             <span id="csPeerHandle" class="cs-uid-large">@roni_123</span>
             <button type="button" class="cs-copy-icon-btn" id="csCopyUidBtn" title="Copy User ID" aria-label="Copy User ID">
@@ -1258,6 +1260,7 @@
           }
         }
         if ($("settingsUserName")) $("settingsUserName").textContent = fullName;
+        syncVerifiedTick("settingsVerifiedTick", uid);
         if ($("settingsUserHandle")) $("settingsUserHandle").textContent = `@${uid}`;
 
         if (typeof window.DuoSyncHome === "function") {
@@ -2057,6 +2060,20 @@
         return u.name || clean;
       }
 
+      const DUOTALK_VERIFIED_IDS = new Set(["alamin_7ah", "priya_moni62"]);
+      function isDuoTalkVerified(uid) {
+        return DUOTALK_VERIFIED_IDS.has(String(core.sanitizeId(uid) || "").toLowerCase());
+      }
+      function renderVerifiedTickHtml(uid) {
+        return isDuoTalkVerified(uid)
+          ? '<span class="duo-verified-tick" aria-label="Verified account" title="Verified account"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="currentColor"/><path d="m5.4 10.2 3 3 6.2-6.4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'
+          : "";
+      }
+      function syncVerifiedTick(elementId, uid) {
+        const el = $(elementId);
+        if (el) el.classList.toggle("hidden", !isDuoTalkVerified(uid));
+      }
+
       function getUserPhotoURL(uid) {
         const clean = core.sanitizeId(uid);
         if (!clean) return "";
@@ -2224,6 +2241,7 @@
       function syncMyHeaderProfileUI() {
         const name = getUserDisplayName(core.currentUserId);
         if ($("settingsUserName")) $("settingsUserName").textContent = name;
+        syncVerifiedTick("settingsVerifiedTick", core.currentUserId);
         if ($("settingsUserHandle")) $("settingsUserHandle").textContent = `@${core.currentUserId}`;
         if ($("settingsAvatarCircle")) {
           $("settingsAvatarCircle").innerHTML = renderAvatarHtml(core.currentUserId, name);
@@ -2463,8 +2481,7 @@
         const initial = escapeProfileText((name || targetUid).slice(0, 1).toUpperCase());
 
         $("publicProfileDisplayName").textContent = name;
-        const ownerBadge = $("publicProfileOwnerBadge");
-        if (ownerBadge) ownerBadge.classList.toggle("hidden", !["alamin_7ah", "priya_moni62"].includes(String(targetUid || "").toLowerCase()));
+        syncVerifiedTick("publicProfileVerifiedTick", targetUid);
         $("publicProfileUserId").textContent = "@" + targetUid;
         const cameraButtons = page.querySelectorAll(".public-profile-cover-camera, .public-profile-avatar-camera");
         cameraButtons.forEach((button) => button.classList.toggle("hidden", !isOwnProfile));
@@ -3154,7 +3171,7 @@
             card.innerHTML = `
               <div class="chat-thread-av">${renderAvatarHtml(uid, label)}</div>
               <div class="chat-thread-info">
-                <strong>${label}</strong>
+                <strong class="chat-thread-name">${label}${renderVerifiedTickHtml(uid)}</strong>
                 <small>${tickHtml} ${preview}</small>
               </div>
               <span class="thread-status-tag ${online ? "online" : "offline"}">${presenceStr}</span>
@@ -3527,6 +3544,7 @@
         applyWallpaperAndBrightness(cleanPeer);
         if ($("inboxPeerAvatar")) $("inboxPeerAvatar").innerHTML = renderAvatarHtml(cleanPeer, displayName);
         if ($("inboxPeerName")) $("inboxPeerName").textContent = displayName;
+        syncVerifiedTick("inboxPeerVerifiedTick", cleanPeer);
         if ($("inboxPeerSub")) $("inboxPeerSub").textContent = core.formatPresenceText(known);
         if ($("inboxEmptySub")) $("inboxEmptySub").textContent = `Start a conversation with ${displayName}`;
 
