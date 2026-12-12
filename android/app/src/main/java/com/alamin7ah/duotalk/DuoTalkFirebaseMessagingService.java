@@ -163,12 +163,11 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
         answer.putExtra("callId", callId);
         PendingIntent answerPending = PendingIntent.getActivity(this, 9002, answer, flags);
 
-        Intent decline = new Intent(this, MainActivity.class);
-        decline.setAction("com.alamin7ah.duotalk.PUSH_DECLINE");
+        Intent decline = new Intent(this, DuoTalkNotificationActionReceiver.class);
+        decline.setAction("com.alamin7ah.duotalk.ACTION_CALL_DECLINE");
         decline.setData(Uri.parse("duotalk://call/decline/" + callId));
-        decline.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         decline.putExtra("callId", callId);
-        PendingIntent declinePending = PendingIntent.getActivity(this, 9003, decline, flags);
+        PendingIntent declinePending = PendingIntent.getBroadcast(this, 9003, decline, flags);
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CALL_CHANNEL)
                 .setSmallIcon(android.R.drawable.sym_call_incoming)
