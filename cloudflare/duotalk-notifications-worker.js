@@ -225,8 +225,14 @@ export default {
       if (kind === "call" && (readString(fields.status) !== "ringing" || authenticatedUserId !== eventCallerId)) {
         return Response.json({ sent: 0, reason: "Call is no longer ringing or caller identity is invalid" }, { headers: cors });
       }
-      if (kind === "call_cancel" && (!["ended", "missed"].includes(readString(fields.status)) || authenticatedUserId !== eventCallerId || !!fields.answeredAt)) {
-        return Response.json({ sent: 0, reason: "Call cancellation is not authorized or call is still active" }, { status: 403, headers: cors });
+      if (kind === "call_cancel") {
+        const callerCancelled = ["ended", "missed"].includes(readString(fields.status)) &&
+          authenticatedUserId === eventCallerId && !fields.answeredAt;
+        const receiverDeclined = readString(fields.status) === "declined" &&
+          authenticatedUserId === eventReceiverId && !fields.answeredAt;
+        if (!callerCancelled && !receiverDeclined) {
+          return Response.json({ sent: 0, reason: "Call cancellation is not authorized or call is still active" }, { status: 403, headers: cors });
+        }
       }
 
       if (kind === "call_end" && (readString(fields.status) !== "ended" || !fields.answeredAt || ![eventCallerId, eventReceiverId].includes(authenticatedUserId))) {
@@ -244,7 +250,7 @@ export default {
 
       const senderName = kind === "message"
         ? readString(fields.senderName) || "New Message"
-        : kind === "call_end"
+        : kind === "call_end" || (kind === "call_cancel" && authenticatedUserId === eventReceiverId)
           ? readString(sender.fields && sender.fields.name) || "Contact"
           : readString(fields.callerName) || "Incoming Call";
       const avatar = readString(sender && sender.fields && sender.fields.photoURL);
@@ -256,7 +262,7 @@ export default {
       const preview = kind === "call"
         ? "Incoming " + (readString(fields.mode) || "Audio Call")
         : kind === "call_cancel"
-          ? "Missed " + (readString(fields.mode) || "Audio Call")
+          ? (authenticatedUserId === eventReceiverId ? "Call declined" : "Missed " + (readString(fields.mode) || "Audio Call"))
           : kind === "call_end"
             ? "Call ended"
             : messagePreview(fields);
