@@ -147,8 +147,8 @@ public class IncomingCallActivity extends Activity {
     private void launchCallAction(String action) {
         NotificationManagerCompat.from(this).cancel(9001);
         if ("com.alamin7ah.duotalk.PUSH_DECLINE".equals(action)) {
-            Intent decline = new Intent("com.alamin7ah.duotalk.ACTION_CALL_DECLINE");
-            decline.setPackage(getPackageName());
+            Intent decline = new Intent(this, DuoTalkNotificationActionReceiver.class);
+            decline.setAction("com.alamin7ah.duotalk.ACTION_CALL_DECLINE");
             decline.putExtra("callId", callId);
             sendBroadcast(decline);
             finish();
