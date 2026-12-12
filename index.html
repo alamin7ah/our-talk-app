@@ -2476,7 +2476,7 @@
         modal.innerHTML = '<div class="profile-field-edit-card" role="dialog" aria-modal="true">' +
           '<strong>Edit ' + field.label + '</strong>' +
           '<textarea maxlength="500" rows="3" aria-label="Edit ' + field.label + '"></textarea>' +
-          '<div class="profile-field-edit-actions"><button type="button" class="profile-field-cancel">Cancel</button><button type="button" class="profile-field-save">Save</button></div></div>';
+          '<div class="profile-field-edit-actions"><button type="button" class="profile-field-cancel">' + duoIcon("info", 16) + ' Cancel</button><button type="button" class="profile-field-save">' + duoIcon("save", 16) + ' Save</button></div></div>';
         document.body.appendChild(modal);
         const input = modal.querySelector("textarea");
         input.value = String(me[fieldKey] || "");
