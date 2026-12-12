@@ -114,7 +114,9 @@ public class MainActivity extends BridgeActivity {
             }
 
             String activeId = context.getSharedPreferences("duotalk_call_state", MODE_PRIVATE).getString("active_call_id", "");
-            if (callId == null || callId.isEmpty() || !callId.equals(activeId)) return;
+            if (callId == null || callId.isEmpty()) return;
+            // Decline must work even when no active_call_id was stored by the FCM path.
+            if (!ACTION_CALL_DECLINE.equals(act) && !callId.equals(activeId)) return;
             context.getSharedPreferences("duotalk_call_state", MODE_PRIVATE).edit().remove("active_call_id").apply();
             NotificationManagerCompat.from(context).cancel(CALL_NOTIFICATION_ID);
             NotificationManagerCompat.from(context).cancel(MISSED_CALL_NOTIFICATION_ID);
