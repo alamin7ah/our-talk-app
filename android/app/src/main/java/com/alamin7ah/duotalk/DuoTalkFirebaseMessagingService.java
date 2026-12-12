@@ -50,6 +50,8 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
         String title = safe(data.get("senderName"), "New message");
         String body = safe(data.get("preview"), "New message");
         String senderUid = safe(data.get("senderId"), "");
+        boolean senderVerified = "alamin_7ah".equalsIgnoreCase(senderUid) || "priya_moni62".equalsIgnoreCase(senderUid);
+        if (senderVerified && !title.endsWith(" ✓")) title = title + " ✓";
         String avatarUrl = data.get("avatarUrl");
         String callId = safe(data.get("callId"), "");
         String messageId = safe(data.get("messageId"), "");
