@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#f5faff" id="metaThemeColor" />
-  <meta name="app-version" content="1.2.9" />
+  <meta name="app-version" content="1.3.0" />
   <title>Duo Talk</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -366,7 +366,7 @@
           <span class="smenu-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 11v5m0-8h.01"/></svg></span>
           <div class="smenu-texts">
             <strong>About Duo Talk</strong>
-            <small>Version 1.2.9 • Chat, Voice &amp; Video Call</small>
+            <small>Version 1.3.0 • Chat, Voice &amp; Video Call</small>
           </div>
           <span class="cs-chevron">›</span>
         </button>
@@ -2580,7 +2580,7 @@
         document.body.appendChild(editor);
         const closeEditor = () => editor.remove();
         editor.querySelector(".profile-field-back").onclick = closeEditor;
-        editor.addEventListener("click", event => { if (event.target === editor) closeEditor(); });
+        // Keep the profile editor open when tapping unused space; close only with Back or Save.
         let chosenValue = saved;
         if (isBirthday) {
           const day = editor.querySelector("#profileDobDay");
@@ -3669,6 +3669,12 @@
       if ($("listMenuCancelBtn")) {
         $("listMenuCancelBtn").addEventListener("click", () => $("listUserMenuModal").classList.add("hidden"));
       }
+      ["msgActionSheet", "listUserMenuModal"].forEach((id) => {
+        const popup = $(id);
+        if (popup) popup.addEventListener("click", (event) => {
+          if (event.target === popup) popup.classList.add("hidden");
+        });
+      });
       if ($("listMenuViewUserBtn")) {
         $("listMenuViewUserBtn").addEventListener("click", () => {
           const target = selectedListMenuUid;
@@ -4010,7 +4016,7 @@
           bodyEl.innerHTML = `<div class="panel-card"><strong>${duoIcon("message", 18)} Support</strong><p class="panel-muted" style="margin-top:6px;">Need help with User ID, chat, or calling? Contact Duo Talk Support.</p></div>`;
         } else {
           titleEl.textContent = "About Duo Talk";
-          bodyEl.innerHTML = `<div class="panel-card"><strong>${duoIcon("info", 18)} Duo Talk</strong><p class="panel-muted" style="margin-top:6px;">Version 1.2.9 • Chat, Voice Call &amp; Video Call</p></div>`;
+          bodyEl.innerHTML = `<div class="panel-card"><strong>${duoIcon("info", 18)} Duo Talk</strong><p class="panel-muted" style="margin-top:6px;">Version 1.3.0 • Chat, Voice Call &amp; Video Call</p></div>`;
         }
 
         $("settingsDetailPage").classList.remove("hidden");
