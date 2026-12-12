@@ -1615,6 +1615,7 @@
       let localCallStream = null;
       let remoteCallStream = null;
       const processedCandidateIds = new Set();
+      const pendingRemoteIceCandidates = [];
       let unsubscribeIceCandidates = null;
 
       const RTC_CONFIG = {
@@ -4374,6 +4375,7 @@
           unsubscribeIceCandidates = null;
         }
         processedCandidateIds.clear();
+        pendingRemoteIceCandidates.length = 0;
         if ($("localCallVideo")) $("localCallVideo").srcObject = null;
         if ($("remoteCallVideo")) $("remoteCallVideo").srcObject = null;
         if ($("remoteCallAudio")) $("remoteCallAudio").srcObject = null;
@@ -4394,6 +4396,15 @@
           return stream;
         } catch {
           return null;
+        }
+      }
+
+      async function flushPendingRemoteIceCandidates(pc) {
+        if (!pc || !pc.remoteDescription || !pendingRemoteIceCandidates.length) return;
+        const queued = pendingRemoteIceCandidates.splice(0);
+        for (const candidate of queued) {
+          try { await pc.addIceCandidate(new RTCIceCandidate(candidate)); }
+          catch (err) { console.warn("Queued ICE candidate could not be added:", err); }
         }
       }
 
@@ -4443,10 +4454,13 @@
             if (processedCandidateIds.has(ch.doc.id)) continue;
             if (core.sanitizeId(cData.from) === core.currentUserId) continue;
             processedCandidateIds.add(ch.doc.id);
-            if (cData.candidate && pc.remoteDescription) {
-              try {
-                await pc.addIceCandidate(new RTCIceCandidate(cData.candidate));
-              } catch {}
+            if (cData.candidate) {
+              if (pc.remoteDescription) {
+                try { await pc.addIceCandidate(new RTCIceCandidate(cData.candidate)); }
+                catch (err) { console.warn("Remote ICE candidate could not be added:", err); }
+              } else {
+                pendingRemoteIceCandidates.push(cData.candidate);
+              }
             }
           }
         });
@@ -4506,7 +4520,8 @@
             if (rtcPeerConnection && d.answer && !rtcPeerConnection.currentRemoteDescription) {
               try {
                 await rtcPeerConnection.setRemoteDescription(new RTCSessionDescription(d.answer));
-              } catch {}
+                await flushPendingRemoteIceCandidates(rtcPeerConnection);
+              } catch (err) { console.warn("Remote call answer could not be applied:", err); }
             }
             activateCallTimer();
           } else if (d.status === "declined" || d.status === "ended" || d.status === "missed") {
@@ -4669,6 +4684,7 @@
           try {
             if (callDoc.offer) {
               await pc.setRemoteDescription(new RTCSessionDescription(callDoc.offer));
+              await flushPendingRemoteIceCandidates(pc);
               const answer = await pc.createAnswer();
               await pc.setLocalDescription(answer);
               await db.collection("callSessions").doc(callDoc.callId).set({
