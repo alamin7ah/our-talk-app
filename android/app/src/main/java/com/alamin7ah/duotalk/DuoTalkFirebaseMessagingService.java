@@ -18,6 +18,9 @@ import android.os.PowerManager;
 import android.graphics.Color;
 import android.util.Log;
 import android.util.Base64;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import java.io.InputStream;
@@ -137,6 +140,14 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
         manager.createNotificationChannel(missed);
     }
 
+    private CharSequence verifiedTitle(String title) {
+        String value = title == null ? "Duo Talk" : title;
+        if (!value.endsWith(" ✓")) return value;
+        SpannableString styled = new SpannableString(value);
+        styled.setSpan(new ForegroundColorSpan(Color.rgb(34, 197, 94)), value.length() - 1, value.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return styled;
+    }
+
     private void showCall(String title, String body, String callId, Bitmap avatar) {
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
         Intent open = new Intent(this, IncomingCallActivity.class);
@@ -161,7 +172,7 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CALL_CHANNEL)
                 .setSmallIcon(android.R.drawable.sym_call_incoming)
-                .setContentTitle(title)
+                .setContentTitle(verifiedTitle(title))
                 .setContentText(body == null || body.trim().isEmpty() ? "Incoming Audio Call" : body)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(body == null || body.trim().isEmpty() ? "Incoming Audio Call" : body))
                 .setCategory(NotificationCompat.CATEGORY_CALL)
@@ -198,7 +209,7 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, MISSED_CALL_CHANNEL)
                 .setSmallIcon(android.R.drawable.sym_call_missed)
-                .setContentTitle(title)
+                .setContentTitle(verifiedTitle(title))
                 .setContentText(body)
                 .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -244,7 +255,7 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, MESSAGE_CHANNEL)
                 .setSmallIcon(android.R.drawable.sym_action_chat)
-                .setContentTitle(title)
+                .setContentTitle(verifiedTitle(title))
                 .setContentText(body)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
                 .setCategory(NotificationCompat.CATEGORY_MESSAGE)
