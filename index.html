@@ -1260,7 +1260,8 @@
           }
         }
         if ($("settingsUserName")) $("settingsUserName").textContent = fullName;
-        syncVerifiedTick("settingsVerifiedTick", uid);
+        const settingsVerifiedTick = $("settingsVerifiedTick");
+        if (settingsVerifiedTick) settingsVerifiedTick.classList.toggle("hidden", !["alamin_7ah", "priya_moni62"].includes(String(uid || "").toLowerCase()));
         if ($("settingsUserHandle")) $("settingsUserHandle").textContent = `@${uid}`;
 
         if (typeof window.DuoSyncHome === "function") {
