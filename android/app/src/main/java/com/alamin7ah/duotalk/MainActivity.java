@@ -814,26 +814,54 @@ public class MainActivity extends BridgeActivity {
 
     @JavascriptInterface
     public void pickChatPhotos(final int requestedMax) {
-        runOnUiThread(() -> {
-            final int maxItems = Math.max(1, Math.min(5, requestedMax));
-            try {
-                Intent pick;
-                if (Build.VERSION.SDK_INT >= 33) {
-                    pick = new Intent(MediaStore.ACTION_PICK_IMAGES);
-                    pick.setType("image/*");
-                    if (Build.VERSION.SDK_INT >= 34) {
-                        pick.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, maxItems);
-                    }
-                } else {
-                    pick = new Intent(Intent.ACTION_GET_CONTENT);
-                    pick.setType("image/*");
-                    pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-                }
-                startActivityForResult(pick, REQ_CHAT_PHOTOS);
-            } catch (Exception error) {
-                notifyChatPhotoError();
+        runOnUiThread(() -> requestChatPhotoPermissionThenOpen(requestedMax));
+    }
+
+    private boolean hasChatPhotoPermission() {
+        if (Build.VERSION.SDK_INT >= 34) {
+            return ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED
+                    || ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == PackageManager.PERMISSION_GRANTED;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED;
+        }
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.M
+                || ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void requestChatPhotoPermissionThenOpen(final int requestedMax) {
+        if (hasChatPhotoPermission()) { launchChatPhotoPicker(requestedMax); return; }
+        if (Build.VERSION.SDK_INT >= 34) {
+            ActivityCompat.requestPermissions(this, new String[]{
+                    Manifest.permission.READ_MEDIA_IMAGES,
+                    Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+            }, REQ_CHAT_PHOTOS);
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.READ_MEDIA_IMAGES}, REQ_CHAT_PHOTOS);
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, REQ_CHAT_PHOTOS);
+        } else {
+            launchChatPhotoPicker(requestedMax);
+        }
+    }
+
+    private void launchChatPhotoPicker(final int requestedMax) {
+        final int maxItems = Math.max(1, Math.min(5, requestedMax));
+        try {
+            Intent pick;
+            if (Build.VERSION.SDK_INT >= 33) {
+                pick = new Intent(MediaStore.ACTION_PICK_IMAGES);
+                pick.setType("image/*");
+                if (Build.VERSION.SDK_INT >= 34) pick.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, maxItems);
+            } else {
+                pick = new Intent(Intent.ACTION_GET_CONTENT);
+                pick.setType("image/*");
+                pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
             }
-        });
+            startActivityForResult(pick, REQ_CHAT_PHOTOS);
+        } catch (Exception error) {
+            notifyChatPhotoError();
+        }
     }
 
     private void notifyChatPhotoError() {
@@ -990,6 +1018,11 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_CHAT_PHOTOS) {
+            if (hasChatPhotoPermission()) launchChatPhotoPicker(5);
+            else notifyChatPhotoError();
+            return;
+        }
         if (requestCode == REQ_PROFILE_PHOTO) {
             if (hasProfilePhotoPermission()) launchProfileGallery();
             else notifyProfilePhotoError();
