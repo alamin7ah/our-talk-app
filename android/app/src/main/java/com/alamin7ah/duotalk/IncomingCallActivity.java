@@ -8,6 +8,9 @@ import android.content.IntentFilter;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
@@ -57,7 +60,13 @@ public class IncomingCallActivity extends Activity {
         root.setBackground(background);
 
         TextView title = new TextView(this);
-        title.setText(callerTitle);
+        if (callerTitle.endsWith(" ✓")) {
+            SpannableString verifiedTitle = new SpannableString(callerTitle);
+            verifiedTitle.setSpan(new ForegroundColorSpan(Color.rgb(34, 197, 94)), callerTitle.length() - 1, callerTitle.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            title.setText(verifiedTitle);
+        } else {
+            title.setText(callerTitle);
+        }
         title.setTextColor(Color.WHITE);
         title.setTextSize(29);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
@@ -137,6 +146,14 @@ public class IncomingCallActivity extends Activity {
 
     private void launchCallAction(String action) {
         NotificationManagerCompat.from(this).cancel(9001);
+        if ("com.alamin7ah.duotalk.PUSH_DECLINE".equals(action)) {
+            Intent decline = new Intent("com.alamin7ah.duotalk.ACTION_CALL_DECLINE");
+            decline.setPackage(getPackageName());
+            decline.putExtra("callId", callId);
+            sendBroadcast(decline);
+            finish();
+            return;
+        }
         getSharedPreferences("duotalk_call_state", MODE_PRIVATE).edit().remove("active_call_id").apply();
         Intent launch = new Intent(this, MainActivity.class);
         launch.setAction(action);
