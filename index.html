@@ -4273,6 +4273,7 @@
       }
       async function openGroupRoom(groupId) {
         cancelVoiceRecordingForRoomSwitch();
+        activeGroupId = ""; activeGroupData = null; core.activePeerId = "";
         if (!db || !core.currentUserId) return;
         try {
           const snap = await db.collection("groups").doc(groupId).get();
