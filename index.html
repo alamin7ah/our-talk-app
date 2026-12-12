@@ -1627,12 +1627,12 @@
             const profile = q.docs[0].data() || {};
             const userId = sanitizeId(profile.userId || q.docs[0].id);
             if (!userId) return showAuthView();
-            rememberSignedInAccount(user, profile, userId);
             const tokenResult = await user.getIdTokenResult();
             if (tokenResult.claims.userId !== userId) {
               await ensureDuoClaim(user, userId);
               return;
             }
+            rememberSignedInAccount(user, profile, userId);
             openHomeWithUser(profile);
           } catch (err) {
             console.error("DuoTalk account session verification failed:", err);
