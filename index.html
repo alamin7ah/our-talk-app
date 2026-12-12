@@ -4197,6 +4197,7 @@
           console.warn("Mic capture error:", err);
           stopPcmMicrophoneCapture();
           core.showToast("Microphone permission required");
+        }
       }
       window.DuoNativeVoicePermissionResult = (granted) => {
         if (!granted) {
