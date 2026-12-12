@@ -4774,8 +4774,10 @@
             status: "ended",
             endedAt: Date.now()
           }, { merge: true }).catch(() => {});
-          if (isOutgoingCall) {
-            await sendDuoPush(isCallConnected ? "call_end" : "call_cancel", activeCallRecordId);
+          if (isCallConnected) {
+            await sendDuoPush("call_end", activeCallRecordId);
+          } else if (isOutgoingCall) {
+            await sendDuoPush("call_cancel", activeCallRecordId);
           }
         }
 
