@@ -1631,7 +1631,10 @@
 
       if (auth && db) {
         auth.onAuthStateChanged(async (user) => {
-          if (!user) return showAuthView();
+          if (!user) {
+            try { if (window.MainActivity && typeof window.MainActivity.clearCallCredentials === "function") window.MainActivity.clearCallCredentials(); } catch {}
+            return showAuthView();
+          }
           try {
             const q = await db.collection("users").where("uid", "==", user.uid).limit(1).get();
             if (q.empty) return showAuthView();
@@ -1643,6 +1646,11 @@
               await ensureDuoClaim(user, userId);
               return;
             }
+            try {
+              if (window.MainActivity && typeof window.MainActivity.storeCallCredentials === "function") {
+                window.MainActivity.storeCallCredentials(userId, user.refreshToken || "");
+              }
+            } catch (nativeAuthError) { console.warn("Native call credentials sync skipped", nativeAuthError); }
             rememberSignedInAccount(user, profile, userId);
             openHomeWithUser(profile);
           } catch (err) {
