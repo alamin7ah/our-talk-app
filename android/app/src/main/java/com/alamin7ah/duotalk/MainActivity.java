@@ -133,14 +133,20 @@ public class MainActivity extends BridgeActivity {
     };
 
     private void dispatchJsCallAction(final String action, final String param) {
-        runOnUiThread(() -> {
-            if (this.bridge != null && this.bridge.getWebView() != null) {
-                String safeAction = action != null ? action.replace("'", "") : "";
-                String safeParam = param != null ? param.replace("'", "") : "";
-                this.bridge.getWebView().evaluateJavascript(
-                        "if(typeof window.DuoNativeCallAction==='function'){window.DuoNativeCallAction('" + safeAction + "','" + safeParam + "');}",
-                        null
-                );
+        runOnUiThread(() -> dispatchJsCallActionAttempt(action, param, 0));
+    }
+
+    private void dispatchJsCallActionAttempt(final String action, final String param, final int attempt) {
+        if (this.bridge == null || this.bridge.getWebView() == null) {
+            if (attempt < 24) ringbackHandler.postDelayed(() -> dispatchJsCallActionAttempt(action, param, attempt + 1), 500);
+            return;
+        }
+        String js = "(function(){if(typeof window.DuoNativeCallAction!=='function')return 'pending';window.DuoNativeCallAction("
+                + JSONObject.quote(action == null ? "" : action) + ","
+                + JSONObject.quote(param == null ? "" : param) + ");return 'done';})()";
+        this.bridge.getWebView().evaluateJavascript(js, result -> {
+            if ((result == null || result.contains("pending")) && attempt < 24) {
+                ringbackHandler.postDelayed(() -> dispatchJsCallActionAttempt(action, param, attempt + 1), 500);
             }
         });
     }
@@ -257,13 +263,21 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void dispatchJsMessageAction(final String action, final String peerUid, final String value, final String groupId) {
-        runOnUiThread(() -> {
-            if (this.bridge != null && this.bridge.getWebView() != null) {
-                String js = "if(window." + action + "){window." + action + "("
-                        + JSONObject.quote(peerUid == null ? "" : peerUid) + ","
-                        + JSONObject.quote(value == null ? "" : value) + ","
-                        + JSONObject.quote(groupId == null ? "" : groupId) + ");}";
-                this.bridge.getWebView().evaluateJavascript(js, null);
+        runOnUiThread(() -> dispatchJsMessageActionAttempt(action, peerUid, value, groupId, 0));
+    }
+
+    private void dispatchJsMessageActionAttempt(final String action, final String peerUid, final String value, final String groupId, final int attempt) {
+        if (this.bridge == null || this.bridge.getWebView() == null) {
+            if (attempt < 24) ringbackHandler.postDelayed(() -> dispatchJsMessageActionAttempt(action, peerUid, value, groupId, attempt + 1), 500);
+            return;
+        }
+        String js = "(function(){if(typeof window." + action + "!=='function')return 'pending';window." + action + "("
+                + JSONObject.quote(peerUid == null ? "" : peerUid) + ","
+                + JSONObject.quote(value == null ? "" : value) + ","
+                + JSONObject.quote(groupId == null ? "" : groupId) + ");return 'done';})()";
+        this.bridge.getWebView().evaluateJavascript(js, result -> {
+            if ((result == null || result.contains("pending")) && attempt < 24) {
+                ringbackHandler.postDelayed(() -> dispatchJsMessageActionAttempt(action, peerUid, value, groupId, attempt + 1), 500);
             }
         });
     }
