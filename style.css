@@ -1769,6 +1769,8 @@ body.dark-mode .prof-stat-col strong { color: #ffffff; }
 }
 .duo-verified-tick svg { display: block; width: 100%; height: 100%; }
 .prof-name-row { display: flex; align-items: center; gap: 5px; }
+.call-peer-name-row { display: flex; align-items: center; justify-content: center; gap: 7px; }
+.call-peer-name-row h2 { margin: 0; }
 .public-profile-name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .public-profile-name-row h1 { min-width: 0; }
 .inbox-peer-name-row { display: flex; align-items: center; gap: 5px; min-width: 0; }
