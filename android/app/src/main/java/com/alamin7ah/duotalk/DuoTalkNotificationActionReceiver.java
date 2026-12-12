@@ -74,10 +74,7 @@ public class DuoTalkNotificationActionReceiver extends BroadcastReceiver {
         String refreshToken = context.getSharedPreferences("duotalk_call_auth", Context.MODE_PRIVATE)
                 .getString("refresh_token", "");
         if (refreshToken.isEmpty()) throw new IllegalStateException("No stored Firebase refresh token");
-        JSONObject tokenBody = new JSONObject();
-        tokenBody.put("grant_type", "refresh_token");
-        tokenBody.put("refresh_token", refreshToken);
-        JSONObject tokenResult = postJson("https://securetoken.googleapis.com/v1/token?key=" + API_KEY, tokenBody, null);
+        JSONObject tokenResult = refreshFirebaseIdToken(refreshToken);
         String idToken = tokenResult.optString("id_token", "");
         String newRefreshToken = tokenResult.optString("refresh_token", refreshToken);
         if (idToken.isEmpty()) throw new IllegalStateException("Firebase token refresh returned no ID token");
@@ -110,6 +107,25 @@ public class DuoTalkNotificationActionReceiver extends BroadcastReceiver {
         notifyBody.put("documentId", callId);
         JSONObject notifyResult = postJson(WORKER_NOTIFY, notifyBody, idToken);
         Log.i(TAG, "Decline synced; push result: " + notifyResult);
+    }
+
+    private JSONObject refreshFirebaseIdToken(String refreshToken) throws Exception {
+        HttpURLConnection connection = (HttpURLConnection) new URL(
+                "https://securetoken.googleapis.com/v1/token?key=" + API_KEY).openConnection();
+        connection.setRequestMethod("POST");
+        connection.setConnectTimeout(3000);
+        connection.setReadTimeout(3000);
+        connection.setDoOutput(true);
+        connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+        String form = "grant_type=refresh_token&refresh_token=" + URLEncoder.encode(refreshToken, "UTF-8");
+        try (OutputStream out = connection.getOutputStream()) {
+            out.write(form.getBytes(StandardCharsets.UTF_8));
+        }
+        int code = connection.getResponseCode();
+        String response = readResponse(connection);
+        connection.disconnect();
+        if (code < 200 || code >= 300) throw new IllegalStateException("Firebase token refresh HTTP " + code + ": " + response);
+        return new JSONObject(response);
     }
 
     private JSONObject postJson(String url, JSONObject body, String idToken) throws Exception {
