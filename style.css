@@ -1395,6 +1395,10 @@ body { position: fixed; inset: 0; width: 100%; touch-action: pan-y; }
 .public-profile-name-block { min-width: 0; flex: 1; padding-bottom: 7px; }
 .public-profile-name-block h1 { margin: 0 0 4px; font-size: 20px; line-height: 1.2; color: var(--text-main); overflow-wrap: anywhere; }
 .public-profile-username-row { display: flex; align-items: center; gap: 5px; color: var(--text-muted); font-size: 13px; }
+.duo-owner-badge-wrap { display: flex; align-items: center; margin: 5px 0 6px; }
+.duo-owner-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; background: rgba(22,131,75,.12); color: #16834b; font-size: 11px; line-height: 1.2; font-weight: 700; letter-spacing: .1px; }
+.duo-owner-badge svg { width: 13px; height: 13px; flex: 0 0 13px; }
+[data-theme="dark"] .duo-owner-badge, .dark-mode .duo-owner-badge { background: rgba(99,230,163,.14); color: #63e6a3; }
 .public-profile-copy-btn { border: 0; padding: 3px; background: transparent; color: #0b74ff; display: grid; place-items: center; cursor: pointer; }
 .public-profile-stats { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; padding: 15px 16px 14px; margin-top: 5px; border-top: 1px solid var(--border-soft); color: var(--text-muted); font-size: 13px; }
 .public-profile-stats button { border: 0; padding: 2px 0; background: transparent; color: var(--text-main); font-size: 13px; cursor: pointer; }
