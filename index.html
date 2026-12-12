@@ -4206,7 +4206,7 @@
               const remote=[]; snap2.forEach(d=>remote.push({...d.data(),id:(d.data()||{}).id||d.id,docId:d.id}));
               mergeRealtimeMessages(rk,remote); renderInboxMessages(rk);
             });
-          core.pushNavClose(() => { activeGroupId=""; activeGroupData=null; $("inboxScreen").classList.add("hidden"); $("groupMembersOpenBtn").classList.add("hidden"); $("inboxComposerBar")?.classList.remove("hidden"); $("messengerVoiceBar")?.classList.add("hidden"); });
+          core.pushNavClose(() => { if (typeof unsubscribeActiveRoom === "function") { unsubscribeActiveRoom(); unsubscribeActiveRoom = null; } activeGroupId=""; activeGroupData=null; $("inboxScreen").classList.add("hidden"); $("groupMembersOpenBtn").classList.add("hidden"); $("inboxComposerBar")?.classList.remove("hidden"); $("messengerVoiceBar")?.classList.add("hidden"); });
         } catch (err) { console.error(err); core.showToast("Could not open group"); }
       }
       async function openGroupMembers() {
