@@ -183,12 +183,27 @@ public class MainActivity extends BridgeActivity {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
                 runOnUiThread(() -> {
-                    if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECORD_AUDIO)
-                            == PackageManager.PERMISSION_GRANTED) {
+                    List<String> needed = new ArrayList<>();
+                    boolean wantsAudio = false;
+                    boolean wantsVideo = false;
+                    for (String resource : request.getResources()) {
+                        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)) wantsAudio = true;
+                        if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)) wantsVideo = true;
+                    }
+                    if (wantsAudio && ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECORD_AUDIO)
+                            != PackageManager.PERMISSION_GRANTED) {
+                        needed.add(Manifest.permission.RECORD_AUDIO);
+                    }
+                    if (wantsVideo && ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.CAMERA)
+                            != PackageManager.PERMISSION_GRANTED) {
+                        needed.add(Manifest.permission.CAMERA);
+                    }
+                    if (needed.isEmpty()) {
                         request.grant(request.getResources());
                     } else {
+                        if (pendingWebPermissionRequest != null) pendingWebPermissionRequest.deny();
                         pendingWebPermissionRequest = request;
-                        requestVoicePermissionIfNeeded();
+                        ActivityCompat.requestPermissions(MainActivity.this, needed.toArray(new String[0]), REQ_CALL_PERM);
                     }
                 });
             }
@@ -964,9 +979,18 @@ public class MainActivity extends BridgeActivity {
             return;
         }
         if ((requestCode == REQ_VOICE_PERM || requestCode == REQ_CALL_PERM) && pendingWebPermissionRequest != null) {
-            boolean audioGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-                    == PackageManager.PERMISSION_GRANTED;
-            if (audioGranted) {
+            boolean allGranted = true;
+            for (String resource : pendingWebPermissionRequest.getResources()) {
+                if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource) &&
+                        ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    allGranted = false;
+                }
+                if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource) &&
+                        ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                    allGranted = false;
+                }
+            }
+            if (allGranted) {
                 pendingWebPermissionRequest.grant(pendingWebPermissionRequest.getResources());
             } else {
                 pendingWebPermissionRequest.deny();
