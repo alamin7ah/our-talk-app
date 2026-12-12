@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#f5faff" id="metaThemeColor" />
-  <meta name="app-version" content="1.3.0" />
+  <meta name="app-version" content="1.3.1" />
   <title>Duo Talk</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -366,7 +366,7 @@
           <span class="smenu-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 11v5m0-8h.01"/></svg></span>
           <div class="smenu-texts">
             <strong>About Duo Talk</strong>
-            <small>Version 1.3.0 • Chat, Voice &amp; Video Call</small>
+            <small>Version 1.3.1 • Chat, Voice &amp; Video Call</small>
           </div>
           <span class="cs-chevron">›</span>
         </button>
@@ -854,7 +854,7 @@
     <audio id="remoteCallAudio" autoplay playsinline></audio>
 
     <div class="call-identity-block">
-      <h2 id="callPeerName">Ronj</h2>
+      <div class="call-peer-name-row"><h2 id="callPeerName">Ronj</h2><span id="callPeerVerifiedTick" class="duo-verified-tick hidden" aria-label="Verified account" title="Verified account"></span></div>
       <div id="callPeerHandle">@roni_123</div>
     </div>
 
@@ -1823,9 +1823,10 @@
 
       function triggerNativeCallNotification(title, body, callId, callerUid) {
         if (localStorage.getItem("duotalk_notif_call") === "0" || isPeerMuted(callerUid)) return;
+        const cleanTitle = ["alamin_7ah", "priya_moni62"].includes(String(callerUid || "").toLowerCase()) ? `${title || "Incoming Call"} ✓` : (title || "Incoming Call");
         const photoUrl = getUserPhotoURL(callerUid);
         const sentNative = callNativeBridge("showIncomingCallNotification", [
-          title || "Incoming Call",
+          cleanTitle,
           body || "Incoming call on Duo Talk",
           callId || "",
           photoUrl || ""
@@ -1893,7 +1894,7 @@
 
       function triggerNativeMessageNotification(senderName, previewText, msgId, senderUid) {
         if (localStorage.getItem("duotalk_notif_msg") === "0" || isPeerMuted(senderUid)) return;
-        const cleanTitle = senderName || "New Message";
+        const cleanTitle = ["alamin_7ah", "priya_moni62"].includes(String(senderUid || "").toLowerCase()) ? `${senderName || "New Message"} ✓` : (senderName || "New Message");
         const cleanBody = previewText || "Sent a message";
         const photoUrl = getUserPhotoURL(senderUid);
 
@@ -2097,6 +2098,7 @@
         avatar.innerHTML = renderAvatarHtml(uid, name);
         avatar.style.fontSize = "40px";
         avatar.style.fontWeight = "800";
+        syncVerifiedTick("callPeerVerifiedTick", uid);
       }
 
       function openFullscreenPhoto(src) {
@@ -4094,7 +4096,7 @@
           bodyEl.innerHTML = `<div class="panel-card"><strong>${duoIcon("message", 18)} Support</strong><p class="panel-muted" style="margin-top:6px;">Need help with User ID, chat, or calling? Contact Duo Talk Support.</p></div>`;
         } else {
           titleEl.textContent = "About Duo Talk";
-          bodyEl.innerHTML = `<div class="panel-card"><strong>${duoIcon("info", 18)} Duo Talk</strong><p class="panel-muted" style="margin-top:6px;">Version 1.3.0 • Chat, Voice Call &amp; Video Call</p></div>`;
+          bodyEl.innerHTML = `<div class="panel-card"><strong>${duoIcon("info", 18)} Duo Talk</strong><p class="panel-muted" style="margin-top:6px;">Version 1.3.1 • Chat, Voice Call &amp; Video Call</p></div>`;
         }
 
         $("settingsDetailPage").classList.remove("hidden");
