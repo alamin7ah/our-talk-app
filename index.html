@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#f5faff" id="metaThemeColor" />
-  <meta name="app-version" content="1.2.7" />
+  <meta name="app-version" content="1.2.8" />
   <title>Duo Talk</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -366,7 +366,7 @@
           <span class="smenu-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 11v5m0-8h.01"/></svg></span>
           <div class="smenu-texts">
             <strong>About Duo Talk</strong>
-            <small>Version 1.2.7 • Chat, Voice &amp; Video Call</small>
+            <small>Version 1.2.8 • Chat, Voice &amp; Video Call</small>
           </div>
           <span class="cs-chevron">›</span>
         </button>
@@ -446,11 +446,11 @@
           </div>
         </div>
         <div class="public-profile-stats">
-          <button type="button" id="publicProfileFollowingBtn"><strong id="publicProfileFollowingCount">0</strong> following</button>
+          <button type="button" id="publicProfileFollowingBtn"><strong id="publicProfileFollowingCount">0</strong><span class="profile-stat-label"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M20 8v6m-3-3h6"/></svg> following</span></button>
           <span>•</span>
-          <button type="button" id="publicProfileFriendsBtn"><strong id="publicProfileFriendsCount">0</strong> friends</button>
+          <button type="button" id="publicProfileFriendsBtn"><strong id="publicProfileFriendsCount">0</strong><span class="profile-stat-label"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20v-1a6 6 0 0 1 12 0v1m1-5a5 5 0 0 1 7 4v1"/></svg> friends</span></button>
           <span>•</span>
-          <button type="button" id="publicProfileFollowersBtn"><strong id="publicProfileFollowersCount">0</strong> followers</button>
+          <button type="button" id="publicProfileFollowersBtn"><strong id="publicProfileFollowersCount">0</strong><span class="profile-stat-label"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M2 20v-1a7 7 0 0 1 14 0v1m3-11 2 2 2-2m-2 2V5"/></svg> followers</span></button>
         </div>
       </div>
       <button type="button" class="profile-message-card hidden" id="publicProfileMessageBtn">
@@ -3851,7 +3851,7 @@
           bodyEl.innerHTML = `<div class="panel-card"><strong>${duoIcon("message", 18)} Support</strong><p class="panel-muted" style="margin-top:6px;">Need help with User ID, chat, or calling? Contact Duo Talk Support.</p></div>`;
         } else {
           titleEl.textContent = "About Duo Talk";
-          bodyEl.innerHTML = `<div class="panel-card"><strong>${duoIcon("info", 18)} Duo Talk</strong><p class="panel-muted" style="margin-top:6px;">Version 1.2.7 • Chat, Voice Call &amp; Video Call</p></div>`;
+          bodyEl.innerHTML = `<div class="panel-card"><strong>${duoIcon("info", 18)} Duo Talk</strong><p class="panel-muted" style="margin-top:6px;">Version 1.2.8 • Chat, Voice Call &amp; Video Call</p></div>`;
         }
 
         $("settingsDetailPage").classList.remove("hidden");
