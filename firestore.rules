@@ -109,7 +109,7 @@ service cloud.firestore {
         request.resource.data.callerId == resource.data.callerId &&
         request.resource.data.receiverId == resource.data.receiverId &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'status', 'answer', 'answeredAt', 'endedAt', 'missedAt', 'timeout',
+          'status', 'offer', 'answer', 'answeredAt', 'endedAt', 'missedAt', 'timeout',
           'callerMuted', 'receiverMuted'
         ]);
       allow delete: if false;
