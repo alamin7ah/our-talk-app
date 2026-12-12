@@ -119,15 +119,17 @@ public class MainActivity extends BridgeActivity {
             NotificationManagerCompat.from(context).cancel(CALL_NOTIFICATION_ID);
             NotificationManagerCompat.from(context).cancel(MISSED_CALL_NOTIFICATION_ID);
 
-            Intent launchIntent = new Intent(context, MainActivity.class);
-            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            context.startActivity(launchIntent);
-
             if (ACTION_CALL_ANSWER.equals(act)) {
+                Intent launchIntent = new Intent(context, MainActivity.class);
+                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                context.startActivity(launchIntent);
                 dispatchJsCallAction("answer", callId != null ? callId : "");
             } else if (ACTION_CALL_DECLINE.equals(act)) {
                 dispatchJsCallAction("decline", callId != null ? callId : "");
             } else if (ACTION_CALL_REDIAL.equals(act)) {
+                Intent launchIntent = new Intent(context, MainActivity.class);
+                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                context.startActivity(launchIntent);
                 dispatchJsCallAction("redial", peerUid != null ? peerUid : "");
             }
         }
