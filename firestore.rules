@@ -85,10 +85,18 @@ service cloud.firestore {
         resource.data.senderId == myUserId() ||
         resource.data.receiverId == myUserId() ||
         (resource.data.isGroup == true && isGroupMember(resource.data.groupId))
-      ) && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-        'text', 'editedAt', 'deliveredAt', 'seenAt', 'deliveryStatus',
-        'deletedFor', 'deletedForEveryone', 'deletedAt'
-      ]);
+      ) && (
+        (resource.data.kind == 'call_log' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'text', 'callStatus', 'durationSec', 'callTime', 'time', 'createdAt',
+            'deletedFor', 'deletedForEveryone', 'deletedAt'
+          ])) ||
+        (resource.data.kind != 'call_log' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'text', 'editedAt', 'deliveredAt', 'seenAt', 'deliveryStatus',
+            'deletedFor', 'deletedForEveryone', 'deletedAt'
+          ]))
+      );
       allow delete: if false;
     }
 
