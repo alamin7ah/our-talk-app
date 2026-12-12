@@ -2,105 +2,110 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-    function self(uid) { return signedIn() && request.auth.uid == uid; }
-    function userDoc(uid) { return /databases/$(database)/documents/users/$(uid); }
-    function groupDoc(gid) { return /databases/$(database)/documents/groups/$(gid); }
-    function isGroupMember(gid) {
-      return signedIn() && exists(groupDoc(gid)) &&
-        request.auth.uid in get(groupDoc(gid)).data.get('memberIds', []);
+    function hasDuoIdentity() {
+      return signedIn() && request.auth.token.userId is string &&
+        request.auth.token.userId.size() >= 3;
     }
-    function isGroupAdmin(gid) {
-      return isGroupMember(gid) &&
-        request.auth.uid in get(groupDoc(gid)).data.get('adminIds', []);
+    function myUserId() { return request.auth.token.userId; }
+    function userDoc(userId) {
+      return /databases/$(database)/documents/users/$(userId);
     }
-    function notBlockedByEither(uidA, uidB) {
-      return exists(userDoc(uidA)) && exists(userDoc(uidB)) &&
-        !(uidB in get(userDoc(uidA)).data.get('blockedUsers', [])) &&
-        !(uidA in get(userDoc(uidB)).data.get('blockedUsers', []));
+    function groupDoc(groupId) {
+      return /databases/$(database)/documents/groups/$(groupId);
+    }
+    function isGroupMember(groupId) {
+      return hasDuoIdentity() && exists(groupDoc(groupId)) &&
+        myUserId() in get(groupDoc(groupId)).data.get('memberIds', []);
+    }
+    function isGroupAdmin(groupId) {
+      return isGroupMember(groupId) &&
+        myUserId() in get(groupDoc(groupId)).data.get('adminIds', []);
+    }
+    function notBlockedByEither(userA, userB) {
+      return exists(userDoc(userA)) && exists(userDoc(userB)) &&
+        !(userB in get(userDoc(userA)).data.get('blockedUsers', [])) &&
+        !(userA in get(userDoc(userB)).data.get('blockedUsers', []));
     }
     function validDirectMessage() {
-      return signedIn() &&
-        request.resource.data.senderId == request.auth.uid &&
+      return hasDuoIdentity() &&
+        request.resource.data.senderId == myUserId() &&
         request.resource.data.receiverId is string &&
         request.resource.data.receiverId.size() > 0 &&
-        request.resource.data.receiverId != request.auth.uid &&
-        (request.resource.data.roomKey == request.auth.uid + '__' + request.resource.data.receiverId ||
-         request.resource.data.roomKey == request.resource.data.receiverId + '__' + request.auth.uid) &&
-        notBlockedByEither(request.auth.uid, request.resource.data.receiverId);
+        request.resource.data.receiverId != myUserId() &&
+        (request.resource.data.roomKey == myUserId() + '__' + request.resource.data.receiverId ||
+         request.resource.data.roomKey == request.resource.data.receiverId + '__' + myUserId()) &&
+        notBlockedByEither(myUserId(), request.resource.data.receiverId);
     }
     function validGroupMessage() {
-      return signedIn() &&
-        request.resource.data.senderId == request.auth.uid &&
+      return hasDuoIdentity() &&
+        request.resource.data.senderId == myUserId() &&
         request.resource.data.isGroup == true &&
         request.resource.data.groupId is string &&
         request.resource.data.roomKey == 'group_' + request.resource.data.groupId &&
         isGroupMember(request.resource.data.groupId);
     }
 
-    match /users/{uid} {
-      // User directory/profile data is visible to authenticated DuoTalk users.
+    match /users/{userId} {
       allow read: if signedIn();
-      // App profile documents are keyed by public username, while Firebase Auth UID
-      // remains the immutable owner identity stored in the profile's uid field.
+      // Initial profile creation is tied to the just-created Firebase Auth UID.
       allow create: if signedIn() &&
         request.resource.data.uid == request.auth.uid &&
-        request.resource.data.userId == uid;
-      allow update: if self(uid) ||
-        (signedIn() && resource.data.uid == request.auth.uid &&
-         request.resource.data.uid == resource.data.uid &&
-         request.resource.data.userId == resource.data.userId);
+        request.resource.data.userId == userId;
+      allow update: if hasDuoIdentity() && myUserId() == userId &&
+        resource.data.uid == request.auth.uid &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.userId == resource.data.userId;
       allow delete: if false;
 
       match /private/push {
-        allow read, write: if self(uid);
+        allow read, write: if hasDuoIdentity() && myUserId() == userId;
       }
     }
 
     match /messages/{messageId} {
-      allow read: if signedIn() && (
-        resource.data.senderId == request.auth.uid ||
-        resource.data.receiverId == request.auth.uid ||
+      allow read: if hasDuoIdentity() && (
+        resource.data.senderId == myUserId() ||
+        resource.data.receiverId == myUserId() ||
         (resource.data.isGroup == true && isGroupMember(resource.data.groupId))
       );
       allow create: if validDirectMessage() || validGroupMessage();
-      allow update: if signedIn() &&
-        (resource.data.senderId == request.auth.uid ||
-         resource.data.receiverId == request.auth.uid ||
-         (resource.data.isGroup == true && isGroupMember(resource.data.groupId))) &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'text', 'editedAt', 'deliveredAt', 'seenAt', 'deliveryStatus',
-          'deletedFor', 'deletedForEveryone', 'deletedAt'
-        ]);
+      allow update: if hasDuoIdentity() && (
+        resource.data.senderId == myUserId() ||
+        resource.data.receiverId == myUserId() ||
+        (resource.data.isGroup == true && isGroupMember(resource.data.groupId))
+      ) && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+        'text', 'editedAt', 'deliveredAt', 'seenAt', 'deliveryStatus',
+        'deletedFor', 'deletedForEveryone', 'deletedAt'
+      ]);
       allow delete: if false;
     }
 
     match /groups/{groupId} {
-      allow read: if signedIn() && request.auth.uid in resource.data.get('memberIds', []);
-      allow create: if signedIn() &&
-        request.resource.data.creatorId == request.auth.uid &&
-        request.auth.uid in request.resource.data.get('memberIds', []) &&
-        request.resource.data.get('adminIds', []) == [request.auth.uid] &&
+      allow read: if isGroupMember(groupId);
+      allow create: if hasDuoIdentity() &&
+        request.resource.data.creatorId == myUserId() &&
+        myUserId() in request.resource.data.get('memberIds', []) &&
+        request.resource.data.get('adminIds', []) == [myUserId()] &&
         request.resource.data.memberIds.size() >= 2 &&
         request.resource.data.memberIds.size() <= 100;
       allow update: if isGroupAdmin(groupId) &&
         request.resource.data.creatorId == resource.data.creatorId &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'name', 'memberIds', 'adminIds', 'updatedAt', 'lastMessage', 'lastMessageAt'
-        ]) &&
-        request.auth.uid in request.resource.data.get('memberIds', []);
-      allow delete: if signedIn() && resource.data.creatorId == request.auth.uid;
+        ]) && myUserId() in request.resource.data.get('memberIds', []);
+      allow delete: if hasDuoIdentity() && resource.data.creatorId == myUserId();
     }
 
     match /callSessions/{callId} {
-      allow read: if signedIn() &&
-        (resource.data.callerId == request.auth.uid || resource.data.receiverId == request.auth.uid);
-      allow create: if signedIn() &&
-        request.resource.data.callerId == request.auth.uid &&
+      allow read: if hasDuoIdentity() &&
+        (resource.data.callerId == myUserId() || resource.data.receiverId == myUserId());
+      allow create: if hasDuoIdentity() &&
+        request.resource.data.callerId == myUserId() &&
         request.resource.data.receiverId is string &&
-        request.resource.data.receiverId != request.auth.uid &&
-        notBlockedByEither(request.auth.uid, request.resource.data.receiverId);
-      allow update: if signedIn() &&
-        (resource.data.callerId == request.auth.uid || resource.data.receiverId == request.auth.uid) &&
+        request.resource.data.receiverId != myUserId() &&
+        notBlockedByEither(myUserId(), request.resource.data.receiverId);
+      allow update: if hasDuoIdentity() &&
+        (resource.data.callerId == myUserId() || resource.data.receiverId == myUserId()) &&
         request.resource.data.callerId == resource.data.callerId &&
         request.resource.data.receiverId == resource.data.receiverId &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -111,32 +116,32 @@ service cloud.firestore {
 
       match /candidates/{candidateId} {
         function callParticipant() {
-          return signedIn() &&
+          return hasDuoIdentity() &&
             get(/databases/$(database)/documents/callSessions/$(callId)).data.callerId != null &&
-            (get(/databases/$(database)/documents/callSessions/$(callId)).data.callerId == request.auth.uid ||
-             get(/databases/$(database)/documents/callSessions/$(callId)).data.receiverId == request.auth.uid);
+            (get(/databases/$(database)/documents/callSessions/$(callId)).data.callerId == myUserId() ||
+             get(/databases/$(database)/documents/callSessions/$(callId)).data.receiverId == myUserId());
         }
         allow read: if callParticipant();
-        allow create: if callParticipant() && request.resource.data.from == request.auth.uid;
+        allow create: if callParticipant() && request.resource.data.from == myUserId();
         allow update, delete: if false;
       }
     }
 
     match /callLogs/{callId} {
-      allow read: if signedIn() &&
-        (resource.data.callerId == request.auth.uid || resource.data.receiverId == request.auth.uid);
-      allow create, update: if signedIn() &&
-        (request.resource.data.callerId == request.auth.uid || request.resource.data.receiverId == request.auth.uid) &&
+      allow read: if hasDuoIdentity() &&
+        (resource.data.callerId == myUserId() || resource.data.receiverId == myUserId());
+      allow create, update: if hasDuoIdentity() &&
+        (request.resource.data.callerId == myUserId() || request.resource.data.receiverId == myUserId()) &&
         request.resource.data.callerId is string &&
         request.resource.data.receiverId is string;
       allow delete: if false;
     }
 
     match /reports/{reportId} {
-      allow create: if signedIn() &&
-        request.resource.data.reporterId == request.auth.uid &&
+      allow create: if hasDuoIdentity() &&
+        request.resource.data.reporterId == myUserId() &&
         request.resource.data.reportedUserId is string &&
-        request.resource.data.reportedUserId != request.auth.uid &&
+        request.resource.data.reportedUserId != myUserId() &&
         request.resource.data.reason is string &&
         request.resource.data.reason.size() > 0 &&
         request.resource.data.reason.size() <= 500 &&
