@@ -438,6 +438,7 @@
           </div>
           <div class="public-profile-name-block">
             <h1 id="publicProfileDisplayName">Your Name</h1>
+            <div class="duo-owner-badge-wrap hidden" id="publicProfileOwnerBadge"><span class="duo-owner-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 19 5.5v5.7c0 4.5-2.9 8.1-7 10-4.1-1.9-7-5.5-7-10V5.5l7-2.7Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m8.7 11.8 2.1 2.1 4.6-4.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Owner</span></span></div>
             <div class="public-profile-username-row">
               <span id="publicProfileUserId">@username</span>
               <button type="button" id="copyPublicProfileUserIdBtn" class="public-profile-copy-btn" title="Copy User ID" aria-label="Copy User ID">
@@ -2461,6 +2462,8 @@
         const initial = escapeProfileText((name || targetUid).slice(0, 1).toUpperCase());
 
         $("publicProfileDisplayName").textContent = name;
+        const ownerBadge = $("publicProfileOwnerBadge");
+        if (ownerBadge) ownerBadge.classList.toggle("hidden", !["alamin_7ah", "priya_moni62"].includes(String(targetUid || "").toLowerCase()));
         $("publicProfileUserId").textContent = "@" + targetUid;
         const cameraButtons = page.querySelectorAll(".public-profile-cover-camera, .public-profile-avatar-camera");
         cameraButtons.forEach((button) => button.classList.toggle("hidden", !isOwnProfile));
