@@ -1753,3 +1753,26 @@ body.dark-mode .settings-menu-row .smenu-texts strong { color: #ffffff; }
 body.dark-mode .settings-menu-row .smenu-ico { color: #ffffff; }
 body.dark-mode .settings-menu-row .smenu-ico svg { stroke: #ffffff; }
 body.dark-mode .prof-stat-col strong { color: #ffffff; }
+
+
+/* DuoTalk verified account tick: shown only beside the two approved account names */
+.duo-verified-tick {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  color: #16a34a;
+  line-height: 1;
+}
+.duo-verified-tick svg { display: block; width: 100%; height: 100%; }
+.prof-name-row { display: flex; align-items: center; gap: 5px; }
+.public-profile-name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.public-profile-name-row h1 { min-width: 0; }
+.inbox-peer-name-row { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.inbox-peer-name-row #inboxPeerName { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cs-peer-name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.chat-thread-name { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; }
+.chat-thread-name .duo-verified-tick { width: 16px; height: 16px; flex-basis: 16px; }
