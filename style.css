@@ -2105,3 +2105,9 @@ body:not(.dark-mode) .composer-emoji-btn { color: #64748b; }
 body.dark-mode .admin-panel-sheet{background:#101820;color:#f4f7fb}
 body.dark-mode .admin-search-row input,body.dark-mode .admin-notes-label+textarea{background:#0a1118;border-color:#263442;color:#f4f7fb}
 body.dark-mode .admin-target-card,body.dark-mode .admin-panel-head button{background:#1a2733}
+
+
+.call-beauty-panel{position:absolute;z-index:12;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);transform:translateX(-50%);width:min(300px,calc(100% - 32px));padding:14px;border-radius:16px;background:rgba(12,20,30,.94);color:#fff;box-shadow:0 12px 36px rgba(0,0,0,.35);backdrop-filter:blur(16px)}
+.call-beauty-panel strong{font-size:14px}.call-beauty-panel p{font-size:11px;line-height:1.4;color:#cbd5e1;margin:5px 0 10px}
+.call-beauty-panel select{width:100%;padding:10px;border:1px solid rgba(255,255,255,.2);border-radius:10px;background:#172535;color:#fff;font:inherit}
+.call-beauty-panel.hidden{display:none!important}
