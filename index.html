@@ -6383,6 +6383,10 @@
       if (!open || !modal) return;
       adminVerified = await checkSuperAdmin();
       if (adminVerified) open.classList.remove("hidden");
+      if (window.firebase && firebase.auth) firebase.auth().onAuthStateChanged(async () => {
+        const allowed = await checkSuperAdmin();
+        open.classList.toggle("hidden", !allowed);
+      });
       open.addEventListener("click", async () => {
         if (!(await checkSuperAdmin())) { window.DuoCore && window.DuoCore.showToast("Super Admin access required"); return; }
         modal.classList.remove("hidden");
