@@ -560,6 +560,7 @@ public class MainActivity extends BridgeActivity {
             openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             openIntent.putExtra("callId", callId);
             openIntent.putExtra("callerTitle", title);
+            openIntent.putExtra("isVideoCall", message != null && message.toLowerCase().contains("video"));
 
             int pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT
                     | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
