@@ -2176,6 +2176,7 @@
           core.auth.signOut().catch(() => {});
         }
         try { renderSettingsCounts(); } catch {}
+        try { if (typeof window.DuoRefreshPresenceLabels === "function") window.DuoRefreshPresenceLabels(); } catch {}
         try { if (activePublicProfileUid) renderPublicProfilePage(); } catch {}
       };
       window.DuoApplyAppFeatureFlags = function (features) {
