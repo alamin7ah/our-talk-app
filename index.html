@@ -376,6 +376,10 @@
         </button>
       </div>
 
+      <button type="button" class="settings-menu-row hidden" id="openAdminPanelBtn" style="margin:12px 0;">
+        <span class="smenu-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3 4 7v5c0 5 3.4 8 8 9 4.6-1 8-4 8-9V7l-8-4Z"/><path d="m9 12 2 2 4-4"/></svg></span>
+        <div class="smenu-texts"><strong>Admin Panel</strong><small>Manage Duo Talk users</small></div><span class="cs-chevron">›</span>
+      </button>
       <button type="button" class="logout-pill-btn" id="logoutAppBtn"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span>Log Out</span></button>
       <button type="button" class="switch-account-btn" id="switchAccountBtn"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M21 3l-7 7M8 7H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg><span>Switch Account</span></button>
     </main>
@@ -951,6 +955,24 @@
       <div id="forwardTargetsList" class="forward-targets-list"></div>
       <button type="button" class="sheet-action-btn cancel" id="closeForwardModalBtn">Cancel</button>
     </div>
+  </div>
+
+  <div id="adminPanelModal" class="modal-backdrop hidden">
+    <section class="admin-panel-sheet" role="dialog" aria-modal="true" aria-labelledby="adminPanelTitle">
+      <div class="admin-panel-head"><div><h2 id="adminPanelTitle">Super Admin</h2><p>Secure user management</p></div><button type="button" id="closeAdminPanelBtn" aria-label="Close">×</button></div>
+      <div class="admin-search-row"><input id="adminUserSearchInput" type="search" placeholder="Search User ID or Firebase UID"><button type="button" id="adminUserSearchBtn">Search</button></div>
+      <div id="adminSearchStatus" class="admin-panel-muted">Search a user to manage account controls.</div>
+      <div id="adminUserControlsBox" class="hidden">
+        <div class="admin-target-card"><strong id="adminTargetName"></strong><small id="adminTargetIds"></small></div>
+        <label class="admin-toggle-row"><span><strong>Verified Badge</strong><small>Show or remove the green verified badge</small></span><input type="checkbox" id="adminVerifiedToggle"></label>
+        <label class="admin-toggle-row"><span><strong>Followers List Private</strong><small>Hide the real followers list</small></span><input type="checkbox" id="adminFollowersPrivateToggle"></label>
+        <label class="admin-toggle-row"><span><strong>Following List Private</strong><small>Hide the following list</small></span><input type="checkbox" id="adminFollowingPrivateToggle"></label>
+        <label class="admin-notes-label" for="adminNotesInput">Private Admin Notes</label>
+        <textarea id="adminNotesInput" rows="3" maxlength="2000" placeholder="Private notes visible only to Super Admin"></textarea>
+        <button type="button" id="adminSaveControlsBtn" class="admin-save-btn">Save User Controls</button>
+      </div>
+      <div class="admin-audit-wrap"><h3>Recent Admin Activity</h3><div id="adminAuditList" class="admin-panel-muted">Loading activity…</div></div>
+    </section>
   </div>
 
   <!-- 1. AUTH, SEPARATE PERMISSION PROMPTS, STATUS BAR & BACK GUARD MODULE -->
@@ -6241,5 +6263,139 @@
       })();
     })();
   </script>
+  <script>
+  (function () {
+    const $ = id => document.getElementById(id);
+    const endpoint = "https://duotalk-notifications.alamin-7ah.workers.dev";
+    let selectedAdminUser = null;
+    let adminVerified = false;
+
+    async function checkSuperAdmin() {
+      try {
+        const user = window.firebase && firebase.auth && firebase.auth().currentUser;
+        if (!user) return false;
+        const result = await user.getIdTokenResult(true);
+        return result.claims && result.claims.userId === "alamin_7ah" &&
+          window.DuoCore && window.DuoCore.currentUserId === "alamin_7ah";
+      } catch (error) {
+        console.warn("Super Admin verification failed", error);
+        return false;
+      }
+    }
+    async function loadAdminAudit() {
+      const box = $("adminAuditList");
+      if (!box) return;
+      try {
+        const snap = await firebase.firestore().collection("adminAuditLogs").orderBy("createdAt", "desc").limit(20).get();
+        if (snap.empty) { box.textContent = "No admin activity yet."; return; }
+        box.innerHTML = "";
+        snap.forEach(doc => {
+          const item = doc.data() || {};
+          const row = document.createElement("div");
+          row.className = "admin-audit-item";
+          const when = item.createdAt ? new Date(item.createdAt).toLocaleString() : "Recently";
+          row.textContent = when + " · " + (item.targetUserId || "User") + " · " + (item.action || "Updated");
+          box.appendChild(row);
+        });
+      } catch (error) {
+        box.textContent = "Could not load audit history.";
+      }
+    }
+    async function findAdminUser() {
+      const query = String($("adminUserSearchInput").value || "").trim();
+      const status = $("adminSearchStatus");
+      const box = $("adminUserControlsBox");
+      box.classList.add("hidden");
+      selectedAdminUser = null;
+      if (!query) { status.textContent = "Enter a User ID or Firebase UID."; return; }
+      status.textContent = "Searching…";
+      try {
+        const db = firebase.firestore();
+        let snap = null;
+        if (/^[A-Za-z0-9._-]{3,40}$/.test(query)) {
+          const direct = await db.collection("users").doc(query).get();
+          if (direct.exists) snap = direct;
+        }
+        if (!snap) {
+          const matches = await db.collection("users").where("uid", "==", query).limit(1).get();
+          if (!matches.empty) snap = matches.docs[0];
+        }
+        if (!snap || !snap.exists) { status.textContent = "User not found."; return; }
+        const user = snap.data() || {};
+        const userId = String(user.userId || snap.id);
+        selectedAdminUser = { userId, uid: String(user.uid || ""), name: String(user.name || user.displayName || userId) };
+        const controlSnap = await db.collection("adminUserControls").doc(userId).get();
+        const controls = controlSnap.exists ? controlSnap.data() || {} : {};
+        const noteSnap = await db.collection("adminPrivateNotes").doc(userId).get();
+        const notes = noteSnap.exists ? String((noteSnap.data() || {}).notes || "") : "";
+        $("adminTargetName").textContent = selectedAdminUser.name;
+        $("adminTargetIds").textContent = "@" + userId + (selectedAdminUser.uid ? " · UID " + selectedAdminUser.uid : "");
+        $("adminVerifiedToggle").checked = typeof controls.verified === "boolean" ? controls.verified : false;
+        $("adminFollowersPrivateToggle").checked = controls.followersListPrivate === true;
+        $("adminFollowingPrivateToggle").checked = controls.followingListPrivate === true;
+        $("adminNotesInput").value = notes;
+        box.classList.remove("hidden");
+        status.textContent = "User loaded. Changes are saved securely to Firebase.";
+      } catch (error) {
+        status.textContent = "Search failed: " + (error && error.message || "Unknown error");
+      }
+    }
+    async function saveAdminControls() {
+      if (!selectedAdminUser) return;
+      const button = $("adminSaveControlsBtn");
+      button.disabled = true;
+      button.textContent = "Saving…";
+      const db = firebase.firestore();
+      const now = Date.now();
+      const controls = {
+        verified: $("adminVerifiedToggle").checked,
+        followersListPrivate: $("adminFollowersPrivateToggle").checked,
+        followingListPrivate: $("adminFollowingPrivateToggle").checked,
+        updatedAt: now,
+        updatedBy: "alamin_7ah"
+      };
+      const notes = String($("adminNotesInput").value || "").slice(0, 2000);
+      try {
+        const batch = db.batch();
+        batch.set(db.collection("adminUserControls").doc(selectedAdminUser.userId), controls, { merge: true });
+        batch.set(db.collection("adminPrivateNotes").doc(selectedAdminUser.userId), { notes, updatedAt: now, updatedBy: "alamin_7ah" }, { merge: true });
+        batch.set(db.collection("adminAuditLogs").doc(), {
+          actorUserId: "alamin_7ah",
+          targetUserId: selectedAdminUser.userId,
+          action: "user_controls_updated",
+          changes: JSON.stringify(controls),
+          createdAt: now
+        });
+        await batch.commit();
+        $("adminSearchStatus").textContent = "Saved. Changes are syncing live.";
+        await loadAdminAudit();
+      } catch (error) {
+        $("adminSearchStatus").textContent = "Save failed: " + (error && error.message || "Permission denied");
+      } finally {
+        button.disabled = false;
+        button.textContent = "Save User Controls";
+      }
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      const open = $("openAdminPanelBtn");
+      const modal = $("adminPanelModal");
+      if (!open || !modal) return;
+      adminVerified = await checkSuperAdmin();
+      if (adminVerified) open.classList.remove("hidden");
+      open.addEventListener("click", async () => {
+        if (!(await checkSuperAdmin())) { window.DuoCore && window.DuoCore.showToast("Super Admin access required"); return; }
+        modal.classList.remove("hidden");
+        loadAdminAudit();
+      });
+      $("closeAdminPanelBtn").addEventListener("click", () => modal.classList.add("hidden"));
+      modal.addEventListener("click", event => { if (event.target === modal) modal.classList.add("hidden"); });
+      $("adminUserSearchBtn").addEventListener("click", findAdminUser);
+      $("adminUserSearchInput").addEventListener("keydown", event => { if (event.key === "Enter") findAdminUser(); });
+      $("adminSaveControlsBtn").addEventListener("click", saveAdminControls);
+    });
+  })();
+  </script>
+
 </body>
                                                                </html>
