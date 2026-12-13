@@ -3138,6 +3138,7 @@
 
       function refreshPresenceLabels() {
         renderStoryStrip();
+        renderDiscoverPeople();
         renderChatListUI();
         renderSettingsCounts();
         renderCallHistoryUI();
@@ -3153,40 +3154,88 @@
 
       window.DuoRefreshPresenceLabels = refreshPresenceLabels;
 
-      const DISCOVER_PEOPLE = [
-        {id:"discover_nusrat",name:"Nusrat Jahan",age:22,city:"Dhaka",gender:"Female",online:true,newUser:true,bio:"Free to chat",photo:"https://picsum.photos/seed/duo-nusrat/240/240"},
-        {id:"discover_sadia",name:"Sadia Rahman",age:21,city:"Chattogram",gender:"Female",online:true,newUser:false,bio:"Love meeting new people",photo:"https://picsum.photos/seed/duo-sadia/240/240"},
-        {id:"discover_mim",name:"Mim Akter",age:23,city:"Sylhet",gender:"Female",online:false,newUser:true,bio:"Music and good vibes",photo:"https://picsum.photos/seed/duo-mim/240/240"},
-        {id:"discover_tasnia",name:"Tasnia Islam",age:20,city:"Rajshahi",gender:"Female",online:true,newUser:false,bio:"Let's talk",photo:"https://picsum.photos/seed/duo-tasnia/240/240"},
-        {id:"discover_faria",name:"Faria Ahmed",age:24,city:"Khulna",gender:"Female",online:false,newUser:false,bio:"Friendly and kind",photo:"https://picsum.photos/seed/duo-faria/240/240"},
-        {id:"discover_rahul",name:"Rahul Hasan",age:24,city:"Dhaka",gender:"Male",online:true,newUser:true,bio:"Free to chat",photo:"https://picsum.photos/seed/duo-rahul/240/240"},
-        {id:"discover_sakib",name:"Sakib Ahmed",age:22,city:"Cumilla",gender:"Male",online:true,newUser:false,bio:"Cricket fan",photo:"https://picsum.photos/seed/duo-sakib/240/240"},
-        {id:"discover_arif",name:"Arif Hossain",age:25,city:"Barishal",gender:"Male",online:false,newUser:true,bio:"Here to make friends",photo:"https://picsum.photos/seed/duo-arif/240/240"},
-        {id:"discover_tanvir",name:"Tanvir Islam",age:21,city:"Dhaka",gender:"Male",online:true,newUser:false,bio:"Tech and travel",photo:"https://picsum.photos/seed/duo-tanvir/240/240"},
-        {id:"discover_imran",name:"Imran Chowdhury",age:23,city:"Mymensingh",gender:"Male",online:false,newUser:false,bio:"Say hello",photo:"https://picsum.photos/seed/duo-imran/240/240"}
-      ];
       let discoverFilter = "all";
-      const discoverFollowing = new Set(JSON.parse(localStorage.getItem("duotalk_discover_following") || "[]"));
-      const discoverFollowCounts = JSON.parse(localStorage.getItem("duotalk_discover_follow_counts") || "{}");
       let myStatusData = JSON.parse(localStorage.getItem("duotalk_my_status") || "null");
       let activeStoryData = null;
       let pendingStoryImage = "";
-      function renderDiscoverPeople() {
-        const grid = $("discoverPeopleGrid"); if (!grid) return;
-        const term = (($("discoverSearchInput") && $("discoverSearchInput").value) || "").trim().toLowerCase();
-        const list = DISCOVER_PEOPLE.filter(p => {
-          const matches = (p.name+" "+p.id+" "+p.city).toLowerCase().includes(term);
-          return matches && (discoverFilter === "all" || (discoverFilter === "online" && p.online) || (discoverFilter === "new" && p.newUser) || (discoverFilter === "nearby" && p.city === "Dhaka"));
-        });
-        grid.innerHTML = list.map(p => {
-          const following = discoverFollowing.has(p.id);
-          return '<article class="discover-person-card"><div class="discover-person-photo"><img src="'+p.photo+'" alt="'+p.name+'"><span class="discover-presence '+(p.online?'is-online':'is-offline')+'"></span>'+(p.newUser?'<b class="discover-new-badge">NEW</b>':'')+'</div><div class="discover-person-info"><strong>'+p.name+'</strong><span>'+p.age+', '+p.city+'</span><p>'+p.bio+'</p><small class="discover-follow-count">'+(Number(discoverFollowCounts[p.id])||12)+' followers</small></div><div class="discover-person-actions"><button type="button" class="discover-follow-btn '+(following?'following':'')+'" data-follow="'+p.id+'">'+(following?'Following':'Follow')+'</button><button type="button" class="discover-chat-btn" data-chat="'+p.id+'">Chat</button></div></article>';
-        }).join("") || '<div class="discover-empty">No people found</div>';
-        grid.querySelectorAll("[data-follow]").forEach(btn=>btn.addEventListener("click",()=>{const id=btn.dataset.follow;if(discoverFollowing.has(id)){discoverFollowing.delete(id);discoverFollowCounts[id]=Math.max(0,(Number(discoverFollowCounts[id])||12)-1);}else{discoverFollowing.add(id);discoverFollowCounts[id]=(Number(discoverFollowCounts[id])||12)+1;}localStorage.setItem("duotalk_discover_following",JSON.stringify([...discoverFollowing]));localStorage.setItem("duotalk_discover_follow_counts",JSON.stringify(discoverFollowCounts));renderDiscoverPeople();}));
-        grid.querySelectorAll("[data-chat]").forEach(btn=>btn.addEventListener("click",()=>{const p=DISCOVER_PEOPLE.find(x=>x.id===btn.dataset.chat);if(!p)return;const mock={userId:p.id,name:p.name,photoURL:p.photo,bio:p.bio,gender:p.gender,location:p.city,online:p.online,createdAt:Date.now()-(p.newUser?2:20)*86400000};core.usersCache.set(p.id,mock);if(!core.chatListIds.includes(p.id)){core.chatListIds.unshift(p.id);saveChatListLocally();}switchTab("viewHome");openInboxRoom(p.id,p.name);}));
+      function escapeDiscoverText(value) {
+        return String(value == null ? "" : value).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
       }
-      if ($("discoverSearchInput")) $("discoverSearchInput").addEventListener("input",renderDiscoverPeople);
-      if ($("discoverFilters")) $("discoverFilters").querySelectorAll("[data-filter]").forEach(btn=>btn.addEventListener("click",()=>{discoverFilter=btn.dataset.filter;$("discoverFilters").querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===btn));$("discoverSectionTitle").textContent=discoverFilter==="online"?"Online Now - Talk Now":discoverFilter==="new"?"New on Duo Talk":discoverFilter==="nearby"?"People Nearby":"Online Now - Talk Now";renderDiscoverPeople();}));
+      function discoverTimestamp(value) {
+        if (value && typeof value.toMillis === "function") return value.toMillis();
+        if (value && typeof value.seconds === "number") return value.seconds * 1000;
+        const n = Number(value); if (Number.isFinite(n) && n > 0) return n;
+        const d = Date.parse(value); return Number.isFinite(d) ? d : 0;
+      }
+      function discoverAge(dob) {
+        if (!dob) return "";
+        const d = new Date(dob); if (Number.isNaN(d.getTime())) return "";
+        const n = new Date(); let age = n.getFullYear()-d.getFullYear();
+        if (n.getMonth()<d.getMonth() || (n.getMonth()===d.getMonth() && n.getDate()<d.getDate())) age--;
+        return age>=13 && age<=120 ? age : "";
+      }
+      function discoverCity(location) {
+        const parts=String(location||"").split(",").map(x=>x.trim()).filter(Boolean);
+        if(!parts.length)return "";
+        return parts[0];
+      }
+      function discoverPeopleFromCache() {
+        const me=core.usersCache.get(core.currentUserId)||{};
+        const blocked=new Set((Array.isArray(me.blockedUsers)?me.blockedUsers:[]).map(core.sanitizeId));
+        const people=[];
+        core.usersCache.forEach((profile,rawId)=>{
+          const id=core.sanitizeId(profile.userId||rawId);
+          if(!id||id===core.currentUserId||blocked.has(id))return;
+          if(Array.isArray(profile.blockedUsers)&&profile.blockedUsers.map(core.sanitizeId).includes(core.currentUserId))return;
+          const createdAt=discoverTimestamp(profile.createdAt);
+          const following=getFollowingOf(core.currentUserId).includes(id);
+          const followers=Array.from(core.usersCache.values()).filter(user=>Array.isArray(user.following)&&user.following.map(core.sanitizeId).includes(id)).length;
+          people.push({id,name:profile.name||id,age:discoverAge(profile.dob),city:discoverCity(profile.location),bio:String(profile.bio||""),photo:String(profile.photoURL||""),online:core.isUserTrulyOnline(profile),newUser:Boolean(createdAt&&Date.now()>=createdAt&&Date.now()-createdAt<=7*86400000),createdAt,following,followerCount:followers});
+        });
+        return people.sort((x,y)=>Number(y.online)-Number(x.online)||y.createdAt-x.createdAt||x.name.localeCompare(y.name));
+      }
+      function renderDiscoverPeople() {
+        const grid=$("discoverPeopleGrid"); if(!grid)return;
+        if(!core.currentUserId||!db){grid.innerHTML='<div class="discover-empty">Sign in to discover Duo Talk users</div>';return;}
+        const term=(($("discoverSearchInput")&&$("discoverSearchInput").value)||"").trim().toLowerCase();
+        const myCity=discoverCity((core.usersCache.get(core.currentUserId)||{}).location).toLowerCase();
+        const list=discoverPeopleFromCache().filter(p=>{
+          const matches=(p.name+" "+p.id+" "+p.city+" "+p.bio).toLowerCase().includes(term);
+          const nearby=myCity&&p.city&&p.city.toLowerCase()===myCity;
+          return matches&&(discoverFilter==="all"||(discoverFilter==="online"&&p.online)||(discoverFilter==="new"&&p.newUser)||(discoverFilter==="nearby"&&nearby));
+        });
+        const countNode=grid.closest(".discover-section")?.querySelector(".discover-section-title span");
+        if(countNode)countNode.textContent=list.length+(list.length===1?" person":" people");
+        if(!list.length){grid.innerHTML='<div class="discover-empty">'+(discoverFilter==="nearby"&&!myCity?"Add your city to your profile to find nearby people":"No real users found")+"</div>";return;}
+        grid.innerHTML=list.map(p=>{
+          const id=escapeDiscoverText(p.id),name=escapeDiscoverText(p.name),city=escapeDiscoverText(p.city),age=p.age?p.age+", ":"";
+          const photo=p.photo?'<img src="'+escapeDiscoverText(p.photo)+'" alt="'+name+'" loading="lazy">':'<span class="discover-avatar-fallback">'+escapeDiscoverText(name.slice(0,1).toUpperCase())+"</span>";
+          return '<article class="discover-person-card"><div class="discover-person-photo">'+photo+'<span class="discover-presence '+(p.online?"is-online":"is-offline")+'"></span>'+(p.newUser?'<b class="discover-new-badge">NEW</b>':"")+'</div><div class="discover-person-info"><strong>'+name+"</strong><span>"+age+city+"</span><p>"+escapeDiscoverText(p.bio)+'</p><small class="discover-follow-count">'+p.followerCount+' followers</small></div><div class="discover-person-actions"><button type="button" class="discover-follow-btn '+(p.following?"following":"")+'" data-follow="'+id+'" aria-pressed="'+(p.following?"true":"false")+'">'+(p.following?"Following":"Follow")+'</button><button type="button" class="discover-chat-btn" data-chat="'+id+'">Chat</button></div></article>';
+        }).join("");
+        grid.querySelectorAll("[data-follow]").forEach(button=>button.addEventListener("click",async()=>{
+          const uid=core.sanitizeId(button.dataset.follow); if(!uid||uid===core.currentUserId||!db)return;
+          const wasFollowing=getFollowingOf(core.currentUserId).includes(uid); button.disabled=true;
+          try {
+            await db.collection("users").doc(core.currentUserId).update({following:wasFollowing?firebase.firestore.FieldValue.arrayRemove(uid):firebase.firestore.FieldValue.arrayUnion(uid)});
+            const current=core.usersCache.get(core.currentUserId)||{};
+            const next=getFollowingOf(core.currentUserId).filter(id=>id!==uid); if(!wasFollowing)next.push(uid);
+            core.usersCache.set(core.currentUserId,{...current,userId:core.currentUserId,following:next});
+            saveMyFollowingLocal(next); renderDiscoverPeople(); renderSettingsCounts();
+          } catch(error) { console.error("Discover follow update failed:",error); core.showToast("Could not update Follow. Please try again."); button.disabled=false; }
+        }));
+        grid.querySelectorAll("[data-chat]").forEach(button=>button.addEventListener("click",()=>{
+          const uid=core.sanitizeId(button.dataset.chat);
+          if(!uid||!core.usersCache.has(uid))return core.showToast("This user is no longer available");
+          addPeerToChatList(uid); switchTab("viewHome"); openInboxRoom(uid,getUserDisplayName(uid));
+        }));
+      }
+      if($("discoverSearchInput"))$("discoverSearchInput").addEventListener("input",renderDiscoverPeople);
+      if($("discoverFilters"))$("discoverFilters").querySelectorAll("[data-filter]").forEach(btn=>btn.addEventListener("click",()=>{
+        discoverFilter=btn.dataset.filter;
+        $("discoverFilters").querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===btn));
+        $("discoverSectionTitle").textContent=discoverFilter==="online"?"Online Now - Talk Now":discoverFilter==="new"?"New on Duo Talk":discoverFilter==="nearby"?"People Nearby":"People on Duo Talk";
+        renderDiscoverPeople();
+      }));
       function openStoryViewer(data) { if(!data)return;activeStoryData=data;$("storyViewerName").textContent=data.name||"Status";$("storyViewerTime").textContent=data.timeLabel||"10 min ago";$("storyViewerImage").src=data.image;$("storyViewerCaption").textContent=data.caption||"";$("storyViewerModal").classList.remove("hidden");$("storyProgressBar").style.animation="storyProgress 5s linear forwards";clearTimeout(window.duoStoryTimer);window.duoStoryTimer=setTimeout(closeStoryViewer,5000); }
       function closeStoryViewer(){ $("storyViewerModal").classList.add("hidden");clearTimeout(window.duoStoryTimer); }
       function renderMyStatus(){const circle=$("myStatusCircle");if(!circle)return;const me=core.usersCache.get(core.currentUserId)||{};const photo=me.photoURL||"";circle.innerHTML=(myStatusData?'<img src="'+myStatusData.image+'" alt="My status">':(photo?'<img src="'+photo+'" alt="My photo">':renderAvatarHtml(core.currentUserId,getUserDisplayName(core.currentUserId))))+'<span class="story-plus-badge">+</span>';}
