@@ -2111,3 +2111,10 @@ body.dark-mode .admin-target-card,body.dark-mode .admin-panel-head button{backgr
 .call-beauty-panel strong{font-size:14px}.call-beauty-panel p{font-size:11px;line-height:1.4;color:#cbd5e1;margin:5px 0 10px}
 .call-beauty-panel select{width:100%;padding:10px;border:1px solid rgba(255,255,255,.2);border-radius:10px;background:#172535;color:#fff;font:inherit}
 .call-beauty-panel.hidden{display:none!important}
+
+
+.admin-owner-count-field{margin:14px 0;padding:13px;border:1px solid var(--border-soft,#dce3ed);border-radius:13px;display:flex;flex-direction:column;gap:8px}
+.admin-owner-count-field label strong{display:block;font-size:13px}
+.admin-owner-count-field label small{display:block;color:var(--text-muted,#778195);font-size:11px;margin-top:4px;line-height:1.4}
+.admin-owner-count-field input{width:100%;box-sizing:border-box;padding:11px;border:1px solid var(--border-soft,#dce3ed);border-radius:10px;background:var(--input-bg,#f8fafc);color:inherit;font:inherit}
+body.dark-mode .admin-owner-count-field input{background:#0a1118;border-color:#263442;color:#f4f7fb}
