@@ -2170,6 +2170,18 @@
         try { renderSettingsCounts(); } catch {}
         try { if (activePublicProfileUid) renderPublicProfilePage(); } catch {}
       };
+      window.DuoApplyAppFeatureFlags = function (features) {
+        const f = Object.assign({ discover:true, chat:true, calls:true, secretBox:false, vip:false, banners:false }, features || {});
+        const apply = (selector, enabled) => document.querySelectorAll(selector).forEach(el => el.classList.toggle("duo-admin-feature-hidden", !enabled));
+        apply('.bnav-item[data-target="viewDiscover"], #viewDiscover', f.discover !== false);
+        apply('.bnav-item[data-target="viewCalls"], #viewCalls', f.calls !== false);
+        apply('#homeChatsList, #fabComposeBtn', f.chat !== false);
+        document.querySelectorAll('[data-duo-feature="secretBox"]').forEach(el => el.classList.toggle("duo-admin-feature-hidden", f.secretBox !== true));
+        document.querySelectorAll('[data-duo-feature="vip"]').forEach(el => el.classList.toggle("duo-admin-feature-hidden", f.vip !== true));
+        document.querySelectorAll('[data-duo-feature="banners"]').forEach(el => el.classList.toggle("duo-admin-feature-hidden", f.banners !== true));
+        if (f.discover === false && document.querySelector('.bnav-item.active[data-target="viewDiscover"]')) document.querySelector('.bnav-item[data-target="viewHome"]')?.click();
+        if (f.calls === false && document.querySelector('.bnav-item.active[data-target="viewCalls"]')) document.querySelector('.bnav-item[data-target="viewHome"]')?.click();
+      };
       function isDuoTalkVerified(uid) {
         const clean = String(core.sanitizeId(uid) || "").trim().replace(/^@/, "").toLowerCase();
         const controls = getAdminUserControls(uid);
@@ -6132,6 +6144,10 @@
             snap.forEach(doc => items.push({ userId: doc.id, ...(doc.data() || {}) }));
             if (typeof window.DuoApplyAdminUserControls === "function") window.DuoApplyAdminUserControls(items);
           }, error => console.warn("Admin controls listener:", error && error.message || error));
+          db.collection("appConfig").doc("global").onSnapshot((doc) => {
+            const data = doc.exists ? doc.data() || {} : {};
+            if (typeof window.DuoApplyAppFeatureFlags === "function") window.DuoApplyAppFeatureFlags(data.features || {});
+          }, error => console.warn("App feature flags listener:", error && error.message || error));
           db.collection("users").onSnapshot((snap) => {
             snap.forEach((doc) => {
               const d = doc.data() || {};
