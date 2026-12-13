@@ -5138,6 +5138,18 @@
           const remoteMuted = isOutgoingCall ? !!d.receiverMuted : !!d.callerMuted;
           isRemoteCallMuted = remoteMuted;
           if ($("callAvatarMutedBadge")) $("callAvatarMutedBadge").classList.toggle("hidden", !remoteMuted);
+          const remoteCameraOff = isOutgoingCall ? !!d.receiverCameraOff : !!d.callerCameraOff;
+          $("remoteCallAvatarFallback").classList.toggle("hidden", !remoteCameraOff);
+          if (remoteCameraOff) {
+            const remoteUser = core.usersCache.get(activeCallPeerId) || {};
+            const remotePhoto = remoteUser.avatarUrl || remoteUser.photoURL || remoteUser.profilePic || remoteUser.profileImage || "";
+            $("remoteCallAvatarFallback").style.backgroundImage = remotePhoto ? "linear-gradient(rgba(5,10,20,.18),rgba(5,10,20,.18)),url('" + String(remotePhoto).replace(/'/g,"%27") + "')" : "";
+            $("remoteCallAvatarFallback").style.backgroundSize = "cover";
+            $("remoteCallAvatarFallback").style.backgroundPosition = "center";
+            $("remoteCallVideo").classList.toggle("camera-off", remoteCameraOff);
+          } else {
+            $("remoteCallVideo").classList.remove("camera-off");
+          }
         });
       }
 
