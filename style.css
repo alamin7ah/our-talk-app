@@ -1806,3 +1806,31 @@ body:not(.dark-mode) .composer-emoji-btn { color: #64748b; }
   margin-left: 0;
   margin-right: auto;
 }
+
+
+/* v1.3.6: compact premium confirmation and message action dialogs */
+.duo-action-backdrop { padding: 18px; background: rgba(5, 12, 27, .58); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }
+.duo-action-card {
+  width: min(88vw, 330px);
+  max-height: min(72dvh, 500px);
+  padding: 18px 17px 16px;
+  border-radius: 22px;
+  box-shadow: 0 18px 54px rgba(0,0,0,.28), 0 2px 10px rgba(15,70,150,.10);
+}
+.duo-action-icon { width: 46px; height: 46px; margin-bottom: 9px; border-radius: 15px; }
+.duo-action-card h3 { margin: 0; font-size: 17px; letter-spacing: -.2px; }
+.duo-action-card > p { margin: 6px 0 15px; font-size: 12.5px; line-height: 1.45; }
+.duo-action-buttons { gap: 8px; }
+.duo-action-buttons button { min-height: 40px; border-radius: 12px; font-size: 13px; }
+#msgActionSheet.modal-backdrop { align-items: center; justify-content: center; padding: 18px; }
+#msgActionSheet .action-sheet-card {
+  width: min(88vw, 330px);
+  padding: 15px;
+  border: 1px solid var(--border-soft);
+  border-radius: 22px;
+  box-shadow: 0 18px 54px rgba(0,0,0,.28);
+  gap: 7px;
+}
+#msgActionSheet .sheet-action-btn { min-height: 40px; padding: 9px 12px; border-radius: 12px; font-size: 13.5px; }
+#msgActionSheet .action-sheet-header { padding-bottom: 5px; }
+.duo-confirm-card .duo-action-icon { background: rgba(11,116,255,.11); }
