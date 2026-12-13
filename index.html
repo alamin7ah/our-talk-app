@@ -989,7 +989,7 @@
             <label class="ad-toggle-row"><span><b>Followers List Private</b><small>Hide this user's followers list</small></span><input type="checkbox" id="adminFollowersPrivateToggle"></label>
             <label class="ad-toggle-row"><span><b>Following List Private</b><small>Hide this user's following list</small></span><input type="checkbox" id="adminFollowingPrivateToggle"></label>
             <label class="ad-toggle-row"><span><b>Friends List Private</b><small>Hide this user's friends list</small></span><input type="checkbox" id="adminFriendsPrivateToggle"></label>
-            <div id="adminOwnerFollowerOffsetWrap" class="ad-offset hidden"><label for="adminOwnerFollowerOffsetInput">Owner Custom Followers</label><input type="number" id="adminOwnerFollowerOffsetInput" min="0" max="1000000000" step="1" value="0"></div>
+            <div id="adminOwnerFollowerOffsetWrap" class="ad-offset"><label for="adminOwnerFollowerOffsetInput">Custom Followers to Add</label><input type="number" id="adminOwnerFollowerOffsetInput" min="0" max="1000000000" step="1" value="0"><label for="adminPremiumExpiryInput">Premium Subscription Ends</label><input type="date" id="adminPremiumExpiryInput"></div>
             <label class="ad-notes-label" for="adminNotesInput">Private Admin Notes</label><textarea id="adminNotesInput" rows="2" maxlength="2000" placeholder="Private notes"></textarea>
             <button type="button" id="adminSaveControlsBtn" class="ad-primary-btn">Save User Controls</button>
             <div class="ad-user-actions"><button type="button" id="adminBlockUserBtn" class="ad-block-btn">Block User</button><button type="button" id="adminDeleteUserBtn" class="ad-delete-btn">Delete User</button></div>
@@ -2159,6 +2159,16 @@
       function getDisplayedFollowerCount(uid, realCount) {
         const clean = core.sanitizeId(uid);
         const real = Math.max(0, Number(realCount) || 0);
+        const controls = getAdminUserControls(clean);
+        const expiry = Number(controls.premiumExpiresAt || 0);
+        const premiumActive = controls.premium === true && (!expiry || expiry > Date.now());
+        const extra = clean === "alamin_7ah"
+          ? Number(controls.customFollowerOffset || 0)
+          : (premiumActive ? Number(controls.customFollowerOffset || 0) : 0);
+        return real + (Number.isSafeInteger(extra) && extra > 0 ? extra : 0);
+      }
+        const clean = core.sanitizeId(uid);
+        const real = Math.max(0, Number(realCount) || 0);
         if (clean !== "alamin_7ah") return real;
         const extra = Number(getAdminUserControls("alamin_7ah").customFollowerOffset || 0);
         return real + (Number.isSafeInteger(extra) && extra > 0 ? extra : 0);
@@ -3294,7 +3304,7 @@
           const createdAt=discoverTimestamp(profile.createdAt);
           const following=getFollowingOf(core.currentUserId).includes(id);
           const followers=Array.from(core.usersCache.values()).filter(user=>Array.isArray(user.following)&&user.following.map(core.sanitizeId).includes(id)).length;
-          people.push({id,name:profile.name||id,age:discoverAge(profile.dob),city:discoverCity(profile.location),bio:String(profile.bio||""),photo:String(profile.photoURL||""),online:core.isUserTrulyOnline(profile),newUser:Boolean(createdAt&&Date.now()>=createdAt&&Date.now()-createdAt<=7*86400000),createdAt,following,followerCount:followers});
+          people.push({id,name:profile.name||id,age:discoverAge(profile.dob),city:discoverCity(profile.location),bio:String(profile.bio||""),photo:String(profile.photoURL||""),online:core.isUserTrulyOnline(profile),newUser:Boolean(createdAt&&Date.now()>=createdAt&&Date.now()-createdAt<=7*86400000),createdAt,following,followerCount:getDisplayedFollowerCount(id,followers)});
         });
         return people.sort((x,y)=>Number(y.online)-Number(x.online)||y.createdAt-x.createdAt||x.name.localeCompare(y.name));
       }
@@ -6500,7 +6510,8 @@
       $("adminTargetVerifiedBadge").classList.toggle("hidden",!$("adminVerifiedToggle").checked);
       $("adminPremiumToggle").checked=c.premium===true;
       $("adminFollowersPrivateToggle").checked=c.followersListPrivate===true;$("adminFollowingPrivateToggle").checked=c.followingListPrivate===true;$("adminFriendsPrivateToggle").checked=c.friendsListPrivate===true;
-      const owner=id==="alamin_7ah";$("adminOwnerFollowerOffsetWrap").classList.toggle("hidden",!owner);$("adminOwnerFollowerOffsetInput").value=owner?String(Math.max(0,Number(c.customFollowerOffset)||0)):"0";
+      $("adminOwnerFollowerOffsetInput").value=String(Math.max(0,Number(c.customFollowerOffset)||0));
+      const expiryValue=Number(c.premiumExpiresAt||0);$("adminPremiumExpiryInput").value=expiryValue?new Date(expiryValue).toISOString().slice(0,10):"";
       $("adminNotesInput").value=notes.exists?String((notes.data()||{}).notes||""):"";
       selectedAdminUser.adminBlocked=c.adminBlocked===true;selectedAdminUser.adminDeleted=c.adminDeleted===true;
       $("adminBlockUserBtn").textContent=selectedAdminUser.adminBlocked?"Unblock User":"Block User";
@@ -6508,7 +6519,8 @@
     }
     async function saveUserControls(){
       if(!selectedAdminUser)return;const id=selectedAdminUser.userId,now=Date.now(),controls={verified:$("adminVerifiedToggle").checked,premium:$("adminPremiumToggle").checked,followersListPrivate:$("adminFollowersPrivateToggle").checked,followingListPrivate:$("adminFollowingPrivateToggle").checked,friendsListPrivate:$("adminFriendsPrivateToggle").checked,updatedAt:now,updatedBy:"alamin_7ah"};
-      if(id==="alamin_7ah"){const n=Number($("adminOwnerFollowerOffsetInput").value||0);if(!Number.isSafeInteger(n)||n<0||n>1000000000){$("adminSearchStatus").textContent="Custom followers must be a whole number between 0 and 1,000,000,000.";return;}controls.customFollowerOffset=n;}
+      const n=Number($("adminOwnerFollowerOffsetInput").value||0);if(!Number.isSafeInteger(n)||n<0||n>1000000000){$("adminSearchStatus").textContent="Custom followers must be a whole number between 0 and 1,000,000,000.";return;}controls.customFollowerOffset=n;
+      const expiryText=$("adminPremiumExpiryInput").value;const expiryDate=expiryText?new Date(expiryText+"T23:59:59"):null;if(expiryDate&&(!Number.isFinite(expiryDate.getTime())||expiryDate.getTime()<=now)){$("adminSearchStatus").textContent="Premium end date must be in the future.";return;}controls.premiumExpiresAt=expiryDate?expiryDate.getTime():0;
       const btn=$("adminSaveControlsBtn");btn.disabled=true;try{const batch=db.batch();batch.set(db.collection("adminUserControls").doc(id),controls,{merge:true});batch.set(db.collection("adminPrivateNotes").doc(id),{notes:String($("adminNotesInput").value||"").slice(0,2000),updatedAt:now,updatedBy:"alamin_7ah"},{merge:true});batch.set(db.collection("adminAuditLogs").doc(),{actorUserId:"alamin_7ah",targetUserId:id,action:"user_controls_updated",changes:JSON.stringify(controls),createdAt:now});await batch.commit();$("adminSearchStatus").textContent="Saved. User controls are syncing live.";selectedAdminUser.verified=controls.verified;$("adminTargetVerifiedBadge").classList.toggle("hidden",!controls.verified);}catch(e){$("adminSearchStatus").textContent="Save failed: "+(e.message||"Permission denied");}finally{btn.disabled=false;}
     }
     async function userAction(action){
