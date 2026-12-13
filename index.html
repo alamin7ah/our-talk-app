@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<!-- DuoTalk release v1.3.12 -->
+<!-- DuoTalk release v1.3.13 -->
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#f5faff" id="metaThemeColor" />
-  <meta name="app-version" content="1.3.12" />
+  <meta name="app-version" content="1.3.13" />
   <title>Duo Talk</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -370,7 +370,7 @@
           <span class="smenu-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 11v5m0-8h.01"/></svg></span>
           <div class="smenu-texts">
             <strong>About Duo Talk</strong>
-            <small>Version 1.3.12 • Chat, Voice &amp; Video Call</small>
+            <small>Version 1.3.13 • Chat, Voice &amp; Video Call</small>
           </div>
           <span class="cs-chevron">›</span>
         </button>
@@ -977,6 +977,10 @@
         <label class="admin-toggle-row"><span><strong>Verified Badge</strong><small>Show or remove the green verified badge</small></span><input type="checkbox" id="adminVerifiedToggle"></label>
         <label class="admin-toggle-row"><span><strong>Followers List Private</strong><small>Hide the real followers list</small></span><input type="checkbox" id="adminFollowersPrivateToggle"></label>
         <label class="admin-toggle-row"><span><strong>Following List Private</strong><small>Hide the following list</small></span><input type="checkbox" id="adminFollowingPrivateToggle"></label>
+        <div id="adminOwnerFollowerOffsetWrap" class="admin-owner-count-field hidden">
+          <label for="adminOwnerFollowerOffsetInput"><strong>Owner Custom Followers</strong><small>Extra count added to real followers. Only @alamin_7ah.</small></label>
+          <input type="number" id="adminOwnerFollowerOffsetInput" min="0" max="1000000000" step="1" value="0" inputmode="numeric">
+        </div>
         <label class="admin-notes-label" for="adminNotesInput">Private Admin Notes</label>
         <textarea id="adminNotesInput" rows="3" maxlength="2000" placeholder="Private notes visible only to Super Admin"></textarea>
         <button type="button" id="adminSaveControlsBtn" class="admin-save-btn">Save User Controls</button>
@@ -2138,6 +2142,13 @@
       function getAdminUserControls(uid) {
         return adminUserControlsCache.get(core.sanitizeId(uid)) || {};
       }
+      function getDisplayedFollowerCount(uid, realCount) {
+        const clean = core.sanitizeId(uid);
+        const real = Math.max(0, Number(realCount) || 0);
+        if (clean !== "alamin_7ah") return real;
+        const extra = Number(getAdminUserControls("alamin_7ah").customFollowerOffset || 0);
+        return real + (Number.isSafeInteger(extra) && extra > 0 ? extra : 0);
+      }
       window.DuoApplyAdminUserControls = function (items) {
         adminUserControlsCache.clear();
         (Array.isArray(items) ? items : []).forEach(item => {
@@ -2451,7 +2462,7 @@
         if ($("csCopyUidBtn")) {
           $("csCopyUidBtn").dataset.uid = peerId;
         }
-        if ($("csPeerFollowersCount")) $("csPeerFollowersCount").textContent = String(stats.followers.length);
+        if ($("csPeerFollowersCount")) $("csPeerFollowersCount").textContent = String(getDisplayedFollowerCount(peerId, stats.followers.length));
         if ($("csPeerFriendsCount")) $("csPeerFriendsCount").textContent = String(stats.friends.length);
         if ($("csPeerFollowingCount")) $("csPeerFollowingCount").textContent = String(stats.following.length);
       }
@@ -2470,7 +2481,7 @@
 
       function renderSettingsCounts() {
         const myStats = computeUserSocialStats(core.currentUserId);
-        if ($("statFollowersCount")) $("statFollowersCount").textContent = String(myStats.followers.length);
+        if ($("statFollowersCount")) $("statFollowersCount").textContent = String(getDisplayedFollowerCount(core.currentUserId, myStats.followers.length));
         if ($("statFriendsCount")) $("statFriendsCount").textContent = String(myStats.friends.length);
         if ($("statFollowingCount")) $("statFollowingCount").textContent = String(myStats.following.length);
 
@@ -2594,7 +2605,7 @@
         const stats = computeUserSocialStats(targetUid);
         $("publicProfileFollowingCount").textContent = String(stats.following.length);
         $("publicProfileFriendsCount").textContent = String(stats.friends.length);
-        $("publicProfileFollowersCount").textContent = String(stats.followers.length);
+        $("publicProfileFollowersCount").textContent = String(getDisplayedFollowerCount(targetUid, stats.followers.length));
         $("publicProfileFollowingCount").style.display = isSocialCountVisible(targetUid, "following") ? "" : "none";
         $("publicProfileFollowersCount").style.display = isSocialCountVisible(targetUid, "followers") ? "" : "none";
 
@@ -6444,6 +6455,9 @@
         $("adminVerifiedToggle").checked = typeof controls.verified === "boolean" ? controls.verified : false;
         $("adminFollowersPrivateToggle").checked = controls.followersListPrivate === true;
         $("adminFollowingPrivateToggle").checked = controls.followingListPrivate === true;
+        const ownerOnly = userId === "alamin_7ah";
+        $("adminOwnerFollowerOffsetWrap").classList.toggle("hidden", !ownerOnly);
+        $("adminOwnerFollowerOffsetInput").value = ownerOnly ? String(Math.max(0, Number(controls.customFollowerOffset) || 0)) : "0";
         $("adminNotesInput").value = notes;
         box.classList.remove("hidden");
         status.textContent = "User loaded. Changes are saved securely to Firebase.";
@@ -6466,6 +6480,16 @@
         updatedBy: "alamin_7ah"
       };
       const notes = String($("adminNotesInput").value || "").slice(0, 2000);
+      if (selectedAdminUser.userId === "alamin_7ah") {
+        const rawExtra = Number($("adminOwnerFollowerOffsetInput").value || 0);
+        if (!Number.isSafeInteger(rawExtra) || rawExtra < 0 || rawExtra > 1000000000) {
+          $("adminSearchStatus").textContent = "Enter a whole number from 0 to 1,000,000,000.";
+          button.disabled = false;
+          button.textContent = "Save User Controls";
+          return;
+        }
+        controls.customFollowerOffset = rawExtra;
+      }
       try {
         const batch = db.batch();
         batch.set(db.collection("adminUserControls").doc(selectedAdminUser.userId), controls, { merge: true });
