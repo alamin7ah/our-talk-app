@@ -4944,8 +4944,7 @@
         $("localCallVideo").classList.toggle("camera-off",isLocalCameraOff);
         $("localCallAvatarFallback").classList.toggle("hidden",!isLocalCameraOff);
         if (isLocalCameraOff) {
-          const me = core.usersCache.get(core.currentUserId) || {};
-          const photo = me.avatarUrl || me.photoURL || me.profilePic || me.profileImage || "";
+          const photo = typeof getUserPhotoURL === "function" ? getUserPhotoURL(core.currentUserId) : "";
           $("localCallAvatarFallback").style.backgroundImage = photo ? "linear-gradient(rgba(5,10,20,.18),rgba(5,10,20,.18)),url('" + String(photo).replace(/'/g,"%27") + "')" : "";
           $("localCallAvatarFallback").style.backgroundSize = "cover";
           $("localCallAvatarFallback").style.backgroundPosition = "center";
@@ -5143,8 +5142,7 @@
           const remoteCameraOff = isOutgoingCall ? !!d.receiverCameraOff : !!d.callerCameraOff;
           $("remoteCallAvatarFallback").classList.toggle("hidden", !remoteCameraOff);
           if (remoteCameraOff) {
-            const remoteUser = core.usersCache.get(activeCallPeerId) || {};
-            const remotePhoto = remoteUser.avatarUrl || remoteUser.photoURL || remoteUser.profilePic || remoteUser.profileImage || "";
+            const remotePhoto = typeof getUserPhotoURL === "function" ? getUserPhotoURL(activeCallPeerId) : "";
             $("remoteCallAvatarFallback").style.backgroundImage = remotePhoto ? "linear-gradient(rgba(5,10,20,.18),rgba(5,10,20,.18)),url('" + String(remotePhoto).replace(/'/g,"%27") + "')" : "";
             $("remoteCallAvatarFallback").style.backgroundSize = "cover";
             $("remoteCallAvatarFallback").style.backgroundPosition = "center";
