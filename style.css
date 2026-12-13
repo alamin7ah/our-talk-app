@@ -1,4 +1,4 @@
-/* Duo Talk Version: 1.3.14 */
+/* Duo Talk Version: 1.4.5 */
 :root {
   --bg-top: #f5faff;
   --bg-mid: #eef6ff;
@@ -2141,3 +2141,124 @@ body.dark-mode .admin-owner-count-field input{background:#0a1118;border-color:#2
 .ad-audit-list{background:#fff;border-radius:15px;padding:0 12px}.ad-audit-row{padding:12px 0;border-bottom:1px solid #edf2ee;font-size:10px;color:#475569;overflow-wrap:anywhere}.ad-footer{text-align:center;color:#64748b;font-size:10px;padding:20px 0 6px}
 .ad-bottom-nav{flex:0 0 auto;display:grid;grid-template-columns:repeat(5,1fr);padding:8px 4px calc(8px + env(safe-area-inset-bottom,0px));background:#fff;border-top:1px solid #e2ebe5;box-shadow:0 -5px 20px #0b3d2e0b}.ad-bottom-nav button{border:0;background:transparent;color:#64748b;font-size:9px;font-weight:800;display:flex;flex-direction:column;align-items:center;gap:3px}.ad-bottom-nav button span{font-size:18px}.ad-bottom-nav button.active{color:#16a34a}
 @media(min-width:561px){.admin-dashboard{border-radius:22px!important;height:min(94dvh,900px)}.admin-dashboard-backdrop{padding:16px!important}}
+
+
+/* Duo Talk v1.4.5 — unified deep-green and white-card visual theme.
+   Visual-only overrides: existing markup, navigation and behavior remain unchanged. */
+:root {
+  --bg-top:#063d2e;
+  --bg-mid:#07543b;
+  --bg-bot:#043626;
+  --surface:#ffffff;
+  --surface-soft:#e8f7ef;
+  --header-bar-bg:#063d2e;
+  --text-main:#10243f;
+  --text-muted:#667487;
+  --border-soft:rgba(255,255,255,.34);
+  --shadow-glow:rgba(0,20,12,.24);
+  --sent-bubble-bg:#087b46;
+  --sent-bubble-text:#ffffff;
+  --sent-bubble-border:rgba(255,255,255,.18);
+}
+body.dark-mode {
+  --bg-top:#063d2e;
+  --bg-mid:#07543b;
+  --bg-bot:#043626;
+  --surface:#ffffff;
+  --surface-soft:#e8f7ef;
+  --header-bar-bg:#063d2e;
+  --text-main:#10243f;
+  --text-muted:#667487;
+  --border-soft:rgba(255,255,255,.34);
+  --shadow-glow:rgba(0,20,12,.24);
+}
+html,body { background:#063d2e; color:var(--text-main); }
+.home-shell { background:linear-gradient(145deg,#064b36 0%,#063d2e 48%,#032f24 100%); }
+.home-header { background:#063d2e; color:#fff; }
+.hm-duo { color:#fff; }
+.hm-talk { color:#19d477; }
+.home-header .soft-circle-btn,
+.home-header .soft-circle-btn.blue-ico {
+  color:#fff;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.2);
+  box-shadow:none;
+}
+.tab-panel { color:#fff; }
+.story-card { background:transparent;border:0;box-shadow:none;padding:12px 2px;margin-bottom:8px; }
+.story-slot,.story-name { color:#fff; }
+.story-circle { background:#f2f8ff;color:#10243f; }
+.story-camera-ring,.story-circle.offline-ring { border-color:rgba(255,255,255,.82); }
+.story-circle.green-ring { border:3px solid #19d477; }
+.story-plus-badge { background:#16a34a;border-color:#063d2e; }
+.home-chats-list { gap:7px; }
+.chat-thread-card,.social-user-row-card,.panel-card,.prof-hero-card,
+.call-history-head-card,.call-history-row,.settings-menu-group,
+.public-profile-info-card,.public-profile-stats,.profile-message-card,
+.group-card,.discover-person-card,.story-composer-card,.action-sheet-card,
+.modal-card,.settings-detail-card {
+  background:#fff;color:#10243f;border-color:#dbe7e2;
+  box-shadow:0 5px 16px rgba(0,0,0,.14);
+}
+.chat-thread-card { border:0;border-radius:20px;padding:10px 13px; }
+.chat-thread-info strong,.chat-thread-info small { color:#10243f; }
+.chat-thread-av { background:linear-gradient(135deg,#19b8ee,#087bdf); }
+.home-bottom-nav {
+  background:#fff;border-top:1px solid #e5eee9;
+  box-shadow:0 -6px 24px rgba(0,0,0,.16);
+}
+.bnav-item { color:#657487; }
+.bnav-item.active { color:#16a34a; }
+.bnav-item.active::after { background:#16a34a; }
+.floating-chat-fab { background:linear-gradient(135deg,#19d477,#0da85c);color:#fff;box-shadow:0 10px 24px rgba(0,0,0,.22); }
+.discover-page { color:#fff; }
+.discover-heading h1,.discover-heading p,
+.discover-section-title h2,.discover-section-title span { color:#fff; }
+.discover-search { background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.34);border-radius:28px; }
+.discover-search svg { color:#19d477; }
+.discover-search input { color:#fff; }
+.discover-search input::placeholder { color:rgba(255,255,255,.76); }
+.discover-filter { background:#fff;color:#10243f;border-color:#fff;border-radius:24px; }
+.discover-filter.active { background:#16c96b;border-color:#16c96b;color:#fff; }
+.discover-person-card { border:0;border-radius:22px;padding:13px 11px;box-shadow:0 6px 18px rgba(0,0,0,.16); }
+.discover-person-info strong { color:#10243f; }
+.discover-person-info span,.discover-person-info p { color:#667487; }
+.discover-person-photo img,.discover-avatar-fallback { border-color:#d8f4e3; }
+.discover-follow-btn { background:#e4f7eb;color:#087b46; }
+.discover-follow-btn.following { background:#e8eeeb;color:#52635a; }
+.discover-chat-btn { background:#16c96b;color:#fff; }
+.call-history-head-card strong,.call-history-head-card small { color:#10243f; }
+.prof-hero-card,.settings-menu-group,.panel-card { border-radius:22px; }
+.tab-panel .panel-muted,.tab-panel .discover-heading p { color:rgba(255,255,255,.78); }
+.tab-panel .panel-card .panel-muted,
+.tab-panel .prof-hero-card .panel-muted { color:#667487; }
+button.primary,.gradient-pill-btn,.mini-pill-btn,.ep-save-gradient-btn,
+.profile-primary-btn,.follow-action-btn { background:linear-gradient(135deg,#19d477,#0da85c); }
+.sub-overlay { background:#063d2e; }
+.sub-topbar,.inbox-top-flush-box { background:#063d2e;color:#fff; }
+.inbox-screen { background:#063d2e; }
+.inbox-top-2100 { background:#063d2e;color:#fff; }
+.meta-2100-peer > div,.meta-2100-peer small { color:#fff; }
+.btn-2100-back,.tile-2100-btn { color:#fff; }
+.inbox-messages-box { background:transparent; }
+.chat-msg-row.mine .msg-bubble-box { background:#087b46;color:#fff;border-color:#087b46; }
+.chat-msg-row.theirs .msg-bubble-box { background:#fff;color:#10243f; }
+.bar-2101-pill { background:#fff; }
+.input-2101-box { background:#f1f8f4;color:#10243f; }
+.send-2101-circle,.voice-blue-pill { background:linear-gradient(135deg,#19d477,#0da85c); }
+.voice-trash-btn,.voice-send-arrow,.ico-2101-btn { color:#0b9650; }
+.soft-circle-btn.blue-ico,.mini-pill-btn { color:#fff; }
+.tab-panel input:not([type="checkbox"]):not([type="radio"]),
+.tab-panel textarea,.tab-panel select,
+.sub-overlay input,.sub-overlay textarea,.sub-overlay select {
+  accent-color:#16a34a;
+}
+.tab-panel button:not(.bnav-item):focus-visible,
+.home-header button:focus-visible { outline:2px solid #19d477;outline-offset:2px; }
+body.dark-mode .chat-thread-card,
+body.dark-mode .panel-card,
+body.dark-mode .prof-hero-card,
+body.dark-mode .call-history-head-card,
+body.dark-mode .discover-person-card,
+body.dark-mode .settings-menu-group { background:#fff;color:#10243f; }
+body.dark-mode .chat-thread-info strong,
+body.dark-mode .chat-thread-info small,
+body.dark-mode .discover-person-info strong { color:#10243f; }
