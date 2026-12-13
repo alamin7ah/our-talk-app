@@ -837,6 +837,7 @@
       <video id="remoteCallVideo" autoplay playsinline class="remote-call-video"></video>
       <video id="localCallVideo" autoplay playsinline muted class="local-call-video"></video>
       <div id="localCallAvatarFallback" class="call-local-avatar-fallback hidden"></div>
+      <div id="remoteCallAvatarFallback" class="call-remote-avatar-fallback hidden"></div>
       <div id="callScreenShareBadge" class="call-screen-share-badge hidden"><span></span><b>You're sharing your screen</b><button type="button" id="stopCallScreenShareBtn">Stop sharing</button></div>
     </div>
 
@@ -903,7 +904,7 @@
             <circle cx="18" cy="17" r="2.1" />
           </svg>
         </span>
-        <small>Keypad</small>
+        <small id="callKeypadText">Switch camera</small>
       </button>
 
       <button type="button" class="call-ctrl-btn video-only-control hidden" id="callScreenShareBtn"><span class="call-ctrl-circle" id="callScreenShareCircle"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4m-3-9 3-3 3 3"/></svg></span><small id="callScreenShareText">Share screen</small></button>
@@ -915,7 +916,7 @@
             <circle cx="12" cy="19" r="2.2" />
           </svg>
         </span>
-        <small>More</small>
+        <small id="callMoreText">Camera off</small>
       </button>
     </div>
 
@@ -4891,8 +4892,10 @@
         const stage = $("callVideoStage"), local = $("localCallVideo"), remote = $("remoteCallVideo");
         if (!stage || stage.dataset.gesturesReady) return;
         stage.dataset.gesturesReady = "1";
+        let dragMoved = false;
         [local, remote].forEach(video => video.addEventListener("click", event => {
           event.stopPropagation();
+          if (dragMoved) { dragMoved = false; return; }
           setCallVideoPrimary(video.id === "localCallVideo" ? "local" : "remote");
         }));
         stage.addEventListener("click", event => {
@@ -4902,11 +4905,12 @@
         local.addEventListener("pointerdown", event => {
           if (stage.dataset.videoPrimary === "local") return;
           const rect = local.getBoundingClientRect();
-          drag = { x:event.clientX, y:event.clientY, left:rect.left, top:rect.top };
+          drag = { x:event.clientX, y:event.clientY, left:rect.left, top:rect.top }; dragMoved=false;
           local.setPointerCapture(event.pointerId);
         });
         local.addEventListener("pointermove", event => {
           if (!drag) return;
+          if (Math.abs(event.clientX-drag.x)>5 || Math.abs(event.clientY-drag.y)>5) dragMoved=true;
           local.style.left = Math.max(8, Math.min(innerWidth-local.offsetWidth-8, drag.left+event.clientX-drag.x))+"px";
           local.style.top = Math.max(64, Math.min(innerHeight-local.offsetHeight-110, drag.top+event.clientY-drag.y))+"px";
           local.style.right="auto"; local.style.bottom="auto";
@@ -4937,6 +4941,13 @@
         localCallStream.getVideoTracks().forEach(track => track.enabled=!isLocalCameraOff);
         $("localCallVideo").classList.toggle("camera-off",isLocalCameraOff);
         $("localCallAvatarFallback").classList.toggle("hidden",!isLocalCameraOff);
+        if (isLocalCameraOff) {
+          const me = core.usersCache.get(core.currentUserId) || {};
+          const photo = me.avatarUrl || me.photoURL || me.profilePic || me.profileImage || "";
+          $("localCallAvatarFallback").style.backgroundImage = photo ? "linear-gradient(rgba(5,10,20,.18),rgba(5,10,20,.18)),url('" + String(photo).replace(/'/g,"%27") + "')" : "";
+          $("localCallAvatarFallback").style.backgroundSize = "cover";
+          $("localCallAvatarFallback").style.backgroundPosition = "center";
+        }
         $("callMoreCircle").classList.toggle("active-state",isLocalCameraOff);
         $("callMoreText").textContent=isLocalCameraOff?"Camera on":"Camera off";
         if(db&&activeCallRecordId){
@@ -5177,8 +5188,10 @@
         $("callStatusPill").classList.toggle("hidden", isVideo);
         $("callWaveBars").classList.toggle("hidden", isVideo);
         $("callScreenShareBtn").classList.toggle("hidden", !isVideo);
-        $("callMoreBtn").classList.toggle("hidden", isVideo);
-        $("callKeypadBtn").classList.toggle("hidden", isVideo);
+        $("callMoreBtn").classList.remove("hidden");
+        $("callKeypadBtn").classList.remove("hidden");
+        $("callMoreText").textContent = "Camera off";
+        $("callKeypadText").textContent = "Switch camera";
         if (isVideo) setCallVideoPrimary("local");
 
         $("callMuteCircle").classList.remove("active-state");
@@ -5259,14 +5272,8 @@
         isCallEnding = false;
         isCallMuted = false;
         isRemoteCallMuted = !!callDoc.callerMuted;
-        isSpeakerOn = activeCallMode === "Video Call";
-        callNativeBridge("setCallAudioRoute", [isSpeakerOn]);
-        $("callSpeakerCircle").classList.toggle("active-state", isSpeakerOn);
-        $("callSpeakerText").textContent = isSpeakerOn ? "Speaker On" : "Speaker";
         $("callMuteCircle").classList.remove("active-state");
         $("callMuteText").textContent = "Mute";
-        $("callSpeakerCircle").classList.remove("active-state");
-        $("callSpeakerText").textContent = "Speaker";
         if ($("callAvatarMutedBadge")) $("callAvatarMutedBadge").classList.toggle("hidden", isRemoteCallMuted);
 
         const callerUid = core.sanitizeId(callDoc.callerId);
@@ -5274,6 +5281,10 @@
         core.activePeerId = callerUid;
         activeCallPeerId = callerUid;
         activeCallMode = isVideo ? "Video Call" : "Audio Call";
+        isSpeakerOn = isVideo;
+        callNativeBridge("setCallAudioRoute", [isSpeakerOn]);
+        $("callSpeakerCircle").classList.toggle("active-state", isSpeakerOn);
+        $("callSpeakerText").textContent = isSpeakerOn ? "Speaker On" : "Speaker";
         activeCallRecordId = callDoc.callId;
         isOutgoingCall = false;
         isCallConnected = false;
@@ -5292,8 +5303,10 @@
         $("callStatusPill").classList.toggle("hidden", isVideo);
         $("callWaveBars").classList.toggle("hidden", isVideo);
         $("callScreenShareBtn").classList.toggle("hidden", !isVideo);
-        $("callMoreBtn").classList.toggle("hidden", isVideo);
-        $("callKeypadBtn").classList.toggle("hidden", isVideo);
+        $("callMoreBtn").classList.remove("hidden");
+        $("callKeypadBtn").classList.remove("hidden");
+        $("callMoreText").textContent = "Camera off";
+        $("callKeypadText").textContent = "Switch camera";
         if (isVideo) setCallVideoPrimary("remote");
         $("callScreen").classList.remove("hidden");
         core.pushNavClose(() => endActiveCall(true, true));
@@ -5476,6 +5489,7 @@
       if ($("callKeypadBtn")) {
         $("callKeypadBtn").addEventListener("click", () => {
           const panel = $("callExtraPanel");
+          if (activeCallMode === "Video Call") { switchCallCamera(); return; }
           const isOpen = !panel.classList.contains("hidden") && panel.dataset.mode === "keypad";
           $("callKeypadCircle").classList.toggle("active-state", !isOpen);
           $("callMoreCircle").classList.remove("active-state");
@@ -5489,6 +5503,7 @@
       if ($("callMoreBtn")) {
         $("callMoreBtn").addEventListener("click", () => {
           const panel = $("callExtraPanel");
+          if (activeCallMode === "Video Call") { toggleLocalCamera(); return; }
           const isOpen = !panel.classList.contains("hidden") && panel.dataset.mode === "more";
           $("callMoreCircle").classList.toggle("active-state", !isOpen);
           $("callKeypadCircle").classList.remove("active-state");
@@ -5504,8 +5519,6 @@
         });
       }
       setupCallVideoGestures();
-      if ($("callKeypadBtn")) $("callKeypadBtn").addEventListener("click", () => switchCallCamera());
-      if ($("callMoreBtn")) $("callMoreBtn").addEventListener("click", () => toggleLocalCamera());
       if ($("callScreenShareBtn")) $("callScreenShareBtn").addEventListener("click", () => toggleCallScreenShare());
       if ($("stopCallScreenShareBtn")) $("stopCallScreenShareBtn").addEventListener("click", () => stopCallScreenShare());
       if ($("hangupCallBtn")) $("hangupCallBtn").addEventListener("click", () => endActiveCall(true, true));
