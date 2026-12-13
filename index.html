@@ -4967,7 +4967,7 @@
         }
         try {
           if(screenShareStream){await stopCallScreenShare();return;}
-          const stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:30,max:30}},audio:false});
+          const stream=await navigator.mediaDevices.getDisplayMedia({video:{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30,max:30}},audio:false});
           const track=stream.getVideoTracks()[0];
           if(!track||!localVideoSender)throw new Error("Screen sharing unavailable");
           screenShareStream=stream;
