@@ -2049,10 +2049,10 @@ body:not(.dark-mode) .composer-emoji-btn { color: #64748b; }
 }
 .call-screen.video-call-mode #callVideoStage[data-video-primary="local"] .call-remote-avatar-fallback,
 .call-screen.video-call-mode #callVideoStage[data-video-primary="remote"] .call-local-avatar-fallback {
-  top:calc(env(safe-area-inset-top, 0px) + 76px);
+  top:auto;
   right:14px;
   left:auto;
-  bottom:auto;
+  bottom:calc(env(safe-area-inset-bottom, 0px) + 166px);
 }
 .call-screen.video-call-mode .call-local-avatar-fallback::after,
 .call-screen.video-call-mode .call-remote-avatar-fallback::after {
