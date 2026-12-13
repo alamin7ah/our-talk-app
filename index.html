@@ -4036,8 +4036,9 @@
             });
           };
 
-          if ($("epCamIconBtn")) $("epCamIconBtn").addEventListener("click", handlePhotoPick);
+          if ($("epCamIconBtn")) $("epCamIconBtn").addEventListener("click", (event) => { event.stopPropagation(); handlePhotoPick(); });
           if ($("epChangePhotoBtn")) $("epChangePhotoBtn").addEventListener("click", handlePhotoPick);
+          if ($("epAvatarPreview")) $("epAvatarPreview").addEventListener("click", (event) => { if (event.target.closest("button")) return; handlePhotoPick(); });
           const handleCoverPick = () => triggerGalleryPhotoForProfile((dataUrl) => { pendingProfileCoverDataUrl = dataUrl; const cover = $("epCoverPreview"); if (cover) cover.style.backgroundImage = 'url("' + dataUrl + '")'; });
           if ($("epCoverChangeBtn")) $("epCoverChangeBtn").addEventListener("click", handleCoverPick);
 
