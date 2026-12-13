@@ -4850,7 +4850,8 @@
 
       function cleanupRtcMedia() {
         try {
-          if (localCallStream) localCallStream.getTracks().forEach((t) => t.stop());
+          if (screenShareStream) screenShareStream.getTracks().forEach(t=>t.stop());
+        if (localCallStream) localCallStream.getTracks().forEach((t) => t.stop());
         } catch {}
         localCallStream = null;
         remoteCallStream = null;
@@ -4870,6 +4871,110 @@
         if ($("localCallVideo")) $("localCallVideo").srcObject = null;
         if ($("remoteCallVideo")) $("remoteCallVideo").srcObject = null;
         if ($("remoteCallAudio")) $("remoteCallAudio").srcObject = null;
+      }
+
+      function setCallVideoPrimary(which) {
+        const stage = $("callVideoStage");
+        if (!stage) return;
+        stage.dataset.videoPrimary = which === "local" ? "local" : "remote";
+        $("localCallVideo").classList.toggle("video-primary", which === "local");
+        $("remoteCallVideo").classList.toggle("video-primary", which !== "local");
+      }
+
+      function toggleCallControls() {
+        if (!$("callScreen").classList.contains("video-call-mode")) return;
+        callControlsVisible = !callControlsVisible;
+        $("callScreen").classList.toggle("call-controls-hidden", !callControlsVisible);
+      }
+
+      function setupCallVideoGestures() {
+        const stage = $("callVideoStage"), local = $("localCallVideo"), remote = $("remoteCallVideo");
+        if (!stage || stage.dataset.gesturesReady) return;
+        stage.dataset.gesturesReady = "1";
+        [local, remote].forEach(video => video.addEventListener("click", event => {
+          event.stopPropagation();
+          setCallVideoPrimary(video.id === "localCallVideo" ? "local" : "remote");
+        }));
+        stage.addEventListener("click", event => {
+          if (event.target === stage) toggleCallControls();
+        });
+        let drag = null;
+        local.addEventListener("pointerdown", event => {
+          if (stage.dataset.videoPrimary === "local") return;
+          const rect = local.getBoundingClientRect();
+          drag = { x:event.clientX, y:event.clientY, left:rect.left, top:rect.top };
+          local.setPointerCapture(event.pointerId);
+        });
+        local.addEventListener("pointermove", event => {
+          if (!drag) return;
+          local.style.left = Math.max(8, Math.min(innerWidth-local.offsetWidth-8, drag.left+event.clientX-drag.x))+"px";
+          local.style.top = Math.max(64, Math.min(innerHeight-local.offsetHeight-110, drag.top+event.clientY-drag.y))+"px";
+          local.style.right="auto"; local.style.bottom="auto";
+        });
+        ["pointerup","pointercancel"].forEach(name => local.addEventListener(name, () => { drag=null; }));
+      }
+
+      async function switchCallCamera() {
+        if (!localCallStream || !localVideoSender || !navigator.mediaDevices?.getUserMedia) return;
+        try {
+          const nextFacing = cameraFacingMode === "user" ? "environment" : "user";
+          const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:nextFacing},width:{ideal:1280},height:{ideal:720}},audio:false});
+          const track = stream.getVideoTracks()[0];
+          await localVideoSender.replaceTrack(track);
+          localCallStream.getVideoTracks().forEach(old => {old.stop();localCallStream.removeTrack(old);});
+          localCallStream.addTrack(track);
+          cameraFacingMode=nextFacing;
+          $("localCallVideo").srcObject=localCallStream;
+          $("localCallAvatarFallback").classList.add("hidden");
+          $("localCallVideo").classList.remove("camera-off");
+          isLocalCameraOff=false;
+        } catch(error) { core.showToast("Could not switch camera on this device."); }
+      }
+
+      async function toggleLocalCamera() {
+        if (!localCallStream) return;
+        isLocalCameraOff=!isLocalCameraOff;
+        localCallStream.getVideoTracks().forEach(track => track.enabled=!isLocalCameraOff);
+        $("localCallVideo").classList.toggle("camera-off",isLocalCameraOff);
+        $("localCallAvatarFallback").classList.toggle("hidden",!isLocalCameraOff);
+        $("callMoreCircle").classList.toggle("active-state",isLocalCameraOff);
+        $("callMoreText").textContent=isLocalCameraOff?"Camera on":"Camera off";
+        if(db&&activeCallRecordId){
+          const field=isOutgoingCall?"callerCameraOff":"receiverCameraOff";
+          db.collection("callSessions").doc(activeCallRecordId).set({[field]:isLocalCameraOff},{merge:true}).catch(()=>{});
+        }
+      }
+
+      async function toggleCallScreenShare() {
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia!=="function") {
+          core.showToast("Screen sharing is not supported by this app version on this device."); return;
+        }
+        try {
+          if(screenShareStream){await stopCallScreenShare();return;}
+          const stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:30,max:30}},audio:false});
+          const track=stream.getVideoTracks()[0];
+          if(!track||!localVideoSender)throw new Error("Screen sharing unavailable");
+          screenShareStream=stream;
+          await localVideoSender.replaceTrack(track);
+          $("localCallVideo").srcObject=stream;
+          $("callScreenShareBadge").classList.remove("hidden");
+          $("callScreenShareCircle").classList.add("active-state");
+          $("callScreenShareText").textContent="Stop sharing";
+          if(db&&activeCallRecordId)db.collection("callSessions").doc(activeCallRecordId).set({screenSharingBy:core.currentUserId},{merge:true}).catch(()=>{});
+          track.addEventListener("ended",()=>stopCallScreenShare());
+        } catch(error){console.warn("Screen share unavailable",error);core.showToast("Screen sharing was cancelled or is not supported here.");}
+      }
+
+      async function stopCallScreenShare() {
+        if(!screenShareStream)return;
+        const stream=screenShareStream;screenShareStream=null;
+        stream.getTracks().forEach(track=>track.stop());
+        const camera=localCallStream&&localCallStream.getVideoTracks()[0];
+        if(camera&&localVideoSender){await localVideoSender.replaceTrack(camera).catch(()=>{});$("localCallVideo").srcObject=localCallStream;}
+        $("callScreenShareBadge").classList.add("hidden");
+        $("callScreenShareCircle").classList.remove("active-state");
+        $("callScreenShareText").textContent="Share screen";
+        if(db&&activeCallRecordId)db.collection("callSessions").doc(activeCallRecordId).set({screenSharingBy:firebase.firestore.FieldValue.delete()},{merge:true}).catch(()=>{});
       }
 
       async function prepareLocalCallMedia(isVideo) {
