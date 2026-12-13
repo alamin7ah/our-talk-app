@@ -3205,8 +3205,10 @@
         const statusPeople = DISCOVER_PEOPLE.slice(0,6);
         statusPeople.forEach((person) => {
           const slot=document.createElement("button");slot.type="button";slot.className="story-slot";
-          slot.innerHTML='<div class="story-circle '+(person.newUser?'green-ring':'offline-ring')+'"><img src="'+person.photo+'" alt="'+person.name+'"></div><span class="story-name">'+person.name.split(" ")[0]+'</span>';
-          slot.addEventListener("click",()=>openStoryViewer({name:person.name,image:person.photo,timeLabel:"10 min ago",caption:person.bio}));
+          const seenStories = JSON.parse(localStorage.getItem("duotalk_seen_stories") || "[]");
+          const alreadySeen = seenStories.includes(person.id);
+          slot.innerHTML='<div class="story-circle '+(alreadySeen?'offline-ring':'green-ring')+'"><img src="'+person.photo+'" alt="'+person.name+'"></div><span class="story-name">'+person.name.split(" ")[0]+'</span>';
+          slot.addEventListener("click",()=>{const seen=JSON.parse(localStorage.getItem("duotalk_seen_stories")||"[]");if(!seen.includes(person.id))seen.push(person.id);localStorage.setItem("duotalk_seen_stories",JSON.stringify(seen));openStoryViewer({name:person.name,image:person.photo,timeLabel:"10 min ago",caption:person.bio});slot.querySelector(".story-circle").classList.remove("green-ring");slot.querySelector(".story-circle").classList.add("offline-ring");});
           strip.appendChild(slot);
         });
         ids.forEach((uid) => {
@@ -3227,14 +3229,15 @@
         });
       }
 
-      if ($("addStoryBtn")) $("addStoryBtn").addEventListener("click",()=>{$("storyComposerModal").classList.remove("hidden");});
+      if (myStatusData && myStatusData.createdAt && Date.now()-myStatusData.createdAt>86400000) { myStatusData=null; localStorage.removeItem("duotalk_my_status"); }
+      if ($("addStoryBtn")) $("addStoryBtn").addEventListener("click",()=>{if(myStatusData)openStoryViewer(myStatusData);else $("storyComposerModal").classList.remove("hidden");});
       if ($("closeStoryComposerBtn")) $("closeStoryComposerBtn").addEventListener("click",()=>{$("storyComposerModal").classList.add("hidden");});
       if ($("closeStoryViewerBtn")) $("closeStoryViewerBtn").addEventListener("click",closeStoryViewer);
       if ($("storyViewerModal")) $("storyViewerModal").addEventListener("click",e=>{if(e.target===$("storyViewerModal"))closeStoryViewer();});
       if ($("storyChoosePhotoBtn")) $("storyChoosePhotoBtn").addEventListener("click",()=>$("myStoryImageInput").click());
       if ($("myStoryImageInput")) $("myStoryImageInput").addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{pendingStoryImage=String(rd.result||"");$("storyComposerPreview").innerHTML='<img src="'+pendingStoryImage+'" alt="Status preview">';};rd.readAsDataURL(f);e.target.value="";});
       if ($("storyPublishBtn")) $("storyPublishBtn").addEventListener("click",()=>{if(!pendingStoryImage)return core.showToast("Choose a photo first");myStatusData={image:pendingStoryImage,caption:$("storyCaptionInput").value.trim(),name:getUserDisplayName(core.currentUserId),createdAt:Date.now(),timeLabel:"Just now"};localStorage.setItem("duotalk_my_status",JSON.stringify(myStatusData));$("storyComposerModal").classList.add("hidden");renderMyStatus();core.showToast("Status shared");});
-      $("myStatusCircle")?.addEventListener("click",()=>{if(myStatusData)openStoryViewer(myStatusData);else $("storyComposerModal").classList.remove("hidden");});
+      $("myStatusCircle")?.addEventListener("click",(event)=>{event.stopPropagation();if(myStatusData)openStoryViewer(myStatusData);else $("storyComposerModal").classList.remove("hidden");});
       renderDiscoverPeople();
 
       function renderChatListUI() {
