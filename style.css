@@ -1873,9 +1873,9 @@ body:not(.dark-mode) .composer-emoji-btn { color: #64748b; }
 }
 .call-screen.video-call-mode .local-call-video {
   z-index:3;
-  top:calc(env(safe-area-inset-top, 0px) + 76px);
+  top:auto;
   right:14px;
-  bottom:auto;
+  bottom:calc(env(safe-area-inset-bottom, 0px) + 166px);
   left:auto;
   width:clamp(104px, 29vw, 142px);
   height:clamp(148px, 38vh, 206px);
@@ -1894,9 +1894,9 @@ body:not(.dark-mode) .composer-emoji-btn { color: #64748b; }
   box-shadow:none;
 }
 .call-screen.video-call-mode #callVideoStage[data-video-primary="local"] .remote-call-video {
-  top:calc(env(safe-area-inset-top, 0px) + 76px);
+  top:auto;
   right:14px;
-  bottom:auto;
+  bottom:calc(env(safe-area-inset-bottom, 0px) + 166px);
   left:auto;
   width:clamp(104px, 29vw, 142px);
   height:clamp(148px, 38vh, 206px);
@@ -2024,10 +2024,10 @@ body:not(.dark-mode) .composer-emoji-btn { color: #64748b; }
 .call-screen.video-call-mode .call-remote-avatar-fallback {
   position:absolute;
   z-index:4;
-  top:calc(env(safe-area-inset-top, 0px) + 76px);
+  top:auto;
   right:14px;
   left:auto;
-  bottom:auto;
+  bottom:calc(env(safe-area-inset-bottom, 0px) + 166px);
   width:clamp(104px, 29vw, 142px);
   height:clamp(148px, 38vh, 206px);
   display:grid;
