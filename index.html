@@ -2183,9 +2183,10 @@
         const apply = (selector, enabled) => document.querySelectorAll(selector).forEach(el => el.classList.toggle("duo-admin-feature-hidden", !enabled));
         apply('.bnav-item[data-target="viewDiscover"], #viewDiscover', f.discover !== false);
         apply('.bnav-item[data-target="viewCalls"], #viewCalls', f.calls !== false);
-        apply('#homeChatsList, #fabComposeBtn', f.chat !== false);
+        apply('#homeChatsList, #fabComposeBtn, #noChatsEmptyBox', f.chat !== false);
         document.querySelectorAll('[data-duo-feature="secretBox"]').forEach(el => el.classList.toggle("duo-admin-feature-hidden", f.secretBox !== true));
-        document.querySelectorAll('[data-duo-feature="vip"], .premium-banner-card').forEach(el => el.classList.toggle("duo-admin-feature-hidden", f.vip !== true));
+        document.querySelectorAll('[data-duo-feature="vip"]').forEach(el => el.classList.toggle("duo-admin-feature-hidden", f.vip !== true));
+        document.querySelectorAll('.premium-banner-card').forEach(el => el.classList.toggle("duo-admin-feature-hidden", f.vip !== true || f.banners !== true));
         document.querySelectorAll('[data-duo-feature="banners"], .app-banner, .ad-banner').forEach(el => el.classList.toggle("duo-admin-feature-hidden", f.banners !== true));
         if (f.discover === false && document.querySelector('.bnav-item.active[data-target="viewDiscover"]')) document.querySelector('.bnav-item[data-target="viewHome"]')?.click();
         if (f.calls === false && document.querySelector('.bnav-item.active[data-target="viewCalls"]')) document.querySelector('.bnav-item[data-target="viewHome"]')?.click();
@@ -6497,7 +6498,8 @@
       $("adminFollowersPrivateToggle").checked=c.followersListPrivate===true;$("adminFollowingPrivateToggle").checked=c.followingListPrivate===true;
       const owner=id==="alamin_7ah";$("adminOwnerFollowerOffsetWrap").classList.toggle("hidden",!owner);$("adminOwnerFollowerOffsetInput").value=owner?String(Math.max(0,Number(c.customFollowerOffset)||0)):"0";
       $("adminNotesInput").value=notes.exists?String((notes.data()||{}).notes||""):"";
-      $("adminBlockUserBtn").textContent=u.adminBlocked?"Unblock User":"Block User";
+      selectedAdminUser.adminBlocked=c.adminBlocked===true;selectedAdminUser.adminDeleted=c.adminDeleted===true;
+      $("adminBlockUserBtn").textContent=selectedAdminUser.adminBlocked?"Unblock User":"Block User";
       $("adminUserControlsBox").classList.remove("hidden");setPage("users");
     }
     async function saveUserControls(){
