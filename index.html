@@ -6275,8 +6275,7 @@
         const user = window.firebase && firebase.auth && firebase.auth().currentUser;
         if (!user) return false;
         const result = await user.getIdTokenResult(true);
-        return result.claims && result.claims.userId === "alamin_7ah" &&
-          window.DuoCore && window.DuoCore.currentUserId === "alamin_7ah";
+        return result.claims && result.claims.userId === "alamin_7ah";
       } catch (error) {
         console.warn("Super Admin verification failed", error);
         return false;
