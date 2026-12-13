@@ -819,7 +819,7 @@
     <div class="corner-shadow bottom-left" aria-hidden="true"></div>
     <div class="corner-shadow bottom-right" aria-hidden="true"></div>
 
-    <div class="call-top-logo">
+    <div class="call-top-logo" id="callTopLogo">
       <img src="logo.png" alt="Duo Talk" width="36" height="34" style="object-fit:contain">
       <span><strong class="hm-duo">Duo</strong> <em class="hm-talk">Talk</em></span>
     </div>
@@ -5169,14 +5169,27 @@
         $("callStatusLabel").textContent = `${activeCallMode}: ${isOnline ? "Ringing..." : "Calling..."}`;
         $("callExtraPanel").classList.add("hidden");
         $("callVideoStage").classList.toggle("hidden", !isVideo);
+        $("callScreen").classList.toggle("video-call-mode", isVideo);
+        $("callScreen").dataset.callDirection = "outgoing";
         $("callAvatarHaloBox").classList.toggle("hidden", isVideo);
+        $("callTopLogo").classList.toggle("hidden", isVideo);
+        $("callPeerHandle").classList.toggle("hidden", isVideo);
+        $("callStatusPill").classList.toggle("hidden", isVideo);
+        $("callWaveBars").classList.toggle("hidden", isVideo);
+        $("callScreenShareBtn").classList.toggle("hidden", !isVideo);
+        $("callMoreBtn").classList.toggle("hidden", isVideo);
+        $("callKeypadBtn").classList.toggle("hidden", isVideo);
+        if (isVideo) setCallVideoPrimary("local");
 
         $("callMuteCircle").classList.remove("active-state");
         $("callSpeakerCircle").classList.remove("active-state");
         $("callKeypadCircle").classList.remove("active-state");
         $("callMoreCircle").classList.remove("active-state");
         $("callMuteText").textContent = "Mute";
-        $("callSpeakerText").textContent = "Speaker";
+        $("callSpeakerText").textContent = isVideo ? "Speaker On" : "Speaker";
+        isSpeakerOn = isVideo;
+        callNativeBridge("setCallAudioRoute", [isSpeakerOn]);
+        $("callSpeakerCircle").classList.toggle("active-state", isSpeakerOn);
 
         $("callScreen").classList.remove("hidden");
         core.pushNavClose(() => endActiveCall(true, true));
@@ -5246,7 +5259,10 @@
         isCallEnding = false;
         isCallMuted = false;
         isRemoteCallMuted = !!callDoc.callerMuted;
-        isSpeakerOn = false;
+        isSpeakerOn = activeCallMode === "Video Call";
+        callNativeBridge("setCallAudioRoute", [isSpeakerOn]);
+        $("callSpeakerCircle").classList.toggle("active-state", isSpeakerOn);
+        $("callSpeakerText").textContent = isSpeakerOn ? "Speaker On" : "Speaker";
         $("callMuteCircle").classList.remove("active-state");
         $("callMuteText").textContent = "Mute";
         $("callSpeakerCircle").classList.remove("active-state");
@@ -5268,7 +5284,17 @@
         setCallPeerAvatar(callerUid);
         $("callStatusLabel").textContent = "Connecting...";
         $("callVideoStage").classList.toggle("hidden", !isVideo);
+        $("callScreen").classList.toggle("video-call-mode", isVideo);
+        $("callScreen").dataset.callDirection = "incoming";
         $("callAvatarHaloBox").classList.toggle("hidden", isVideo);
+        $("callTopLogo").classList.toggle("hidden", isVideo);
+        $("callPeerHandle").classList.toggle("hidden", isVideo);
+        $("callStatusPill").classList.toggle("hidden", isVideo);
+        $("callWaveBars").classList.toggle("hidden", isVideo);
+        $("callScreenShareBtn").classList.toggle("hidden", !isVideo);
+        $("callMoreBtn").classList.toggle("hidden", isVideo);
+        $("callKeypadBtn").classList.toggle("hidden", isVideo);
+        if (isVideo) setCallVideoPrimary("remote");
         $("callScreen").classList.remove("hidden");
         core.pushNavClose(() => endActiveCall(true, true));
 
@@ -5405,6 +5431,17 @@
         callElapsedSec = 0;
         activeCallRecordId = "";
         $("callScreen").classList.add("hidden");
+        $("callScreen").classList.remove("video-call-mode", "call-controls-hidden");
+        $("callScreen").dataset.callDirection = "";
+        $("callScreenShareBtn").classList.add("hidden");
+        $("callScreenShareBadge").classList.add("hidden");
+        $("callTopLogo").classList.remove("hidden");
+        $("callPeerHandle").classList.remove("hidden");
+        $("callStatusPill").classList.remove("hidden");
+        $("callWaveBars").classList.remove("hidden");
+        $("callMoreBtn").classList.remove("hidden");
+        $("callKeypadBtn").classList.remove("hidden");
+        $("callLocalVideo")?.classList.remove("camera-off");
         if ($("hangupCallBtn")) $("hangupCallBtn").disabled = false;
         isCallEnding = false;
       }
@@ -5466,6 +5503,11 @@
           $("moreRecordBtn").addEventListener("click", () => core.showToast("Call recording toggled"));
         });
       }
+      setupCallVideoGestures();
+      if ($("callKeypadBtn")) $("callKeypadBtn").addEventListener("click", () => switchCallCamera());
+      if ($("callMoreBtn")) $("callMoreBtn").addEventListener("click", () => toggleLocalCamera());
+      if ($("callScreenShareBtn")) $("callScreenShareBtn").addEventListener("click", () => toggleCallScreenShare());
+      if ($("stopCallScreenShareBtn")) $("stopCallScreenShareBtn").addEventListener("click", () => stopCallScreenShare());
       if ($("hangupCallBtn")) $("hangupCallBtn").addEventListener("click", () => endActiveCall(true, true));
 
       if ($("sheetCancelBtn")) $("sheetCancelBtn").addEventListener("click", () => $("msgActionSheet").classList.add("hidden"));
