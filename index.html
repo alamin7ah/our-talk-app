@@ -4546,6 +4546,17 @@
           }
         };
       });
+      document.addEventListener("click", (event) => {
+        const overlay = event.target;
+        if (!(overlay instanceof Element)) return;
+        if (overlay.classList.contains("duo-action-backdrop")) {
+          if (overlay.id === "duoClearHistoryDialog" || overlay.id === "duoAccountDialog" || overlay.classList.contains("duo-confirm-backdrop")) overlay.remove();
+          return;
+        }
+        if (overlay.classList.contains("modal-backdrop") && overlay.id !== "forwardTargetModal") {
+          overlay.classList.add("hidden");
+        }
+      });
       if ($("csReportBtn")) $("csReportBtn").addEventListener("click", async () => {
         const uid = core.sanitizeId(core.activePeerId), reason = prompt("Why are you reporting this user? (Spam, harassment, fake account, other)");
         if (!reason || !reason.trim()) return;
