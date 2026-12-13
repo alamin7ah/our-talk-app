@@ -873,6 +873,15 @@
     </div>
 
     <div id="callExtraPanel" class="call-extra-panel hidden"></div>
+    <div id="callBeautyPanel" class="call-beauty-panel hidden">
+      <strong>Beauty Enhancement</strong>
+      <p>Lightweight brightness and softening applied to the outgoing video.</p>
+      <select id="callBeautyModeSelect" aria-label="Beauty enhancement level">
+        <option value="off">Off</option>
+        <option value="natural">Natural</option>
+        <option value="enhanced">Enhanced</option>
+      </select>
+    </div>
 
     <div class="call-four-actions">
       <button type="button" class="call-ctrl-btn" id="callMuteBtn">
@@ -913,6 +922,7 @@
         <small id="callKeypadText">Switch camera</small>
       </button>
 
+      <button type="button" class="call-ctrl-btn video-only-control hidden" id="callBeautyBtn"><span class="call-ctrl-circle" id="callBeautyCircle"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.5 5.5L19 10l-5.5 1.5L12 17l-1.5-5.5L5 10l5.5-1.5L12 3Z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></svg></span><small id="callBeautyText">Beauty</small></button>
       <button type="button" class="call-ctrl-btn video-only-control hidden" id="callScreenShareBtn"><span class="call-ctrl-circle" id="callScreenShareCircle"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4m-3-9 3-3 3 3"/></svg></span><small id="callScreenShareText">Share screen</small></button>
       <button type="button" class="call-ctrl-btn" id="callMoreBtn">
         <span class="call-ctrl-circle" id="callMoreCircle">
@@ -1755,6 +1765,13 @@
       let localVideoSender = null;
       let screenShareStream = null;
       let cameraFacingMode = "user";
+      let beautyMode = "off";
+      let beautyCanvas = null;
+      let beautyContext = null;
+      let beautySourceVideo = null;
+      let beautyProcessedStream = null;
+      let beautyAnimationFrame = 0;
+
       let isLocalCameraOff = false;
       let callControlsVisible = true;
       const processedCandidateIds = new Set();
@@ -5000,6 +5017,9 @@
       }
 
       function cleanupRtcMedia() {
+        stopBeautyPipeline();
+        beautyMode = "off";
+        if ($("callBeautyModeSelect")) $("callBeautyModeSelect").value = "off";
         try {
           if (screenShareStream) screenShareStream.getTracks().forEach(t=>t.stop());
         if (localCallStream) localCallStream.getTracks().forEach((t) => t.stop());
@@ -5070,6 +5090,92 @@
         ["pointerup","pointercancel"].forEach(name => local.addEventListener(name, () => { drag=null; }));
       }
 
+      function stopBeautyPipeline() {
+        if (beautyAnimationFrame) cancelAnimationFrame(beautyAnimationFrame);
+        beautyAnimationFrame = 0;
+        if (beautyProcessedStream) beautyProcessedStream.getTracks().forEach(track => track.stop());
+        beautyProcessedStream = null;
+        if (beautySourceVideo) {
+          try { beautySourceVideo.pause(); beautySourceVideo.srcObject = null; } catch {}
+        }
+        beautySourceVideo = null;
+        beautyCanvas = null;
+        beautyContext = null;
+      }
+
+      async function setBeautyMode(mode) {
+        const nextMode = ["off", "natural", "enhanced"].includes(mode) ? mode : "off";
+        beautyMode = nextMode;
+        const preview = $("localCallVideo");
+        const rawTrack = localCallStream && localCallStream.getVideoTracks()[0];
+        if (!rawTrack || !localVideoSender || !preview) {
+          if ($("callBeautyModeSelect")) $("callBeautyModeSelect").value = "off";
+          beautyMode = "off";
+          return;
+        }
+        if (screenShareStream) {
+          core.showToast("Stop screen sharing before changing Beauty Enhancement.");
+          if ($("callBeautyModeSelect")) $("callBeautyModeSelect").value = beautyMode;
+          return;
+        }
+        stopBeautyPipeline();
+        try {
+          if (nextMode === "off") {
+            await localVideoSender.replaceTrack(rawTrack);
+            preview.srcObject = localCallStream;
+            preview.classList.toggle("is-front-camera", cameraFacingMode === "user");
+            $("callBeautyCircle")?.classList.remove("active-state");
+            $("callBeautyText").textContent = "Beauty";
+            return;
+          }
+          if (!HTMLCanvasElement.prototype.captureStream) throw new Error("Video processing is not supported on this device");
+          beautySourceVideo = document.createElement("video");
+          beautySourceVideo.muted = true;
+          beautySourceVideo.playsInline = true;
+          beautySourceVideo.srcObject = new MediaStream([rawTrack]);
+          await beautySourceVideo.play();
+          const settings = rawTrack.getSettings ? rawTrack.getSettings() : {};
+          const width = Math.max(320, Math.min(1280, settings.width || 640));
+          const height = Math.max(240, Math.min(720, settings.height || 480));
+          beautyCanvas = document.createElement("canvas");
+          beautyCanvas.width = width;
+          beautyCanvas.height = height;
+          beautyContext = beautyCanvas.getContext("2d", { alpha: false });
+          if (!beautyContext) throw new Error("Video processing is unavailable");
+          const filter = nextMode === "natural"
+            ? "brightness(1.045) contrast(1.025) saturate(1.025) blur(0.22px)"
+            : "brightness(1.085) contrast(1.04) saturate(1.045) blur(0.42px)";
+          const drawFrame = () => {
+            if (!beautySourceVideo || !beautyCanvas || !beautyContext || beautySourceVideo.readyState < 2) {
+              beautyAnimationFrame = requestAnimationFrame(drawFrame);
+              return;
+            }
+            beautyContext.filter = filter;
+            beautyContext.drawImage(beautySourceVideo, 0, 0, beautyCanvas.width, beautyCanvas.height);
+            beautyAnimationFrame = requestAnimationFrame(drawFrame);
+          };
+          drawFrame();
+          beautyProcessedStream = beautyCanvas.captureStream(24);
+          const processedTrack = beautyProcessedStream.getVideoTracks()[0];
+          if (!processedTrack) throw new Error("Could not create enhanced video");
+          await localVideoSender.replaceTrack(processedTrack);
+          preview.srcObject = new MediaStream([processedTrack]);
+          preview.classList.toggle("is-front-camera", cameraFacingMode === "user");
+          $("callBeautyCircle")?.classList.add("active-state");
+          $("callBeautyText").textContent = nextMode === "natural" ? "Natural" : "Enhanced";
+        } catch (error) {
+          stopBeautyPipeline();
+          beautyMode = "off";
+          if ($("callBeautyModeSelect")) $("callBeautyModeSelect").value = "off";
+          await localVideoSender.replaceTrack(rawTrack).catch(() => {});
+          preview.srcObject = localCallStream;
+          preview.classList.toggle("is-front-camera", cameraFacingMode === "user");
+          $("callBeautyCircle")?.classList.remove("active-state");
+          $("callBeautyText").textContent = "Beauty";
+          core.showToast(error && error.message ? error.message : "Beauty Enhancement unavailable");
+        }
+      }
+
       async function switchCallCamera() {
         if (!localCallStream || !localVideoSender || !navigator.mediaDevices?.getUserMedia) {
           core.showToast("Camera switching is unavailable in this call.");
@@ -5115,6 +5221,7 @@
           if (preview) { preview.srcObject=localCallStream; preview.classList.remove("camera-off"); preview.classList.toggle("is-front-camera", cameraFacingMode === "user"); }
           $("localCallAvatarFallback")?.classList.add("hidden");
           isLocalCameraOff=false;
+          if (beautyMode !== "off") await setBeautyMode(beautyMode);
           if (db && activeCallRecordId) {
             const field = isOutgoingCall ? "callerCameraOff" : "receiverCameraOff";
             db.collection("callSessions").doc(activeCallRecordId).set({ [field]: false }, { merge: true }).catch(() => {});
@@ -5693,6 +5800,10 @@
           $("callSpeakerText").textContent = isSpeakerOn ? "Speaker On" : "Speaker";
         });
       }
+      if ($("callBeautyBtn")) $("callBeautyBtn").addEventListener("click", () => {
+        $("callBeautyPanel")?.classList.toggle("hidden");
+      });
+      if ($("callBeautyModeSelect")) $("callBeautyModeSelect").addEventListener("change", event => setBeautyMode(event.target.value));
       if ($("callKeypadBtn")) {
         $("callKeypadBtn").addEventListener("click", () => {
           const panel = $("callExtraPanel");
