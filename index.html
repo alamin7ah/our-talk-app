@@ -6450,18 +6450,19 @@
       return db.collection("adminAuditLogs").add({actorUserId:"alamin_7ah",targetUserId:target||"",action,details:details||"",createdAt:Date.now()});
     }
     function renderOverview(){
-      const now=new Date(), start=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime(), yesterday=start-86400000;
-      const todayUsers=users.filter(u=>joinedAt(u)>=start).length, yesterdayUsers=users.filter(u=>joinedAt(u)>=yesterday&&joinedAt(u)<start).length;
-      const onlineCount=users.filter(online).length, todayMessages=messages.filter(m=>dateValue(m.createdAt||m.time)>=start).length;
+      const activeUsers=users.filter(u=>!((window.DuoAdminUserControls&&window.DuoAdminUserControls.get(userIdOf(u)))||{}).adminDeleted);
+      const now=new Date(), start=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();
+      const todayUsers=activeUsers.filter(u=>joinedAt(u)>=start).length;
+      const onlineCount=activeUsers.filter(online).length, todayMessages=messages.filter(m=>dateValue(m.createdAt||m.time)>=start).length;
       const todayReports=reports.filter(r=>dateValue(r.createdAt)>=start).length;
-      $("adTotalUsers").textContent=fmt(users.length); $("adUsersToday").textContent="+"+fmt(todayUsers)+" today";
+      $("adTotalUsers").textContent=fmt(activeUsers.length); $("adUsersToday").textContent="+"+fmt(todayUsers)+" today";
       $("adOnlineUsers").textContent=fmt(onlineCount); $("adOnlineDelta").textContent="Live presence";
       const rooms=new Set(messages.map(m=>m.roomKey).filter(Boolean));
       $("adTotalChats").textContent=fmt(rooms.size || messages.length); $("adChatsToday").textContent="+"+fmt(todayMessages)+" messages today";
       const pending=reports.filter(r=>(r.status||"pending")==="pending").length;
       $("adPendingReports").textContent=fmt(pending); $("adReportsDelta").textContent=fmt(todayReports)+" new today";
       $("adAnalyticsToday").textContent=fmt(todayUsers); $("adAnalyticsMessages").textContent=fmt(todayMessages);
-      $("adAnalyticsOnline").textContent=users.length?Math.round(onlineCount/users.length*100)+"%":"0%"; $("adAnalyticsReports").textContent=fmt(pending);
+      $("adAnalyticsOnline").textContent=activeUsers.length?Math.round(onlineCount/activeUsers.length*100)+"%":"0%"; $("adAnalyticsReports").textContent=fmt(pending);
       renderGrowth();
     }
     function renderGrowth(){
@@ -6476,7 +6477,8 @@
     }
     function renderSearchResults(query=""){
       const q=query.trim().replace(/^#/,"").toLowerCase(), box=$("adminUserResults");
-      const found=(q?users.filter(u=>[userIdOf(u),u.name,u.displayName,u.uid,u.email].some(v=>String(v||"").toLowerCase().includes(q))):users.slice(0,12)).slice(0,30);
+      const visibleUsers=users.filter(u=>!((window.DuoAdminUserControls&&window.DuoAdminUserControls.get(userIdOf(u)))||{}).adminDeleted);
+      const found=(q?visibleUsers.filter(u=>[userIdOf(u),u.name,u.displayName,u.uid,u.email].some(v=>String(v||"").toLowerCase().includes(q))):visibleUsers.slice(0,12)).slice(0,30);
       $("adminUserResultCount").textContent=fmt(found.length)+" users";
       box.innerHTML="";
       if(!found.length){box.innerHTML='<p class="ad-empty">No matching real account found.</p>';return;}
