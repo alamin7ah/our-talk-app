@@ -92,11 +92,11 @@ service cloud.firestore {
     }
 
     match /messages/{messageId} {
-      allow read: if hasDuoIdentity() && (
+      allow read: if isSuperAdmin() || (hasDuoIdentity() && (
         resource.data.senderId == myUserId() ||
         resource.data.receiverId == myUserId() ||
         (resource.data.isGroup == true && isGroupMember(resource.data.groupId))
-      );
+      ));
       allow create: if validDirectMessage() || validGroupMessage() || validCallLog();
       allow update: if hasDuoIdentity() && (
         resource.data.senderId == myUserId() ||
@@ -183,7 +183,14 @@ service cloud.firestore {
         request.resource.data.reason.size() > 0 &&
         request.resource.data.reason.size() <= 500 &&
         request.resource.data.status == 'pending';
-      allow read, update, delete: if false;
+      allow read: if isSuperAdmin();
+      allow update, delete: if false;
+    }
+
+    match /appConfig/{configId} {
+      allow read: if signedIn();
+      allow create, update: if isSuperAdmin() && configId == 'global';
+      allow delete: if false;
     }
 
     match /{document=**} {
