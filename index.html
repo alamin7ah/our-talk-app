@@ -4509,8 +4509,19 @@
       });
       if ($("csBlockBtn")) $("csBlockBtn").addEventListener("click", async () => {
         const uid = core.sanitizeId(core.activePeerId), blocked = !isPeerBlocked(uid);
-        if (!uid || !confirm(blocked ? "Block this user? They will not be able to message you." : "Unblock this user?")) return;
-        try {
+        if (!uid) return;
+        const dialog = document.createElement("div");
+        dialog.className = "duo-action-backdrop duo-confirm-backdrop";
+        dialog.innerHTML = '<div class="duo-action-card duo-confirm-card" role="dialog" aria-modal="true"><div class="duo-action-icon"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5m0 4h.01"/></svg></div><h3>' + (blocked ? 'Block this user?' : 'Unblock this user?') + '</h3><p>' + (blocked ? 'They will not be able to message you.' : 'This user will be able to message you again.') + '</p><div class="duo-action-buttons"><button type="button" class="duo-action-no">Cancel</button><button type="button" class="duo-action-yes">' + (blocked ? 'Block User' : 'Unblock') + '</button></div></div>';
+        document.body.appendChild(dialog);
+        const closeDialog = () => dialog.remove();
+        dialog.querySelector(".duo-action-no").onclick = closeDialog;
+        dialog.addEventListener("click", event => { if (event.target === dialog) closeDialog(); });
+        dialog.querySelector(".duo-action-yes").onclick = async () => {
+          const confirmButton = dialog.querySelector(".duo-action-yes");
+          confirmButton.disabled = true;
+          confirmButton.textContent = blocked ? "Blocking..." : "Unblocking...";
+          try {
           await savePeerList("blockedUsers", uid, blocked);
           $("csBlockBtn").querySelector(".cs-row-label").textContent = blocked ? "Unblock User" : "Block User";
           let otherBlocked = false;
@@ -4527,7 +4538,13 @@
           $("inboxComposerBar")?.classList.toggle("hidden", cannotMessage);
           $("messengerVoiceBar")?.classList.add("hidden");
           core.showToast(blocked ? "User blocked" : "User unblocked");
-        } catch (err) { core.showToast("Could not update block setting"); }
+          closeDialog();
+          } catch (err) {
+            confirmButton.disabled = false;
+            confirmButton.textContent = blocked ? "Try Again" : "Try Again";
+            core.showToast("Could not update block setting");
+          }
+        };
       });
       if ($("csReportBtn")) $("csReportBtn").addEventListener("click", async () => {
         const uid = core.sanitizeId(core.activePeerId), reason = prompt("Why are you reporting this user? (Spam, harassment, fake account, other)");
@@ -5317,6 +5334,27 @@
       if ($("hangupCallBtn")) $("hangupCallBtn").addEventListener("click", () => endActiveCall(true, true));
 
       if ($("sheetCancelBtn")) $("sheetCancelBtn").addEventListener("click", () => $("msgActionSheet").classList.add("hidden"));
+      if ($("sheetReportBtn")) $("sheetReportBtn").addEventListener("click", async () => {
+        const m = longPressTargetMsg;
+        $("msgActionSheet").classList.add("hidden");
+        if (!m || !db || !core.currentUserId) return core.showToast("Could not report this message");
+        try {
+          await db.collection("reports").add({
+            reporterId: core.currentUserId,
+            reportedUserId: core.sanitizeId(m.senderId),
+            roomKey: m.roomKey || core.getRoomKey(core.currentUserId, core.activePeerId),
+            messageId: m.id || "",
+            reason: "Message reported",
+            recentMessages: [{ senderId: m.senderId || "", text: String(m.text || m.kind || "message").slice(0, 240), createdAt: m.createdAt || 0 }],
+            status: "pending",
+            createdAt: Date.now()
+          });
+          core.showToast("Message reported");
+        } catch (error) {
+          console.error("Message report failed:", error);
+          core.showToast("Could not report message");
+        }
+      });
       if ($("sheetCopyBtn")) {
         $("sheetCopyBtn").addEventListener("click", async () => {
           const m = longPressTargetMsg;
