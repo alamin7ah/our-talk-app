@@ -5094,7 +5094,7 @@
           nextStream.getTracks().filter(item=>item!==track).forEach(item=>item.stop());
           cameraFacingMode = nextFacing;
           const preview = $("localCallVideo");
-          if (preview) { preview.srcObject=localCallStream; preview.classList.remove("camera-off"); }
+          if (preview) { preview.srcObject=localCallStream; preview.classList.remove("camera-off"); preview.classList.toggle("is-front-camera", cameraFacingMode === "user"); }
           $("localCallAvatarFallback")?.classList.add("hidden");
           isLocalCameraOff=false;
           if (db && activeCallRecordId) {
@@ -5153,7 +5153,7 @@
         const stream=screenShareStream;screenShareStream=null;
         stream.getTracks().forEach(track=>track.stop());
         const camera=localCallStream&&localCallStream.getVideoTracks()[0];
-        if(camera&&localVideoSender){await localVideoSender.replaceTrack(camera).catch(()=>{});$("localCallVideo").srcObject=localCallStream;}
+        if(camera&&localVideoSender){await localVideoSender.replaceTrack(camera).catch(()=>{});$("localCallVideo").srcObject=localCallStream;$("localCallVideo").classList.toggle("is-front-camera",cameraFacingMode==="user");}
         $("callScreenShareBadge").classList.add("hidden");
         $("callScreenShareCircle").classList.remove("active-state");
         $("callScreenShareText").textContent="Share screen";
@@ -5170,6 +5170,7 @@
           localCallStream = stream;
           if (isVideo && $("localCallVideo")) {
             $("localCallVideo").srcObject = stream;
+            $("localCallVideo").classList.toggle("is-front-camera", cameraFacingMode === "user");
           }
           return stream;
         } catch {
