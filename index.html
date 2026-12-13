@@ -2165,8 +2165,16 @@
         adminUserControlsCache.clear();
         (Array.isArray(items) ? items : []).forEach(item => {
           const id = core.sanitizeId(item && item.userId);
-          if (id) adminUserControlsCache.set(id, item);
+          if (id) {
+            adminUserControlsCache.set(id, item);
+            if (item.adminDeleted) core.usersCache.delete(id);
+          }
         });
+        const mine = adminUserControlsCache.get(core.sanitizeId(core.currentUserId)) || {};
+        if ((mine.adminBlocked || mine.adminDeleted) && core.auth && core.auth.currentUser) {
+          core.showToast(mine.adminDeleted ? "This Duo Talk account has been disabled by Admin." : "Your account has been blocked by Admin.");
+          core.auth.signOut().catch(() => {});
+        }
         try { renderSettingsCounts(); } catch {}
         try { if (activePublicProfileUid) renderPublicProfilePage(); } catch {}
       };
@@ -6494,10 +6502,18 @@
     }
     async function userAction(action){
       if(!selectedAdminUser)return;const id=selectedAdminUser.userId;
-      if(action==="delete"&&!confirm("Permanently delete @"+id+"? This cannot be undone."))return;
-      if(action==="block"&&!confirm("Block @"+id+" and prevent this account from logging in?"))return;
-      if(action==="unblock"&&!confirm("Allow @"+id+" to log in again?"))return;
-      try{const user=firebase.auth().currentUser,token=await user.getIdToken(true),res=await fetch(endpoint+"/admin/manage",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({action,userId:id})});const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.error||"Admin backend rejected the action");$("adminSearchStatus").textContent=data.message||"Action completed.";await audit("user_"+action,id);if(action==="delete"){$("adminUserControlsBox").classList.add("hidden");selectedAdminUser=null;}else{selectedAdminUser.adminBlocked=action==="block";$("adminBlockUserBtn").textContent=action==="block"?"Unblock User":"Block User";} }catch(e){$("adminSearchStatus").textContent="Action failed: "+(e.message||"Backend unavailable. Deploy the updated Cloudflare Worker first.");}
+      if(action==="delete"&&!confirm("Mark @"+id+" as deleted and prevent access to Duo Talk? The Firebase profile and history are retained for recovery."))return;
+      if(action==="block"&&!confirm("Block @"+id+" and immediately sign this account out of Duo Talk?"))return;
+      if(action==="unblock"&&!confirm("Unblock @"+id+" and allow access to Duo Talk again?"))return;
+      try{
+        const now=Date.now(),patch={adminBlocked:action==="block",adminDeleted:action==="delete",moderationUpdatedAt:now,moderationUpdatedBy:"alamin_7ah"};
+        await db.collection("adminUserControls").doc(id).set(patch,{merge:true});
+        await audit("user_"+action,id,action==="delete"?"Soft delete; profile retained":"");
+        $("adminSearchStatus").textContent=action==="delete"?"Account marked deleted. App access is disabled; profile retained for recovery.":action==="block"?"User blocked and app sessions will be signed out.":"User unblocked.";
+        selectedAdminUser.adminBlocked=action==="block";selectedAdminUser.adminDeleted=action==="delete";
+        $("adminBlockUserBtn").textContent=action==="block"?"Unblock User":"Block User";
+        if(action==="delete"){$("adminUserControlsBox").classList.add("hidden");selectedAdminUser=null;renderSearchResults($("adminUserSearchInput").value);}
+      }catch(e){$("adminSearchStatus").textContent="Action failed: "+(e.message||"Check Firestore Super Admin rules.");}
     }
     async function saveFeature(key,value){
       featureState[key]=value;renderFeatureControls();
@@ -6508,7 +6524,7 @@
       const box=$("adminFeatureControls");box.innerHTML="";
       featureLabels.forEach(([key,ico,label])=>{const row=document.createElement("label");row.className="ad-feature-row";const left=document.createElement("span");left.className="ad-feature-label";left.innerHTML='<i>'+ico+'</i><b>'+label+'</b>';const input=document.createElement("input");input.type="checkbox";input.checked=featureState[key]!==false;input.addEventListener("change",()=>saveFeature(key,input.checked));row.append(left,input);box.appendChild(row);});
     }
-    function setPage(page){activePage=page;document.querySelectorAll("[data-admin-page]").forEach(b=>b.classList.toggle("active",b.dataset.adminPage===page));document.querySelectorAll("[data-ad-page]").forEach(s=>s.classList.toggle("ad-page-hidden",s.dataset.adPage!==page));const sc=$(".ad-scroll");if(sc)sc.scrollTop=0;}
+    function setPage(page){activePage=page;document.querySelectorAll("[data-admin-page]").forEach(b=>b.classList.toggle("active",b.dataset.adminPage===page));document.querySelectorAll("[data-ad-page]").forEach(s=>s.classList.toggle("ad-page-hidden",s.dataset.adPage!==page));const sc=document.querySelector(".ad-scroll");if(sc)sc.scrollTop=0;}
     async function loadAudit(){const box=$("adminAuditList");try{const snap=await db.collection("adminAuditLogs").orderBy("createdAt","desc").limit(25).get();box.innerHTML="";if(snap.empty){box.textContent="No admin actions recorded yet.";return;}snap.forEach(doc=>{const d=doc.data()||{},row=document.createElement("div");row.className="ad-audit-row";row.textContent=new Date(dateValue(d.createdAt)).toLocaleString()+" · "+(d.targetUserId||"App")+" · "+(d.action||"Updated");box.appendChild(row);});}catch(e){box.textContent="Could not load admin activity. Check Firestore rules.";}}
     function stopLive(){unsubs.forEach(fn=>{try{fn();}catch{}});unsubs=[];}
     function startLive(){
