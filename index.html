@@ -5278,7 +5278,7 @@
         const stream=screenShareStream;screenShareStream=null;
         stream.getTracks().forEach(track=>track.stop());
         const camera=localCallStream&&localCallStream.getVideoTracks()[0];
-        if(camera&&localVideoSender){await localVideoSender.replaceTrack(camera).catch(()=>{});$("localCallVideo").srcObject=localCallStream;$("localCallVideo").classList.toggle("is-front-camera",cameraFacingMode==="user");}
+        if(camera&&localVideoSender){await localVideoSender.replaceTrack(camera).catch(()=>{});$("localCallVideo").srcObject=localCallStream;$("localCallVideo").classList.toggle("is-front-camera",cameraFacingMode==="user");}if(beautyMode!=="off")await setBeautyMode(beautyMode);
         $("callScreenShareBadge").classList.add("hidden");
         $("callScreenShareCircle").classList.remove("active-state");
         $("callScreenShareText").textContent="Share screen";
