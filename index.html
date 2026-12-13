@@ -833,9 +833,11 @@
       <span id="callStatusLabel">Audio Call: Ringing...</span>
     </div>
 
-    <div class="call-video-stage hidden" id="callVideoStage">
+    <div class="call-video-stage hidden" id="callVideoStage" data-video-primary="remote">
       <video id="remoteCallVideo" autoplay playsinline class="remote-call-video"></video>
       <video id="localCallVideo" autoplay playsinline muted class="local-call-video"></video>
+      <div id="localCallAvatarFallback" class="call-local-avatar-fallback hidden"></div>
+      <div id="callScreenShareBadge" class="call-screen-share-badge hidden"><span></span><b>You're sharing your screen</b><button type="button" id="stopCallScreenShareBtn">Stop sharing</button></div>
     </div>
 
     <div class="call-avatar-halo" id="callAvatarHaloBox">
@@ -904,6 +906,7 @@
         <small>Keypad</small>
       </button>
 
+      <button type="button" class="call-ctrl-btn video-only-control hidden" id="callScreenShareBtn"><span class="call-ctrl-circle" id="callScreenShareCircle"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4m-3-9 3-3 3 3"/></svg></span><small id="callScreenShareText">Share screen</small></button>
       <button type="button" class="call-ctrl-btn" id="callMoreBtn">
         <span class="call-ctrl-circle" id="callMoreCircle">
           <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor">
@@ -1723,6 +1726,11 @@
       let rtcPeerConnection = null;
       let localCallStream = null;
       let remoteCallStream = null;
+      let localVideoSender = null;
+      let screenShareStream = null;
+      let cameraFacingMode = "user";
+      let isLocalCameraOff = false;
+      let callControlsVisible = true;
       const processedCandidateIds = new Set();
       const pendingRemoteIceCandidates = [];
       let unsubscribeIceCandidates = null;
@@ -4846,6 +4854,9 @@
         } catch {}
         localCallStream = null;
         remoteCallStream = null;
+        localVideoSender = null;
+        screenShareStream = null;
+        isLocalCameraOff = false;
         try {
           if (rtcPeerConnection) rtcPeerConnection.close();
         } catch {}
@@ -4866,7 +4877,7 @@
         try {
           const stream = await navigator.mediaDevices.getUserMedia({
             audio: true,
-            video: isVideo ? { facingMode: "user" } : false
+            video: isVideo ? { facingMode: cameraFacingMode, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } } : false
           });
           localCallStream = stream;
           if (isVideo && $("localCallVideo")) {
@@ -4894,7 +4905,8 @@
 
         if (localCallStream) {
           localCallStream.getTracks().forEach((track) => {
-            pc.addTrack(track, localCallStream);
+            const sender = pc.addTrack(track, localCallStream);
+            if (track.kind === "video") localVideoSender = sender;
           });
         }
 
@@ -4910,6 +4922,7 @@
             $("remoteCallVideo").srcObject = stream;
             $("remoteCallVideo").play().catch(() => {});
           }
+          if (activeCallMode === "Video Call") setCallVideoPrimary(isOutgoingCall ? "local" : "remote");
         };
 
         pc.onicecandidate = async (ev) => {
