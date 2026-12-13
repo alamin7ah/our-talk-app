@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<!-- DuoTalk release v1.3.13 -->
+<!-- DuoTalk release v1.3.14 -->
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#f5faff" id="metaThemeColor" />
-  <meta name="app-version" content="1.3.13" />
+  <meta name="app-version" content="1.3.14" />
   <title>Duo Talk</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -370,7 +370,7 @@
           <span class="smenu-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 11v5m0-8h.01"/></svg></span>
           <div class="smenu-texts">
             <strong>About Duo Talk</strong>
-            <small>Version 1.3.13 • Chat, Voice &amp; Video Call</small>
+            <small>Version 1.3.14 • Chat, Voice &amp; Video Call</small>
           </div>
           <span class="cs-chevron">›</span>
         </button>
@@ -2185,10 +2185,11 @@
         apply('.bnav-item[data-target="viewCalls"], #viewCalls', f.calls !== false);
         apply('#homeChatsList, #fabComposeBtn', f.chat !== false);
         document.querySelectorAll('[data-duo-feature="secretBox"]').forEach(el => el.classList.toggle("duo-admin-feature-hidden", f.secretBox !== true));
-        document.querySelectorAll('[data-duo-feature="vip"]').forEach(el => el.classList.toggle("duo-admin-feature-hidden", f.vip !== true));
-        document.querySelectorAll('[data-duo-feature="banners"]').forEach(el => el.classList.toggle("duo-admin-feature-hidden", f.banners !== true));
+        document.querySelectorAll('[data-duo-feature="vip"], .premium-banner-card').forEach(el => el.classList.toggle("duo-admin-feature-hidden", f.vip !== true));
+        document.querySelectorAll('[data-duo-feature="banners"], .app-banner, .ad-banner').forEach(el => el.classList.toggle("duo-admin-feature-hidden", f.banners !== true));
         if (f.discover === false && document.querySelector('.bnav-item.active[data-target="viewDiscover"]')) document.querySelector('.bnav-item[data-target="viewHome"]')?.click();
         if (f.calls === false && document.querySelector('.bnav-item.active[data-target="viewCalls"]')) document.querySelector('.bnav-item[data-target="viewHome"]')?.click();
+        if (f.chat === false && $("inboxScreen") && !$("inboxScreen").classList.contains("hidden")) $("inboxScreen").classList.add("hidden");
       };
       function isDuoTalkVerified(uid) {
         const clean = String(core.sanitizeId(uid) || "").trim().replace(/^@/, "").toLowerCase();
@@ -6161,6 +6162,8 @@
               const d = doc.data() || {};
               const id = core.sanitizeId(d.userId || doc.id);
               if (id) {
+                const adminState = window.DuoAdminUserControls && window.DuoAdminUserControls.get(id) || {};
+                if (adminState.adminDeleted) { core.usersCache.delete(id); return; }
                 core.usersCache.set(id, { ...d, userId: id });
                 if (id === core.currentUserId && d.name) {
                   core.currentUserName = d.name;
@@ -6487,7 +6490,7 @@
       $("adminTargetIds").textContent="User ID: @"+id+" · "+(u.uid?"Firebase UID: "+u.uid:"");
       const jt=joinedAt(u);$("adminTargetJoined").textContent=jt?"Joined "+new Date(jt).toLocaleDateString():"Join date unavailable";
       const photo=$("adminTargetPhoto");photo.innerHTML="";if(u.photoURL){const img=document.createElement("img");img.src=u.photoURL;img.alt="";photo.appendChild(img);}else photo.textContent=String(u.name||id).slice(0,1).toUpperCase();
-      $("adminVerifiedToggle").checked=typeof c.verified==="boolean"?c.verified:false;
+      $("adminVerifiedToggle").checked=typeof c.verified==="boolean"?c.verified:(id==="alamin_7ah"||id==="priya_moni62");
       $("adminTargetVerifiedBadge").classList.toggle("hidden",!$("adminVerifiedToggle").checked);
       $("adminFollowersPrivateToggle").checked=c.followersListPrivate===true;$("adminFollowingPrivateToggle").checked=c.followingListPrivate===true;
       const owner=id==="alamin_7ah";$("adminOwnerFollowerOffsetWrap").classList.toggle("hidden",!owner);$("adminOwnerFollowerOffsetInput").value=owner?String(Math.max(0,Number(c.customFollowerOffset)||0)):"0";
