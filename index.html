@@ -985,8 +985,10 @@
         <section class="ad-section" data-ad-page="users"><div class="ad-section-head"><h2>User Management</h2><span id="adminUserResultCount" class="ad-count">0 users</span></div><div id="adminUserResults" class="ad-user-results"><p class="ad-empty">Search for a real Duo Talk account.</p></div>
           <div id="adminUserControlsBox" class="ad-selected-user hidden"><div class="ad-user-card"><div id="adminTargetPhoto" class="ad-user-photo">U</div><div class="ad-user-meta"><strong id="adminTargetName">User</strong><small id="adminTargetIds"></small><small id="adminTargetJoined"></small></div><span id="adminTargetVerifiedBadge" class="ad-verified">Verified</span></div>
             <label class="ad-toggle-row"><span><b>Verified Badge</b><small>Show or hide the blue tick in Duo Talk</small></span><input type="checkbox" id="adminVerifiedToggle"></label>
+            <label class="ad-toggle-row"><span><b>Premium Access</b><small>Grant or remove Premium status for this user</small></span><input type="checkbox" id="adminPremiumToggle"></label>
             <label class="ad-toggle-row"><span><b>Followers List Private</b><small>Hide this user's followers list</small></span><input type="checkbox" id="adminFollowersPrivateToggle"></label>
             <label class="ad-toggle-row"><span><b>Following List Private</b><small>Hide this user's following list</small></span><input type="checkbox" id="adminFollowingPrivateToggle"></label>
+            <label class="ad-toggle-row"><span><b>Friends List Private</b><small>Hide this user's friends list</small></span><input type="checkbox" id="adminFriendsPrivateToggle"></label>
             <div id="adminOwnerFollowerOffsetWrap" class="ad-offset hidden"><label for="adminOwnerFollowerOffsetInput">Owner Custom Followers</label><input type="number" id="adminOwnerFollowerOffsetInput" min="0" max="1000000000" step="1" value="0"></div>
             <label class="ad-notes-label" for="adminNotesInput">Private Admin Notes</label><textarea id="adminNotesInput" rows="2" maxlength="2000" placeholder="Private notes"></textarea>
             <button type="button" id="adminSaveControlsBtn" class="ad-primary-btn">Save User Controls</button>
@@ -6496,7 +6498,8 @@
       const photo=$("adminTargetPhoto");photo.innerHTML="";if(u.photoURL){const img=document.createElement("img");img.src=u.photoURL;img.alt="";photo.appendChild(img);}else photo.textContent=String(u.name||id).slice(0,1).toUpperCase();
       $("adminVerifiedToggle").checked=typeof c.verified==="boolean"?c.verified:(id==="alamin_7ah"||id==="priya_moni62");
       $("adminTargetVerifiedBadge").classList.toggle("hidden",!$("adminVerifiedToggle").checked);
-      $("adminFollowersPrivateToggle").checked=c.followersListPrivate===true;$("adminFollowingPrivateToggle").checked=c.followingListPrivate===true;
+      $("adminPremiumToggle").checked=c.premium===true;
+      $("adminFollowersPrivateToggle").checked=c.followersListPrivate===true;$("adminFollowingPrivateToggle").checked=c.followingListPrivate===true;$("adminFriendsPrivateToggle").checked=c.friendsListPrivate===true;
       const owner=id==="alamin_7ah";$("adminOwnerFollowerOffsetWrap").classList.toggle("hidden",!owner);$("adminOwnerFollowerOffsetInput").value=owner?String(Math.max(0,Number(c.customFollowerOffset)||0)):"0";
       $("adminNotesInput").value=notes.exists?String((notes.data()||{}).notes||""):"";
       selectedAdminUser.adminBlocked=c.adminBlocked===true;selectedAdminUser.adminDeleted=c.adminDeleted===true;
@@ -6504,7 +6507,7 @@
       $("adminUserControlsBox").classList.remove("hidden");setPage("users");
     }
     async function saveUserControls(){
-      if(!selectedAdminUser)return;const id=selectedAdminUser.userId,now=Date.now(),controls={verified:$("adminVerifiedToggle").checked,followersListPrivate:$("adminFollowersPrivateToggle").checked,followingListPrivate:$("adminFollowingPrivateToggle").checked,updatedAt:now,updatedBy:"alamin_7ah"};
+      if(!selectedAdminUser)return;const id=selectedAdminUser.userId,now=Date.now(),controls={verified:$("adminVerifiedToggle").checked,premium:$("adminPremiumToggle").checked,followersListPrivate:$("adminFollowersPrivateToggle").checked,followingListPrivate:$("adminFollowingPrivateToggle").checked,friendsListPrivate:$("adminFriendsPrivateToggle").checked,updatedAt:now,updatedBy:"alamin_7ah"};
       if(id==="alamin_7ah"){const n=Number($("adminOwnerFollowerOffsetInput").value||0);if(!Number.isSafeInteger(n)||n<0||n>1000000000){$("adminSearchStatus").textContent="Custom followers must be a whole number between 0 and 1,000,000,000.";return;}controls.customFollowerOffset=n;}
       const btn=$("adminSaveControlsBtn");btn.disabled=true;try{const batch=db.batch();batch.set(db.collection("adminUserControls").doc(id),controls,{merge:true});batch.set(db.collection("adminPrivateNotes").doc(id),{notes:String($("adminNotesInput").value||"").slice(0,2000),updatedAt:now,updatedBy:"alamin_7ah"},{merge:true});batch.set(db.collection("adminAuditLogs").doc(),{actorUserId:"alamin_7ah",targetUserId:id,action:"user_controls_updated",changes:JSON.stringify(controls),createdAt:now});await batch.commit();$("adminSearchStatus").textContent="Saved. User controls are syncing live.";selectedAdminUser.verified=controls.verified;$("adminTargetVerifiedBadge").classList.toggle("hidden",!controls.verified);}catch(e){$("adminSearchStatus").textContent="Save failed: "+(e.message||"Permission denied");}finally{btn.disabled=false;}
     }
