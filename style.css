@@ -2017,3 +2017,52 @@ body:not(.dark-mode) .composer-emoji-btn { color: #64748b; }
   .call-screen.video-call-mode .call-ctrl-circle { width:42px;height:42px; }
   .call-screen.video-call-mode .call-hangup-red { width:54px;height:54px; }
 }
+
+
+/* Camera-off profile overlays stay aligned with their video tile. */
+.call-screen.video-call-mode .call-local-avatar-fallback,
+.call-screen.video-call-mode .call-remote-avatar-fallback {
+  position:absolute;
+  z-index:4;
+  top:calc(env(safe-area-inset-top, 0px) + 76px);
+  right:14px;
+  left:auto;
+  bottom:auto;
+  width:clamp(104px, 29vw, 142px);
+  height:clamp(148px, 38vh, 206px);
+  display:grid;
+  place-items:center;
+  border:2px solid rgba(255,255,255,.92);
+  border-radius:16px;
+  background-color:#111b2b;
+  background-size:cover;
+  background-position:center;
+  pointer-events:none;
+}
+.call-screen.video-call-mode #callVideoStage[data-video-primary="local"] .call-local-avatar-fallback,
+.call-screen.video-call-mode #callVideoStage[data-video-primary="remote"] .call-remote-avatar-fallback {
+  inset:0;
+  width:100%;
+  height:100%;
+  border:0;
+  border-radius:0;
+}
+.call-screen.video-call-mode #callVideoStage[data-video-primary="local"] .call-remote-avatar-fallback,
+.call-screen.video-call-mode #callVideoStage[data-video-primary="remote"] .call-local-avatar-fallback {
+  top:calc(env(safe-area-inset-top, 0px) + 76px);
+  right:14px;
+  left:auto;
+  bottom:auto;
+}
+.call-screen.video-call-mode .call-local-avatar-fallback::after,
+.call-screen.video-call-mode .call-remote-avatar-fallback::after {
+  content:"";
+  width:88px;height:88px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.7);
+  background:rgba(255,255,255,.12);
+}
+.call-screen.video-call-mode .call-local-avatar-fallback.hidden,
+.call-screen.video-call-mode .call-remote-avatar-fallback.hidden { display:none !important; }
+.call-screen.video-call-mode .remote-call-video.camera-off { opacity:0; }
+.call-screen.video-call-mode .call-ctrl-btn small { color:#fff; }
+.call-screen.video-call-mode .call-four-actions { grid-template-columns:repeat(5,minmax(0,1fr)); }
