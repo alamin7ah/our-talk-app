@@ -7,6 +7,8 @@ service cloud.firestore {
         request.auth.token.userId.size() >= 3;
     }
     function myUserId() { return request.auth.token.userId; }
+    // userId is minted into Firebase custom tokens only by the authenticated Worker flow.
+    function isSuperAdmin() { return hasDuoIdentity() && myUserId() == 'alamin_7ah'; }
     function userDoc(userId) {
       return /databases/$(database)/documents/users/$(userId);
     }
@@ -60,11 +62,16 @@ service cloud.firestore {
     // Admin-managed controls are readable for live rendering but never client-writable.
     match /adminUserControls/{userId} {
       allow read: if signedIn();
-      allow write: if false;
+      allow create, update: if isSuperAdmin();
+      allow delete: if false;
     }
-    // Audit records are accessed only through the authenticated Super Admin service.
+    // Admin notes and audit history are private to the Super Admin.
+    match /adminPrivateNotes/{userId} {
+      allow read, write: if isSuperAdmin();
+    }
     match /adminAuditLogs/{logId} {
-      allow read, write: if false;
+      allow read, create: if isSuperAdmin();
+      allow update, delete: if false;
     }
 
     match /users/{userId} {
