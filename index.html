@@ -248,6 +248,8 @@
       </button>
     </main>
 
+    <main id="viewDiscover" class="tab-panel"><div class="discover-page"><div class="discover-heading"><h1>Discover</h1><p>Meet people and start a conversation</p></div><label class="discover-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input id="discoverSearchInput" type="search" placeholder="Search people..." autocomplete="off"></label><div class="discover-filters" id="discoverFilters"><button type="button" class="discover-filter active" data-filter="all">All</button><button type="button" class="discover-filter" data-filter="online">Online Now</button><button type="button" class="discover-filter" data-filter="new">New</button><button type="button" class="discover-filter" data-filter="nearby">Nearby</button></div><section class="discover-section"><div class="discover-section-title"><h2 id="discoverSectionTitle">Online Now - Talk Now</h2><span>10 people</span></div><div id="discoverPeopleGrid" class="discover-people-grid"></div></section></div></main>
+
     <main id="viewGroups" class="tab-panel">
       <div class="panel-card"><div class="panel-card-head"><strong>Groups</strong><button type="button" class="mini-pill-btn" id="createGroupBtn">+ New Group</button></div><p class="panel-muted">Your group conversations</p></div>
       <div id="groupsListBox" class="sub-body"></div>
@@ -385,6 +387,7 @@
         <span>Home</span>
       </button>
 
+      <button type="button" class="bnav-item" data-target="viewDiscover"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2.5 5.1-5.1 2.5 2.5-5.1 5.1-2.5Z"/></svg><span>Discover</span></button>
       <button type="button" class="bnav-item" data-target="viewGroups">
         <svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor">
           <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z" />
@@ -1688,6 +1691,7 @@
       let unsubscribeIncomingMessages = null;
       let unsubscribeActiveCallDoc = null;
       let pendingProfilePhotoDataUrl = "";
+      let pendingProfileCoverDataUrl = "";
       let onProfilePhotoPickedCallback = null;
       let selectedListMenuUid = "";
       const seenIncomingMsgIds = new Set();
@@ -3878,16 +3882,19 @@
         const me = core.usersCache.get(core.currentUserId) || {};
         const curName = getUserDisplayName(core.currentUserId);
         const curPhoto = me.photoURL || "";
+        const curCover = me.coverURL || "";
         const curBio = me.bio || "Hello! I'm using Duo Talk";
-        const curGender = me.gender || "Male";
+        const curGender = ["Male","Female","Other"].includes(me.gender) ? me.gender : "Other";
         const curDob = me.dob || "Jan 1, 2000";
         const curLocation = me.location || "Bangladesh";
 
         pendingProfilePhotoDataUrl = curPhoto;
+        pendingProfileCoverDataUrl = curCover;
 
         bodyEl.innerHTML = `
           <div class="ep-wrap">
             <div class="ep-photo-block">
+              <div class="ep-cover-preview" id="epCoverPreview" style="background-image:${curCover ? `url(${curCover})` : "linear-gradient(120deg,#128c55,#25d366)"}"><button type="button" class="ep-cover-change" id="epCoverChangeBtn" aria-label="Change cover photo">${duoIcon("camera", 16)}</button></div>
               <div class="ep-avatar-ring" id="epAvatarPreview">
                 ${curPhoto ? `<img src="${curPhoto}" alt="${curName}" class="ep-avatar-img" />` : `<span>${curName.slice(0, 1).toUpperCase()}</span>`}
                 <button type="button" class="ep-cam-badge" id="epCamIconBtn" title="Choose Photo" aria-label="Choose Photo">${duoIcon("camera", 16)}</button>
@@ -3903,6 +3910,9 @@
               </div>
             </div>
 
+            <div class="ep-field-group">
+              <label class="ep-label">${duoIcon("mail", 16)} Email</label><div class="ep-input-box readonly"><span>${core.auth && core.auth.currentUser ? (core.auth.currentUser.email || "") : ""}</span></div>
+            </div>
             <div class="ep-field-group">
               <label class="ep-label">@ User ID</label>
               <div class="ep-input-box readonly">
@@ -3970,6 +3980,8 @@
 
           if ($("epCamIconBtn")) $("epCamIconBtn").addEventListener("click", handlePhotoPick);
           if ($("epChangePhotoBtn")) $("epChangePhotoBtn").addEventListener("click", handlePhotoPick);
+          const handleCoverPick = () => triggerGalleryPhotoForProfile((dataUrl) => { pendingProfileCoverDataUrl = dataUrl; const cover = $("epCoverPreview"); if (cover) cover.style.backgroundImage = 'url("' + dataUrl + '")'; });
+          if ($("epCoverChangeBtn")) $("epCoverChangeBtn").addEventListener("click", handleCoverPick);
 
           if ($("epSaveChangesBtn")) {
             $("epSaveChangesBtn").addEventListener("click", async () => {
@@ -3985,6 +3997,7 @@
                 userId: core.currentUserId,
                 name: updatedName,
                 photoURL: pendingProfilePhotoDataUrl || "",
+                coverURL: pendingProfileCoverDataUrl || "",
                 bio: updatedBio,
                 gender: updatedGender,
                 dob: updatedDob,
