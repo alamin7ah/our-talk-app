@@ -163,6 +163,7 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         open.putExtra("callId", callId);
         open.putExtra("callerTitle", title);
+        open.putExtra("isVideoCall", body != null && body.toLowerCase().contains("video"));
         PendingIntent content = PendingIntent.getActivity(this, 9001, open, flags);
 
         Intent answer = new Intent(this, MainActivity.class);
