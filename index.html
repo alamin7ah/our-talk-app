@@ -931,6 +931,7 @@
       <button type="button" class="sheet-action-btn" id="sheetReplyBtn">Reply</button>
       <button type="button" class="sheet-action-btn" id="sheetEditBtn">Edit (within 15 min)</button>
       <button type="button" class="sheet-action-btn" id="sheetForwardBtn">Forward</button>
+      <button type="button" class="sheet-action-btn" id="sheetReportBtn">Report</button>
       <button type="button" class="sheet-action-btn" id="sheetDeleteMeBtn">Delete for me</button>
       <button type="button" class="sheet-action-btn danger" id="sheetDeleteBothBtn">Delete for everyone</button>
       <button type="button" class="sheet-action-btn cancel" id="sheetCancelBtn">Cancel</button>
@@ -3477,7 +3478,11 @@
         const createdTs = msg.createdAt || Date.now();
         const ageMs = Date.now() - createdTs;
         const fifteenMinMs = 15 * 60 * 1000;
-        const canEdit = msg.senderId === core.currentUserId && msg.kind === "text" && ageMs <= fifteenMinMs;
+        const mine = core.sanitizeId(msg.senderId) === core.currentUserId;
+        const canEdit = mine && msg.kind === "text" && ageMs <= fifteenMinMs;
+        $("sheetEditBtn").classList.toggle("hidden", !mine);
+        $("sheetDeleteBothBtn").classList.toggle("hidden", !mine);
+        $("sheetReportBtn").classList.toggle("hidden", mine);
         if (editBtn) {
           editBtn.disabled = !canEdit;
           editBtn.classList.toggle("disabled-action", !canEdit);
