@@ -4553,7 +4553,7 @@
           if (overlay.id === "duoClearHistoryDialog" || overlay.id === "duoAccountDialog" || overlay.classList.contains("duo-confirm-backdrop")) overlay.remove();
           return;
         }
-        if (overlay.classList.contains("modal-backdrop") && overlay.id !== "forwardTargetModal") {
+        if (overlay.classList.contains("modal-backdrop")) {
           overlay.classList.add("hidden");
         }
       });
