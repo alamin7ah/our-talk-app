@@ -2108,10 +2108,6 @@
         try { renderSettingsCounts(); } catch {}
         try { if (activePublicProfileUid) renderPublicProfilePage(); } catch {}
       };
-      function getCustomFollowerOffset(uid) {
-        const value = Number(getAdminUserControls(uid).customFollowerOffset || 0);
-        return Number.isSafeInteger(value) && value > 0 ? value : 0;
-      }
       function isDuoTalkVerified(uid) {
         const clean = String(core.sanitizeId(uid) || "").trim().replace(/^@/, "").toLowerCase();
         const controls = getAdminUserControls(uid);
@@ -2416,7 +2412,7 @@
         if ($("csCopyUidBtn")) {
           $("csCopyUidBtn").dataset.uid = peerId;
         }
-        if ($("csPeerFollowersCount")) $("csPeerFollowersCount").textContent = String(stats.followers.length + getCustomFollowerOffset(peerId));
+        if ($("csPeerFollowersCount")) $("csPeerFollowersCount").textContent = String(stats.followers.length);
         if ($("csPeerFriendsCount")) $("csPeerFriendsCount").textContent = String(stats.friends.length);
         if ($("csPeerFollowingCount")) $("csPeerFollowingCount").textContent = String(stats.following.length);
       }
@@ -2435,7 +2431,7 @@
 
       function renderSettingsCounts() {
         const myStats = computeUserSocialStats(core.currentUserId);
-        if ($("statFollowersCount")) $("statFollowersCount").textContent = String(myStats.followers.length + getCustomFollowerOffset(core.currentUserId));
+        if ($("statFollowersCount")) $("statFollowersCount").textContent = String(myStats.followers.length);
         if ($("statFriendsCount")) $("statFriendsCount").textContent = String(myStats.friends.length);
         if ($("statFollowingCount")) $("statFollowingCount").textContent = String(myStats.following.length);
 
@@ -2559,7 +2555,7 @@
         const stats = computeUserSocialStats(targetUid);
         $("publicProfileFollowingCount").textContent = String(stats.following.length);
         $("publicProfileFriendsCount").textContent = String(stats.friends.length);
-        $("publicProfileFollowersCount").textContent = String(stats.followers.length + getCustomFollowerOffset(targetUid));
+        $("publicProfileFollowersCount").textContent = String(stats.followers.length);
         $("publicProfileFollowingCount").style.display = isSocialCountVisible(targetUid, "following") ? "" : "none";
         $("publicProfileFollowersCount").style.display = isSocialCountVisible(targetUid, "followers") ? "" : "none";
 
