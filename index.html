@@ -4896,7 +4896,9 @@
         [local, remote].forEach(video => video.addEventListener("click", event => {
           event.stopPropagation();
           if (dragMoved) { dragMoved = false; return; }
-          setCallVideoPrimary(video.id === "localCallVideo" ? "local" : "remote");
+          const tapped = video.id === "localCallVideo" ? "local" : "remote";
+          if (stage.dataset.videoPrimary === tapped) toggleCallControls();
+          else setCallVideoPrimary(tapped);
         }));
         stage.addEventListener("click", event => {
           if (event.target === stage) toggleCallControls();
@@ -5171,6 +5173,8 @@
         clearTimeout(callRingTimeout);
         callRingTimeout = null;
         isCallEnding = false;
+        callControlsVisible = true;
+        $("callScreen").classList.remove("call-controls-hidden");
         isCallConnected = false;
         isCallMuted = false;
         isRemoteCallMuted = false;
@@ -5299,6 +5303,8 @@
         $("callSpeakerText").textContent = isSpeakerOn ? "Speaker On" : "Speaker";
         activeCallRecordId = callDoc.callId;
         isOutgoingCall = false;
+        callControlsVisible = true;
+        $("callScreen").classList.remove("call-controls-hidden");
         isCallConnected = false;
         callElapsedSec = 0;
 
@@ -5469,6 +5475,7 @@
         $("callLocalVideo")?.classList.remove("camera-off");
         if ($("hangupCallBtn")) $("hangupCallBtn").disabled = false;
         isCallEnding = false;
+        callControlsVisible = true;
       }
 
       if ($("inboxCallBtn")) $("inboxCallBtn").addEventListener("click", () => startOutgoingCall("Audio Call"));
