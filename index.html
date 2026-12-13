@@ -203,16 +203,17 @@
     <main id="viewHome" class="tab-panel active">
       <section class="story-card">
         <button type="button" class="story-slot" id="addStoryBtn">
-          <div class="story-circle story-camera-ring">
+          <div class="story-circle story-camera-ring" id="myStatusCircle">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
               <path d="M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.2.0 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z" />
             </svg>
             <span class="story-plus-badge">+</span>
           </div>
-          <span class="story-name">Story</span>
+          <span class="story-name">My Status</span>
         </button>
 
         <div id="storyPeersList" class="story-peers-list"></div>
+        <input type="file" id="myStoryImageInput" accept="image/*" class="hidden" />
       </section>
 
       <div id="homeChatsList" class="home-chats-list"></div>
@@ -473,6 +474,9 @@
     </div>
       <input type="file" id="profileGalleryFallbackInput" accept="image/*" class="hidden" />
   </section>
+
+  <div id="storyViewerModal" class="story-viewer-modal hidden"><div class="story-viewer-top"><div class="story-progress"><span id="storyProgressBar"></span></div><div class="story-viewer-user"><strong id="storyViewerName"></strong><small id="storyViewerTime"></small></div><button type="button" id="closeStoryViewerBtn" aria-label="Close story">×</button></div><img id="storyViewerImage" alt="Status photo"><p id="storyViewerCaption"></p></div>
+  <div id="storyComposerModal" class="story-composer-modal hidden"><div class="story-composer-card"><div class="story-composer-head"><strong>Add to My Status</strong><button type="button" id="closeStoryComposerBtn">×</button></div><div class="story-composer-preview" id="storyComposerPreview">Choose a photo from Gallery</div><textarea id="storyCaptionInput" maxlength="120" placeholder="Add a text..."></textarea><div class="story-composer-actions"><button type="button" id="storyChoosePhotoBtn">Choose Photo</button><button type="button" id="storyPublishBtn">Share Status</button></div></div></div>
 
   <!-- FULLSCREEN PHOTO VIEWER MODAL -->
   <div id="fullPhotoViewerModal" class="full-photo-backdrop hidden">
@@ -3154,13 +3158,57 @@
 
       window.DuoRefreshPresenceLabels = refreshPresenceLabels;
 
+      const DISCOVER_PEOPLE = [
+        {id:"discover_nusrat",name:"Nusrat Jahan",age:22,city:"Dhaka",gender:"Female",online:true,newUser:true,bio:"Free to chat",photo:"https://picsum.photos/seed/duo-nusrat/240/240"},
+        {id:"discover_sadia",name:"Sadia Rahman",age:21,city:"Chattogram",gender:"Female",online:true,newUser:false,bio:"Love meeting new people",photo:"https://picsum.photos/seed/duo-sadia/240/240"},
+        {id:"discover_mim",name:"Mim Akter",age:23,city:"Sylhet",gender:"Female",online:false,newUser:true,bio:"Music and good vibes",photo:"https://picsum.photos/seed/duo-mim/240/240"},
+        {id:"discover_tasnia",name:"Tasnia Islam",age:20,city:"Rajshahi",gender:"Female",online:true,newUser:false,bio:"Let's talk",photo:"https://picsum.photos/seed/duo-tasnia/240/240"},
+        {id:"discover_faria",name:"Faria Ahmed",age:24,city:"Khulna",gender:"Female",online:false,newUser:false,bio:"Friendly and kind",photo:"https://picsum.photos/seed/duo-faria/240/240"},
+        {id:"discover_rahul",name:"Rahul Hasan",age:24,city:"Dhaka",gender:"Male",online:true,newUser:true,bio:"Free to chat",photo:"https://picsum.photos/seed/duo-rahul/240/240"},
+        {id:"discover_sakib",name:"Sakib Ahmed",age:22,city:"Cumilla",gender:"Male",online:true,newUser:false,bio:"Cricket fan",photo:"https://picsum.photos/seed/duo-sakib/240/240"},
+        {id:"discover_arif",name:"Arif Hossain",age:25,city:"Barishal",gender:"Male",online:false,newUser:true,bio:"Here to make friends",photo:"https://picsum.photos/seed/duo-arif/240/240"},
+        {id:"discover_tanvir",name:"Tanvir Islam",age:21,city:"Dhaka",gender:"Male",online:true,newUser:false,bio:"Tech and travel",photo:"https://picsum.photos/seed/duo-tanvir/240/240"},
+        {id:"discover_imran",name:"Imran Chowdhury",age:23,city:"Mymensingh",gender:"Male",online:false,newUser:false,bio:"Say hello",photo:"https://picsum.photos/seed/duo-imran/240/240"}
+      ];
+      let discoverFilter = "all";
+      const discoverFollowing = new Set(JSON.parse(localStorage.getItem("duotalk_discover_following") || "[]"));
+      let myStatusData = JSON.parse(localStorage.getItem("duotalk_my_status") || "null");
+      let activeStoryData = null;
+      let pendingStoryImage = "";
+      function renderDiscoverPeople() {
+        const grid = $("discoverPeopleGrid"); if (!grid) return;
+        const term = (($("discoverSearchInput") && $("discoverSearchInput").value) || "").trim().toLowerCase();
+        const list = DISCOVER_PEOPLE.filter(p => {
+          const matches = (p.name+" "+p.id+" "+p.city).toLowerCase().includes(term);
+          return matches && (discoverFilter === "all" || (discoverFilter === "online" && p.online) || (discoverFilter === "new" && p.newUser) || (discoverFilter === "nearby" && p.city === "Dhaka"));
+        });
+        grid.innerHTML = list.map(p => {
+          const following = discoverFollowing.has(p.id);
+          return '<article class="discover-person-card"><div class="discover-person-photo"><img src="'+p.photo+'" alt="'+p.name+'"><span class="discover-presence '+(p.online?'is-online':'is-offline')+'"></span>'+(p.newUser?'<b class="discover-new-badge">NEW</b>':'')+'</div><div class="discover-person-info"><strong>'+p.name+'</strong><span>'+p.age+', '+p.city+'</span><p>'+p.bio+'</p></div><div class="discover-person-actions"><button type="button" class="discover-follow-btn '+(following?'following':'')+'" data-follow="'+p.id+'">'+(following?'Following':'Follow')+'</button><button type="button" class="discover-chat-btn" data-chat="'+p.id+'">Chat</button></div></article>';
+        }).join("") || '<div class="discover-empty">No people found</div>';
+        grid.querySelectorAll("[data-follow]").forEach(btn=>btn.addEventListener("click",()=>{const id=btn.dataset.follow;if(discoverFollowing.has(id))discoverFollowing.delete(id);else discoverFollowing.add(id);localStorage.setItem("duotalk_discover_following",JSON.stringify([...discoverFollowing]));renderDiscoverPeople();}));
+        grid.querySelectorAll("[data-chat]").forEach(btn=>btn.addEventListener("click",()=>{const p=DISCOVER_PEOPLE.find(x=>x.id===btn.dataset.chat);if(!p)return;const mock={userId:p.id,name:p.name,photoURL:p.photo,bio:p.bio,gender:p.gender,location:p.city,online:p.online,createdAt:Date.now()-(p.newUser?2:20)*86400000};core.usersCache.set(p.id,mock);if(!core.chatListIds.includes(p.id)){core.chatListIds.unshift(p.id);saveChatListLocally();}switchTab("viewHome");openInboxRoom(p.id,p.name);}));
+      }
+      if ($("discoverSearchInput")) $("discoverSearchInput").addEventListener("input",renderDiscoverPeople);
+      if ($("discoverFilters")) $("discoverFilters").querySelectorAll("[data-filter]").forEach(btn=>btn.addEventListener("click",()=>{discoverFilter=btn.dataset.filter;$("discoverFilters").querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===btn));$("discoverSectionTitle").textContent=discoverFilter==="online"?"Online Now - Talk Now":discoverFilter==="new"?"New on Duo Talk":discoverFilter==="nearby"?"People Nearby":"Online Now - Talk Now";renderDiscoverPeople();}));
+      function openStoryViewer(data) { if(!data)return;activeStoryData=data;$("storyViewerName").textContent=data.name||"Status";$("storyViewerTime").textContent=data.timeLabel||"10 min ago";$("storyViewerImage").src=data.image;$("storyViewerCaption").textContent=data.caption||"";$("storyViewerModal").classList.remove("hidden");$("storyProgressBar").style.animation="storyProgress 5s linear forwards";clearTimeout(window.duoStoryTimer);window.duoStoryTimer=setTimeout(closeStoryViewer,5000); }
+      function closeStoryViewer(){ $("storyViewerModal").classList.add("hidden");clearTimeout(window.duoStoryTimer); }
+      function renderMyStatus(){const circle=$("myStatusCircle");if(circle&&myStatusData){circle.innerHTML='<img src="'+myStatusData.image+'" alt="My status"><span class="story-plus-badge">+</span>';} }
       function renderStoryStrip() {
+        renderMyStatus();
         const strip = $("storyPeersList");
         if (!strip) return;
         strip.innerHTML = "";
         const ids = Array.from(new Set(core.chatListIds.map(core.sanitizeId))).filter(
           (id) => id && id !== core.currentUserId
         );
+        const statusPeople = DISCOVER_PEOPLE.slice(0,6);
+        statusPeople.forEach((person) => {
+          const slot=document.createElement("button");slot.type="button";slot.className="story-slot";
+          slot.innerHTML='<div class="story-circle '+(person.newUser?'green-ring':'offline-ring')+'"><img src="'+person.photo+'" alt="'+person.name+'"></div><span class="story-name">'+person.name.split(" ")[0]+'</span>';
+          slot.addEventListener("click",()=>openStoryViewer({name:person.name,image:person.photo,timeLabel:"10 min ago",caption:person.bio}));
+          strip.appendChild(slot);
+        });
         ids.forEach((uid) => {
           const u = core.usersCache.get(uid) || {};
           const label = getUserDisplayName(uid);
@@ -3178,6 +3226,16 @@
           strip.appendChild(slot);
         });
       }
+
+      if ($("addStoryBtn")) $("addStoryBtn").addEventListener("click",()=>{$("storyComposerModal").classList.remove("hidden");});
+      if ($("closeStoryComposerBtn")) $("closeStoryComposerBtn").addEventListener("click",()=>{$("storyComposerModal").classList.add("hidden");});
+      if ($("closeStoryViewerBtn")) $("closeStoryViewerBtn").addEventListener("click",closeStoryViewer);
+      if ($("storyViewerModal")) $("storyViewerModal").addEventListener("click",e=>{if(e.target===$("storyViewerModal"))closeStoryViewer();});
+      if ($("storyChoosePhotoBtn")) $("storyChoosePhotoBtn").addEventListener("click",()=>$("myStoryImageInput").click());
+      if ($("myStoryImageInput")) $("myStoryImageInput").addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{pendingStoryImage=String(rd.result||"");$("storyComposerPreview").innerHTML='<img src="'+pendingStoryImage+'" alt="Status preview">';};rd.readAsDataURL(f);e.target.value="";});
+      if ($("storyPublishBtn")) $("storyPublishBtn").addEventListener("click",()=>{if(!pendingStoryImage)return core.showToast("Choose a photo first");myStatusData={image:pendingStoryImage,caption:$("storyCaptionInput").value.trim(),name:getUserDisplayName(core.currentUserId),createdAt:Date.now(),timeLabel:"Just now"};localStorage.setItem("duotalk_my_status",JSON.stringify(myStatusData));$("storyComposerModal").classList.add("hidden");renderMyStatus();core.showToast("Status shared");});
+      $("myStatusCircle")?.addEventListener("click",()=>{if(myStatusData)openStoryViewer(myStatusData);else $("storyComposerModal").classList.remove("hidden");});
+      renderDiscoverPeople();
 
       function renderChatListUI() {
         const listEl = $("homeChatsList");
