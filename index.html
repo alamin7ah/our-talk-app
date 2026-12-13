@@ -3247,15 +3247,6 @@
         const ids = Array.from(new Set(core.chatListIds.map(core.sanitizeId))).filter(
           (id) => id && id !== core.currentUserId
         );
-        const statusPeople = DISCOVER_PEOPLE;
-        statusPeople.forEach((person) => {
-          const slot=document.createElement("button");slot.type="button";slot.className="story-slot";
-          const seenStories = JSON.parse(localStorage.getItem("duotalk_seen_stories") || "[]");
-          const alreadySeen = seenStories.includes(person.id);
-          slot.innerHTML='<div class="story-circle '+(alreadySeen?'offline-ring':'green-ring')+'"><img src="'+person.photo+'" alt="'+person.name+'"></div><span class="story-name">'+person.name.split(" ")[0]+'</span>';
-          slot.addEventListener("click",()=>{const seen=JSON.parse(localStorage.getItem("duotalk_seen_stories")||"[]");if(!seen.includes(person.id))seen.push(person.id);localStorage.setItem("duotalk_seen_stories",JSON.stringify(seen));openStoryViewer({name:person.name,image:person.photo,timeLabel:"10 min ago",caption:person.bio});slot.querySelector(".story-circle").classList.remove("green-ring");slot.querySelector(".story-circle").classList.add("offline-ring");});
-          strip.appendChild(slot);
-        });
         ids.forEach((uid) => {
           const u = core.usersCache.get(uid) || {};
           const label = getUserDisplayName(uid);
