@@ -2094,8 +2094,28 @@
       }
 
       const DUOTALK_VERIFIED_IDS = new Set(["alamin_7ah", "priya_moni62"]);
+      const adminUserControlsCache = new Map();
+      window.DuoAdminUserControls = adminUserControlsCache;
+      function getAdminUserControls(uid) {
+        return adminUserControlsCache.get(core.sanitizeId(uid)) || {};
+      }
+      window.DuoApplyAdminUserControls = function (items) {
+        adminUserControlsCache.clear();
+        (Array.isArray(items) ? items : []).forEach(item => {
+          const id = core.sanitizeId(item && item.userId);
+          if (id) adminUserControlsCache.set(id, item);
+        });
+        try { renderSettingsCounts(); } catch {}
+        try { if (activePublicProfileUid) renderPublicProfilePage(); } catch {}
+      };
+      function getCustomFollowerOffset(uid) {
+        const value = Number(getAdminUserControls(uid).customFollowerOffset || 0);
+        return Number.isSafeInteger(value) && value > 0 ? value : 0;
+      }
       function isDuoTalkVerified(uid) {
         const clean = String(core.sanitizeId(uid) || "").trim().replace(/^@/, "").toLowerCase();
+        const controls = getAdminUserControls(uid);
+        if (typeof controls.verified === "boolean") return controls.verified;
         if (DUOTALK_VERIFIED_IDS.has(clean)) return true;
         const user = core.usersCache.get(core.sanitizeId(uid)) || {};
         const aliases = [user.username, user.handle, user.userName, user.userId, user.uid];
@@ -2356,9 +2376,10 @@
 
       function isSocialListPrivate(targetUid, listType) {
         const uid = core.sanitizeId(targetUid || core.currentUserId);
-        if (listType === "followers") return false;
+        const controls = getAdminUserControls(uid);
         const user = core.usersCache.get(uid) || {};
-        const field = listType === "friends" ? "friendsListPrivate" : "followingListPrivate";
+        const field = listType === "followers" ? "followersListPrivate" : listType === "friends" ? "friendsListPrivate" : "followingListPrivate";
+        if (typeof controls[field] === "boolean") return controls[field];
         if (typeof user[field] === "boolean") return user[field];
         if (typeof user.socialListPrivate === "boolean") return user.socialListPrivate;
         if (uid === core.currentUserId) {
@@ -2395,7 +2416,7 @@
         if ($("csCopyUidBtn")) {
           $("csCopyUidBtn").dataset.uid = peerId;
         }
-        if ($("csPeerFollowersCount")) $("csPeerFollowersCount").textContent = String(stats.followers.length);
+        if ($("csPeerFollowersCount")) $("csPeerFollowersCount").textContent = String(stats.followers.length + getCustomFollowerOffset(peerId));
         if ($("csPeerFriendsCount")) $("csPeerFriendsCount").textContent = String(stats.friends.length);
         if ($("csPeerFollowingCount")) $("csPeerFollowingCount").textContent = String(stats.following.length);
       }
@@ -2414,7 +2435,7 @@
 
       function renderSettingsCounts() {
         const myStats = computeUserSocialStats(core.currentUserId);
-        if ($("statFollowersCount")) $("statFollowersCount").textContent = String(myStats.followers.length);
+        if ($("statFollowersCount")) $("statFollowersCount").textContent = String(myStats.followers.length + getCustomFollowerOffset(core.currentUserId));
         if ($("statFriendsCount")) $("statFriendsCount").textContent = String(myStats.friends.length);
         if ($("statFollowingCount")) $("statFollowingCount").textContent = String(myStats.following.length);
 
@@ -2538,7 +2559,7 @@
         const stats = computeUserSocialStats(targetUid);
         $("publicProfileFollowingCount").textContent = String(stats.following.length);
         $("publicProfileFriendsCount").textContent = String(stats.friends.length);
-        $("publicProfileFollowersCount").textContent = String(stats.followers.length);
+        $("publicProfileFollowersCount").textContent = String(stats.followers.length + getCustomFollowerOffset(targetUid));
         $("publicProfileFollowingCount").style.display = isSocialCountVisible(targetUid, "following") ? "" : "none";
         $("publicProfileFollowersCount").style.display = isSocialCountVisible(targetUid, "followers") ? "" : "none";
 
@@ -5952,6 +5973,11 @@
         core.registerSystemNotificationChannels();
 
         if (db) {
+          db.collection("adminUserControls").onSnapshot((snap) => {
+            const items = [];
+            snap.forEach(doc => items.push({ userId: doc.id, ...(doc.data() || {}) }));
+            if (typeof window.DuoApplyAdminUserControls === "function") window.DuoApplyAdminUserControls(items);
+          }, error => console.warn("Admin controls listener:", error && error.message || error));
           db.collection("users").onSnapshot((snap) => {
             snap.forEach((doc) => {
               const d = doc.data() || {};
