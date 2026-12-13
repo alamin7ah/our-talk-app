@@ -3172,6 +3172,7 @@
       ];
       let discoverFilter = "all";
       const discoverFollowing = new Set(JSON.parse(localStorage.getItem("duotalk_discover_following") || "[]"));
+      const discoverFollowCounts = JSON.parse(localStorage.getItem("duotalk_discover_follow_counts") || "{}");
       let myStatusData = JSON.parse(localStorage.getItem("duotalk_my_status") || "null");
       let activeStoryData = null;
       let pendingStoryImage = "";
@@ -3184,9 +3185,9 @@
         });
         grid.innerHTML = list.map(p => {
           const following = discoverFollowing.has(p.id);
-          return '<article class="discover-person-card"><div class="discover-person-photo"><img src="'+p.photo+'" alt="'+p.name+'"><span class="discover-presence '+(p.online?'is-online':'is-offline')+'"></span>'+(p.newUser?'<b class="discover-new-badge">NEW</b>':'')+'</div><div class="discover-person-info"><strong>'+p.name+'</strong><span>'+p.age+', '+p.city+'</span><p>'+p.bio+'</p></div><div class="discover-person-actions"><button type="button" class="discover-follow-btn '+(following?'following':'')+'" data-follow="'+p.id+'">'+(following?'Following':'Follow')+'</button><button type="button" class="discover-chat-btn" data-chat="'+p.id+'">Chat</button></div></article>';
+          return '<article class="discover-person-card"><div class="discover-person-photo"><img src="'+p.photo+'" alt="'+p.name+'"><span class="discover-presence '+(p.online?'is-online':'is-offline')+'"></span>'+(p.newUser?'<b class="discover-new-badge">NEW</b>':'')+'</div><div class="discover-person-info"><strong>'+p.name+'</strong><span>'+p.age+', '+p.city+'</span><p>'+p.bio+'</p><small class="discover-follow-count">'+(Number(discoverFollowCounts[p.id])||12)+' followers</small></div><div class="discover-person-actions"><button type="button" class="discover-follow-btn '+(following?'following':'')+'" data-follow="'+p.id+'">'+(following?'Following':'Follow')+'</button><button type="button" class="discover-chat-btn" data-chat="'+p.id+'">Chat</button></div></article>';
         }).join("") || '<div class="discover-empty">No people found</div>';
-        grid.querySelectorAll("[data-follow]").forEach(btn=>btn.addEventListener("click",()=>{const id=btn.dataset.follow;if(discoverFollowing.has(id))discoverFollowing.delete(id);else discoverFollowing.add(id);localStorage.setItem("duotalk_discover_following",JSON.stringify([...discoverFollowing]));renderDiscoverPeople();}));
+        grid.querySelectorAll("[data-follow]").forEach(btn=>btn.addEventListener("click",()=>{const id=btn.dataset.follow;if(discoverFollowing.has(id)){discoverFollowing.delete(id);discoverFollowCounts[id]=Math.max(0,(Number(discoverFollowCounts[id])||12)-1);}else{discoverFollowing.add(id);discoverFollowCounts[id]=(Number(discoverFollowCounts[id])||12)+1;}localStorage.setItem("duotalk_discover_following",JSON.stringify([...discoverFollowing]));localStorage.setItem("duotalk_discover_follow_counts",JSON.stringify(discoverFollowCounts));renderDiscoverPeople();}));
         grid.querySelectorAll("[data-chat]").forEach(btn=>btn.addEventListener("click",()=>{const p=DISCOVER_PEOPLE.find(x=>x.id===btn.dataset.chat);if(!p)return;const mock={userId:p.id,name:p.name,photoURL:p.photo,bio:p.bio,gender:p.gender,location:p.city,online:p.online,createdAt:Date.now()-(p.newUser?2:20)*86400000};core.usersCache.set(p.id,mock);if(!core.chatListIds.includes(p.id)){core.chatListIds.unshift(p.id);saveChatListLocally();}switchTab("viewHome");openInboxRoom(p.id,p.name);}));
       }
       if ($("discoverSearchInput")) $("discoverSearchInput").addEventListener("input",renderDiscoverPeople);
