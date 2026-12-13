@@ -3483,6 +3483,7 @@
         $("sheetEditBtn").classList.toggle("hidden", !mine);
         $("sheetDeleteBothBtn").classList.toggle("hidden", !mine);
         $("sheetReportBtn").classList.toggle("hidden", mine);
+        $("sheetCancelBtn").classList.toggle("hidden", !mine);
         if (editBtn) {
           editBtn.disabled = !canEdit;
           editBtn.classList.toggle("disabled-action", !canEdit);
