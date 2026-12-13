@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#f5faff" id="metaThemeColor" />
+  <meta name="theme-color" content="#063d2e" id="metaThemeColor" />
   <meta name="app-version" content="1.3.14" />
   <title>Duo Talk</title>
   <link rel="stylesheet" href="style.css" />
@@ -2167,12 +2167,7 @@
           : (premiumActive ? Number(controls.customFollowerOffset || 0) : 0);
         return real + (Number.isSafeInteger(extra) && extra > 0 ? extra : 0);
       }
-        const clean = core.sanitizeId(uid);
-        const real = Math.max(0, Number(realCount) || 0);
-        if (clean !== "alamin_7ah") return real;
-        const extra = Number(getAdminUserControls("alamin_7ah").customFollowerOffset || 0);
-        return real + (Number.isSafeInteger(extra) && extra > 0 ? extra : 0);
-      }
+
       window.DuoApplyAdminUserControls = function (items) {
         adminUserControlsCache.clear();
         (Array.isArray(items) ? items : []).forEach(item => {
