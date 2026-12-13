@@ -1928,7 +1928,7 @@ body:not(.dark-mode) .composer-emoji-btn { color: #64748b; }
 }
 .call-screen.video-call-mode .call-peer-name-row { justify-content:center; }
 .call-screen.video-call-mode .call-peer-name-row .duo-verified-tick { filter:drop-shadow(0 1px 3px #000); }
-.call-screen.video-call-mode .call-identity-block > div { display:none; }
+.call-screen.video-call-mode #callPeerHandle { display:none !important; }
 .call-screen.video-call-mode .call-four-actions {
   position:absolute;
   z-index:6;
