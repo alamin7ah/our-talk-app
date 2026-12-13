@@ -57,6 +57,16 @@ service cloud.firestore {
         isGroupMember(request.resource.data.groupId);
     }
 
+    // Admin-managed controls are readable for live rendering but never client-writable.
+    match /adminUserControls/{userId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+    // Audit records are accessed only through the authenticated Super Admin service.
+    match /adminAuditLogs/{logId} {
+      allow read, write: if false;
+    }
+
     match /users/{userId} {
       allow read: if signedIn();
       // Initial profile creation is tied to the just-created Firebase Auth UID.
