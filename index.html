@@ -5237,6 +5237,7 @@
         if (!localCallStream) return;
         isLocalCameraOff=!isLocalCameraOff;
         localCallStream.getVideoTracks().forEach(track => track.enabled=!isLocalCameraOff);
+        if (beautyProcessedStream) beautyProcessedStream.getVideoTracks().forEach(track => track.enabled = !isLocalCameraOff);
         $("localCallVideo").classList.toggle("camera-off",isLocalCameraOff);
         $("localCallAvatarFallback").classList.toggle("hidden",!isLocalCameraOff);
         if (isLocalCameraOff) {
