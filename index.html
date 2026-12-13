@@ -4934,6 +4934,10 @@
           $("localCallAvatarFallback").classList.add("hidden");
           $("localCallVideo").classList.remove("camera-off");
           isLocalCameraOff=false;
+          if (db && activeCallRecordId) {
+            const field = isOutgoingCall ? "callerCameraOff" : "receiverCameraOff";
+            db.collection("callSessions").doc(activeCallRecordId).set({ [field]: false }, { merge: true }).catch(() => {});
+          }
         } catch(error) { core.showToast("Could not switch camera on this device."); }
       }
 
