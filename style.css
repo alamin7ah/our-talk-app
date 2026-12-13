@@ -2161,16 +2161,16 @@ body.dark-mode .admin-owner-count-field input{background:#0a1118;border-color:#2
   --sent-bubble-border:rgba(255,255,255,.18);
 }
 body.dark-mode {
-  --bg-top:#063d2e;
-  --bg-mid:#07543b;
-  --bg-bot:#043626;
-  --surface:#ffffff;
-  --surface-soft:#e8f7ef;
-  --header-bar-bg:#063d2e;
-  --text-main:#10243f;
-  --text-muted:#667487;
-  --border-soft:rgba(255,255,255,.34);
-  --shadow-glow:rgba(0,20,12,.24);
+  --bg-top:#061a13;
+  --bg-mid:#09251a;
+  --bg-bot:#04130e;
+  --surface:#102b20;
+  --surface-soft:#18392b;
+  --header-bar-bg:#061a13;
+  --text-main:#f2faf5;
+  --text-muted:#b3c7bb;
+  --border-soft:rgba(255,255,255,.12);
+  --shadow-glow:rgba(0,0,0,.42);
 }
 html,body { background:#063d2e; color:var(--text-main); }
 .home-shell { background:linear-gradient(145deg,#064b36 0%,#063d2e 48%,#032f24 100%); }
@@ -2262,3 +2262,145 @@ body.dark-mode .settings-menu-group { background:#fff;color:#10243f; }
 body.dark-mode .chat-thread-info strong,
 body.dark-mode .chat-thread-info small,
 body.dark-mode .discover-person-info strong { color:#10243f; }
+
+
+/* v1.4.5 dark mode: keep the same green visual identity, but use true dark
+   surfaces and readable light text. This block only overrides presentation. */
+body.dark-mode, body.dark-mode html {
+  background:#061a13;
+  color:#f2faf5;
+}
+body.dark-mode .home-shell {
+  background:linear-gradient(145deg,#09291d 0%,#061a13 52%,#04130e 100%);
+}
+body.dark-mode .home-header,
+body.dark-mode .sub-overlay,
+body.dark-mode .inbox-screen,
+body.dark-mode .sub-topbar,
+body.dark-mode .inbox-top-flush-box,
+body.dark-mode .inbox-top-2100 {
+  background:#061a13;
+  color:#f2faf5;
+}
+body.dark-mode .tab-panel,
+body.dark-mode .discover-page { color:#f2faf5; }
+body.dark-mode .story-slot,
+body.dark-mode .story-name,
+body.dark-mode .discover-heading h1,
+body.dark-mode .discover-heading p,
+body.dark-mode .discover-section-title h2,
+body.dark-mode .discover-section-title span { color:#f2faf5; }
+body.dark-mode .chat-thread-card,
+body.dark-mode .social-user-row-card,
+body.dark-mode .panel-card,
+body.dark-mode .prof-hero-card,
+body.dark-mode .call-history-head-card,
+body.dark-mode .call-history-row,
+body.dark-mode .settings-menu-group,
+body.dark-mode .public-profile-info-card,
+body.dark-mode .public-profile-stats,
+body.dark-mode .profile-message-card,
+body.dark-mode .group-card,
+body.dark-mode .discover-person-card,
+body.dark-mode .story-composer-card,
+body.dark-mode .action-sheet-card,
+body.dark-mode .modal-card,
+body.dark-mode .settings-detail-card {
+  background:#102b20;
+  color:#f2faf5;
+  border-color:#28523d;
+  box-shadow:0 5px 18px rgba(0,0,0,.32);
+}
+body.dark-mode .chat-thread-info strong,
+body.dark-mode .chat-thread-info small,
+body.dark-mode .call-history-head-card strong,
+body.dark-mode .call-history-head-card small,
+body.dark-mode .discover-person-info strong,
+body.dark-mode .prof-hero-card strong,
+body.dark-mode .panel-card strong,
+body.dark-mode .settings-menu-group strong {
+  color:#f2faf5;
+}
+body.dark-mode .discover-person-info span,
+body.dark-mode .discover-person-info p,
+body.dark-mode .tab-panel .panel-card .panel-muted,
+body.dark-mode .tab-panel .prof-hero-card .panel-muted,
+body.dark-mode .panel-muted,
+body.dark-mode .chat-thread-info .muted {
+  color:#b3c7bb;
+}
+body.dark-mode .home-bottom-nav {
+  background:#0c2118;
+  border-top-color:#244634;
+  box-shadow:0 -6px 24px rgba(0,0,0,.4);
+}
+body.dark-mode .bnav-item { color:#a9bdb1; }
+body.dark-mode .bnav-item.active { color:#19d477; }
+body.dark-mode .story-circle {
+  background:#193a2b;
+  color:#f2faf5;
+}
+body.dark-mode .story-camera-ring,
+body.dark-mode .story-circle.offline-ring { border-color:#587363; }
+body.dark-mode .discover-search {
+  background:#102b20;
+  border-color:#315a45;
+}
+body.dark-mode .discover-search input { color:#f2faf5; }
+body.dark-mode .discover-search input::placeholder { color:#a9bdb1; }
+body.dark-mode .discover-filter {
+  background:#173729;
+  color:#f2faf5;
+  border-color:#315a45;
+}
+body.dark-mode .discover-filter.active {
+  background:#16a34a;
+  color:#fff;
+  border-color:#16a34a;
+}
+body.dark-mode .discover-follow-btn {
+  background:#1c4932;
+  color:#8df0b7;
+}
+body.dark-mode .discover-follow-btn.following {
+  background:#263b30;
+  color:#c3d2c9;
+}
+body.dark-mode .chat-msg-row.theirs .msg-bubble-box {
+  background:#18392b;
+  color:#f2faf5;
+  border-color:#28523d;
+}
+body.dark-mode .chat-msg-row.mine .msg-bubble-box {
+  background:#087b46;
+  color:#fff;
+  border-color:#087b46;
+}
+body.dark-mode .bar-2101-pill,
+body.dark-mode .input-2101-box {
+  background:#102b20;
+  color:#f2faf5;
+  border-color:#315a45;
+}
+body.dark-mode .meta-2100-peer > div,
+body.dark-mode .meta-2100-peer small,
+body.dark-mode .btn-2100-back,
+body.dark-mode .tile-2100-btn { color:#f2faf5; }
+body.dark-mode .tab-panel input:not([type="checkbox"]):not([type="radio"]),
+body.dark-mode .tab-panel textarea,
+body.dark-mode .tab-panel select,
+body.dark-mode .sub-overlay input,
+body.dark-mode .sub-overlay textarea,
+body.dark-mode .sub-overlay select {
+  background:#102b20;
+  color:#f2faf5;
+  border-color:#315a45;
+}
+body.dark-mode .tab-panel input::placeholder,
+body.dark-mode .tab-panel textarea::placeholder { color:#9eb5a7; }
+body.dark-mode .tab-panel .divider,
+body.dark-mode .tab-panel hr { border-color:#28523d; }
+body.dark-mode .floating-chat-fab {
+  background:linear-gradient(135deg,#19d477,#0da85c);
+  color:#fff;
+}
