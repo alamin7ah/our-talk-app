@@ -192,7 +192,10 @@
       </div>
 
       <div class="home-header-right">
-        <button type="button" class="soft-circle-btn blue-ico" id="topAddUserBtn" title="Find User ID">
+        <button type="button" class="soft-circle-btn header-settings-btn" id="topSettingsBtn" title="Settings" aria-label="Settings">
+          <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 5 15.08a1.65 1.65 0 0 0-1.51-1H3.4a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 5 8.57a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V2.6a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button type="button" class="soft-circle-btn blue-ico header-search-btn" id="topAddUserBtn" title="Search people" aria-label="Search people">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
             <path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
           </svg>
@@ -201,6 +204,8 @@
     </header>
 
     <main id="viewHome" class="tab-panel active">
+      <h1 class="home-page-title">Messages</h1>
+      <div class="home-section-label story-section-label">STORY BOX</div>
       <section class="story-card">
         <button type="button" class="story-slot" id="addStoryBtn">
           <div class="story-circle story-camera-ring" id="myStatusCircle">
@@ -216,6 +221,7 @@
         <input type="file" id="myStoryImageInput" accept="image/*" class="hidden" />
       </section>
 
+      <div class="home-section-label chat-section-label">CHAT LIST</div>
       <div id="homeChatsList" class="home-chats-list"></div>
 
       <section id="noChatsEmptyBox" class="no-chats-center">
@@ -6073,6 +6079,7 @@
         core.pushNavClose(closeSearchOverlay);
       }
       if ($("topAddUserBtn")) $("topAddUserBtn").addEventListener("click", openSearchOverlay);
+      if ($("topSettingsBtn")) $("topSettingsBtn").addEventListener("click", () => switchTab("viewSettings"));
       if ($("fabComposeBtn")) $("fabComposeBtn").addEventListener("click", openSearchOverlay);
       if ($("closeSearchOverlayBtn")) $("closeSearchOverlayBtn").addEventListener("click", () => core.backNav());
 
