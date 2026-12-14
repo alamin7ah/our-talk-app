@@ -205,13 +205,12 @@
       <h1 class="home-page-title">Messages</h1>
       <div class="home-section-label story-section-label">STORY BOX</div>
       <section class="story-card">
-        <button type="button" class="story-slot" id="addStoryBtn">
-          <div class="story-circle story-camera-ring" id="myStatusCircle">
-            <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
-              <path d="M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.2.0 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z" />
-            </svg>
-            <span class="story-plus-badge">+</span>
-          </div>
+        <button type="button" class="story-slot" id="addStoryBtn" aria-label="Add Story">
+          <div class="story-circle story-camera-ring add-story-circle"><span class="story-add-plus">+</span></div>
+          <span class="story-name">Add Story</span>
+        </button>
+        <button type="button" class="story-slot" id="myStatusSlot" aria-label="My Status">
+          <div class="story-circle story-camera-ring" id="myStatusCircle"><span class="story-plus-badge">+</span></div>
           <span class="story-name">My Status</span>
         </button>
 
