@@ -2322,3 +2322,49 @@ body.dark-mode .ad-bottom-nav{background:#102820;border-color:#254438}
  .story-card{gap:10px}
  .story-circle{width:62px;height:62px;min-width:62px;min-height:62px}
 }
+
+
+/* Green shell for conversations, secondary pages and modal cards */
+.inbox-screen,.cs-screen{
+  background:linear-gradient(145deg,#0b3d2e 0%,#064b35 52%,#082f24 100%);
+}
+.inbox-top-flush-box,.cs-topbar{
+  background:#0b3d2e;color:#fff;border-color:rgba(255,255,255,.16)
+}
+.inbox-top-flush-box .meta-2100-peer>div,
+.inbox-top-flush-box .meta-2100-peer small,
+.cs-topbar .cs-title-wrap h2,
+.cs-topbar .cs-title-wrap strong,
+.cs-topbar .cs-title-wrap small{color:#fff}
+.inbox-top-flush-box .btn-2100-back,
+.inbox-top-flush-box .tile-2100-btn,
+.cs-topbar .soft-circle-btn{
+  background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);color:#fff
+}
+.cs-screen .cs-scroll{background:transparent}
+.cs-screen .cs-card{background:#fff;color:#10251b;border-radius:20px;box-shadow:0 6px 18px rgba(0,0,0,.12)}
+.cs-screen .cs-card strong,.cs-screen .cs-card label{color:#10251b}
+.call-screen{background:linear-gradient(145deg,#0b3d2e 0%,#064b35 52%,#082f24 100%)}
+.call-status-pill{color:#15803d}
+body.dark-mode .inbox-screen,body.dark-mode .cs-screen{
+  background:linear-gradient(145deg,#031b14 0%,#06271b 52%,#03160f 100%)
+}
+body.dark-mode .inbox-top-flush-box,body.dark-mode .cs-topbar{
+  background:#061f17;color:#f1fff6;border-color:rgba(180,230,200,.13)
+}
+body.dark-mode .inbox-top-flush-box .meta-2100-peer>div,
+body.dark-mode .inbox-top-flush-box .meta-2100-peer small,
+body.dark-mode .cs-topbar .cs-title-wrap h2,
+body.dark-mode .cs-topbar .cs-title-wrap strong,
+body.dark-mode .cs-topbar .cs-title-wrap small{color:#f1fff6}
+body.dark-mode .cs-screen .cs-card{
+  background:#102820;color:#f1fff6;border:1px solid rgba(180,230,200,.12)
+}
+body.dark-mode .cs-screen .cs-card strong,
+body.dark-mode .cs-screen .cs-card label{color:#f1fff6}
+body.dark-mode .inbox-messages-box{background:transparent}
+body.dark-mode .msg-bubble-box{background:#102820;color:#f1fff6;border-color:rgba(180,230,200,.13)}
+body.dark-mode .msg-bubble-box.mine{background:#167a43;color:#fff}
+.header-settings-btn{position:relative}
+.header-settings-btn:after{content:"";position:absolute;right:1px;top:2px;width:9px;height:9px;border-radius:50%;background:#ef4444;border:1.5px solid #0b3d2e}
+body.dark-mode .header-settings-btn:after{border-color:#031b14}
