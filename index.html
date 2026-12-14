@@ -984,22 +984,21 @@
         </section>
         <section class="ad-section" data-ad-page="users"><div class="ad-section-head"><h2>User Management</h2><span id="adminUserResultCount" class="ad-count">0 users</span></div><div id="adminUserResults" class="ad-user-results"><p class="ad-empty">Search for a real Duo Talk account.</p></div>
           <div id="adminUserControlsBox" class="ad-selected-user hidden"><div class="ad-user-card"><div id="adminTargetPhoto" class="ad-user-photo">U</div><div class="ad-user-meta"><strong id="adminTargetName">User</strong><small id="adminTargetIds"></small><small id="adminTargetJoined"></small></div><span id="adminTargetVerifiedBadge" class="ad-verified">Verified</span></div>
-            <label class="ad-toggle-row"><span><b>Verified Badge</b><small>Show or hide the blue tick in Duo Talk</small></span><input type="checkbox" id="adminVerifiedToggle"></label>
-            <label class="ad-toggle-row"><span><b>Premium Access</b><small>Grant or remove Premium status for this user</small></span><input type="checkbox" id="adminPremiumToggle"></label>
+            <div class="ad-toggle-row"><span><b>Verified Badge</b><small>Show or hide the blue tick in Duo Talk</small></span><button type="button" id="adminVerifiedToggle" class="ad-state-button" aria-pressed="false">OFF</button></div>
             <label class="ad-toggle-row"><span><b>Followers List Private</b><small>Hide this user's followers list</small></span><input type="checkbox" id="adminFollowersPrivateToggle"></label>
             <label class="ad-toggle-row"><span><b>Following List Private</b><small>Hide this user's following list</small></span><input type="checkbox" id="adminFollowingPrivateToggle"></label>
             <label class="ad-toggle-row"><span><b>Friends List Private</b><small>Hide this user's friends list</small></span><input type="checkbox" id="adminFriendsPrivateToggle"></label>
-            <div id="adminOwnerFollowerOffsetWrap" class="ad-offset hidden"><label for="adminOwnerFollowerOffsetInput">Owner Custom Followers</label><input type="number" id="adminOwnerFollowerOffsetInput" min="0" max="1000000000" step="1" value="0"></div>
             <label class="ad-notes-label" for="adminNotesInput">Private Admin Notes</label><textarea id="adminNotesInput" rows="2" maxlength="2000" placeholder="Private notes"></textarea>
             <button type="button" id="adminSaveControlsBtn" class="ad-primary-btn">Save User Controls</button>
             <div class="ad-user-actions"><button type="button" id="adminBlockUserBtn" class="ad-block-btn">Block User</button><button type="button" id="adminDeleteUserBtn" class="ad-delete-btn">Delete User</button></div>
           </div>
         </section>
+        <section class="ad-section" data-ad-page="premium"><div class="ad-section-head"><h2>Premium</h2><span class="ad-live">Per-user controls</span></div><p class="ad-subtitle">Users tab থেকে একজন account select করে এখানে Premium ও custom followers সেট করো। Custom followers real followers-এর সঙ্গে যোগ হবে; Premium expiry হলে bonus count আর দেখাবে না।</p><article class="ad-selected-user"><div class="ad-user-card"><div id="adminPremiumTargetPhoto" class="ad-user-photo">U</div><div class="ad-user-meta"><strong id="adminPremiumTargetName">No user selected</strong><small id="adminPremiumTargetId">Users tab থেকে user select করো</small></div></div><label class="ad-toggle-row"><span><b>Premium Access</b><small>Turn Premium ON or OFF for selected user</small></span><input type="checkbox" id="adminPremiumToggle"></label><div class="ad-offset"><label for="adminFollowerBonusInput">Custom Followers (bonus)</label><input type="number" id="adminFollowerBonusInput" min="0" max="1000000000" step="1" value="0" placeholder="e.g. 50000"><small class="ad-help">Displayed followers = real followers + this bonus.</small></div><div class="ad-offset"><label for="adminPremiumExpiryInput">Premium Expiry (optional)</label><input type="date" id="adminPremiumExpiryInput"><small class="ad-help">Leave empty for no expiry. Expired bonus is hidden automatically.</small></div><button type="button" id="adminSavePremiumBtn" class="ad-primary-btn">Save Premium Settings</button></article></section>
         <section class="ad-section" data-ad-page="analytics"><div class="ad-section-head"><h2>Analytics</h2><span class="ad-live">● Live data</span></div><div class="ad-analytics-grid"><article><small>New users today</small><strong id="adAnalyticsToday">—</strong></article><article><small>Messages today</small><strong id="adAnalyticsMessages">—</strong></article><article><small>Online share</small><strong id="adAnalyticsOnline">—</strong></article><article><small>Reports pending</small><strong id="adAnalyticsReports">—</strong></article></div></section>
         <section class="ad-section" data-ad-page="settings"><div class="ad-section-head"><h2>App Controls</h2></div><p class="ad-subtitle">Enable or disable features instantly for every user.</p><div id="adminFeatureControls" class="ad-feature-list"><p class="ad-empty">Loading app controls…</p></div></section>
         <section class="ad-section" data-ad-page="more"><div class="ad-section-head"><h2>Recent Admin Activity</h2></div><div id="adminAuditList" class="ad-audit-list">Loading activity…</div><p class="ad-footer">Duo Talk Admin • v4.2.1 • All actions are logged</p></section>
       </div>
-      <nav class="ad-bottom-nav" aria-label="Admin navigation"><button type="button" class="active" data-admin-page="dashboard"><span>▦</span>Dashboard</button><button type="button" data-admin-page="users"><span>♙</span>Users</button><button type="button" data-admin-page="analytics"><span>▥</span>Analytics</button><button type="button" data-admin-page="settings"><span>⚙</span>Settings</button><button type="button" data-admin-page="more"><span>•••</span>More</button></nav>
+      <nav class="ad-bottom-nav" aria-label="Admin navigation"><button type="button" class="active" data-admin-page="dashboard"><span>▦</span>Dashboard</button><button type="button" data-admin-page="users"><span>♙</span>Users</button><button type="button" data-admin-page="premium"><span>★</span>Premium</button><button type="button" data-admin-page="analytics"><span>▥</span>Analytics</button><button type="button" data-admin-page="settings"><span>⚙</span>Settings</button><button type="button" data-admin-page="more"><span>•••</span>More</button></nav>
     </section>
   </div>
 
@@ -2159,8 +2158,11 @@
       function getDisplayedFollowerCount(uid, realCount) {
         const clean = core.sanitizeId(uid);
         const real = Math.max(0, Number(realCount) || 0);
-        if (clean !== "alamin_7ah") return real;
-        const extra = Number(getAdminUserControls("alamin_7ah").customFollowerOffset || 0);
+        const controls = getAdminUserControls(clean);
+        const expiry = Number(controls.premiumExpiresAt || 0);
+        const premiumActive = controls.premium === true && (!expiry || expiry > Date.now());
+        if (!premiumActive) return real;
+        const extra = Number(controls.customFollowerOffset || 0);
         return real + (Number.isSafeInteger(extra) && extra > 0 ? extra : 0);
       }
       window.DuoApplyAdminUserControls = function (items) {
@@ -6496,20 +6498,27 @@
       $("adminTargetIds").textContent="User ID: @"+id+" · "+(u.uid?"Firebase UID: "+u.uid:"");
       const jt=joinedAt(u);$("adminTargetJoined").textContent=jt?"Joined "+new Date(jt).toLocaleDateString():"Join date unavailable";
       const photo=$("adminTargetPhoto");photo.innerHTML="";if(u.photoURL){const img=document.createElement("img");img.src=u.photoURL;img.alt="";photo.appendChild(img);}else photo.textContent=String(u.name||id).slice(0,1).toUpperCase();
-      $("adminVerifiedToggle").checked=typeof c.verified==="boolean"?c.verified:(id==="alamin_7ah"||id==="priya_moni62");
-      $("adminTargetVerifiedBadge").classList.toggle("hidden",!$("adminVerifiedToggle").checked);
+      const verified=typeof c.verified==="boolean"?c.verified:(id==="alamin_7ah"||id==="priya_moni62");
+      $("adminVerifiedToggle").dataset.enabled=verified?"true":"false";$("adminVerifiedToggle").textContent=verified?"ON":"OFF";$("adminVerifiedToggle").setAttribute("aria-pressed",String(verified));
+      $("adminTargetVerifiedBadge").classList.toggle("hidden",!verified);
       $("adminPremiumToggle").checked=c.premium===true;
+      $("adminPremiumTargetName").textContent=u.name||u.displayName||id;$("adminPremiumTargetId").textContent="@"+id;
+      const premiumPhoto=$("adminPremiumTargetPhoto");premiumPhoto.innerHTML="";if(u.photoURL){const img=document.createElement("img");img.src=u.photoURL;img.alt="";premiumPhoto.appendChild(img);}else premiumPhoto.textContent=String(u.name||id).slice(0,1).toUpperCase();
+      $("adminFollowerBonusInput").value=String(Math.max(0,Number(c.customFollowerOffset)||0));
+      $("adminPremiumExpiryInput").value=c.premiumExpiresAt?new Date(Number(c.premiumExpiresAt)).toISOString().slice(0,10):"";
       $("adminFollowersPrivateToggle").checked=c.followersListPrivate===true;$("adminFollowingPrivateToggle").checked=c.followingListPrivate===true;$("adminFriendsPrivateToggle").checked=c.friendsListPrivate===true;
-      const owner=id==="alamin_7ah";$("adminOwnerFollowerOffsetWrap").classList.toggle("hidden",!owner);$("adminOwnerFollowerOffsetInput").value=owner?String(Math.max(0,Number(c.customFollowerOffset)||0)):"0";
       $("adminNotesInput").value=notes.exists?String((notes.data()||{}).notes||""):"";
       selectedAdminUser.adminBlocked=c.adminBlocked===true;selectedAdminUser.adminDeleted=c.adminDeleted===true;
       $("adminBlockUserBtn").textContent=selectedAdminUser.adminBlocked?"Unblock User":"Block User";
       $("adminUserControlsBox").classList.remove("hidden");setPage("users");
     }
     async function saveUserControls(){
-      if(!selectedAdminUser)return;const id=selectedAdminUser.userId,now=Date.now(),controls={verified:$("adminVerifiedToggle").checked,premium:$("adminPremiumToggle").checked,followersListPrivate:$("adminFollowersPrivateToggle").checked,followingListPrivate:$("adminFollowingPrivateToggle").checked,friendsListPrivate:$("adminFriendsPrivateToggle").checked,updatedAt:now,updatedBy:"alamin_7ah"};
-      if(id==="alamin_7ah"){const n=Number($("adminOwnerFollowerOffsetInput").value||0);if(!Number.isSafeInteger(n)||n<0||n>1000000000){$("adminSearchStatus").textContent="Custom followers must be a whole number between 0 and 1,000,000,000.";return;}controls.customFollowerOffset=n;}
-      const btn=$("adminSaveControlsBtn");btn.disabled=true;try{const batch=db.batch();batch.set(db.collection("adminUserControls").doc(id),controls,{merge:true});batch.set(db.collection("adminPrivateNotes").doc(id),{notes:String($("adminNotesInput").value||"").slice(0,2000),updatedAt:now,updatedBy:"alamin_7ah"},{merge:true});batch.set(db.collection("adminAuditLogs").doc(),{actorUserId:"alamin_7ah",targetUserId:id,action:"user_controls_updated",changes:JSON.stringify(controls),createdAt:now});await batch.commit();$("adminSearchStatus").textContent="Saved. User controls are syncing live.";selectedAdminUser.verified=controls.verified;$("adminTargetVerifiedBadge").classList.toggle("hidden",!controls.verified);}catch(e){$("adminSearchStatus").textContent="Save failed: "+(e.message||"Permission denied");}finally{btn.disabled=false;}
+      if(!selectedAdminUser)return;const id=selectedAdminUser.userId,now=Date.now(),bonus=Number($("adminFollowerBonusInput").value||0),expiryValue=$("adminPremiumExpiryInput").value;
+      if(!Number.isSafeInteger(bonus)||bonus<0||bonus>1000000000){$("adminSearchStatus").textContent="Custom followers must be a whole number between 0 and 1,000,000,000.";return;}
+      const expiry=expiryValue?new Date(expiryValue+"T23:59:59").getTime():0;if(expiryValue&&(!Number.isFinite(expiry)||expiry<=now)){ $("adminSearchStatus").textContent="Premium expiry must be a future date.";return; }
+      const verified=$("adminVerifiedToggle").dataset.enabled==="true";
+      const controls={verified,premium:$("adminPremiumToggle").checked,customFollowerOffset:bonus,premiumExpiresAt:expiry,followersListPrivate:$("adminFollowersPrivateToggle").checked,followingListPrivate:$("adminFollowingPrivateToggle").checked,friendsListPrivate:$("adminFriendsPrivateToggle").checked,updatedAt:now,updatedBy:"alamin_7ah"};
+      const btn=$("adminSaveControlsBtn"),premiumBtn=$("adminSavePremiumBtn");btn.disabled=true;if(premiumBtn)premiumBtn.disabled=true;try{const batch=db.batch();batch.set(db.collection("adminUserControls").doc(id),controls,{merge:true});batch.set(db.collection("adminPrivateNotes").doc(id),{notes:String($("adminNotesInput").value||"").slice(0,2000),updatedAt:now,updatedBy:"alamin_7ah"},{merge:true});batch.set(db.collection("adminAuditLogs").doc(),{actorUserId:"alamin_7ah",targetUserId:id,action:"user_controls_updated",changes:JSON.stringify(controls),createdAt:now});await batch.commit();$("adminSearchStatus").textContent="Saved. User controls are syncing live.";selectedAdminUser.verified=controls.verified;$("adminTargetVerifiedBadge").classList.toggle("hidden",!controls.verified);}catch(e){$("adminSearchStatus").textContent="Save failed: "+(e.message||"Permission denied");}finally{btn.disabled=false;if(premiumBtn)premiumBtn.disabled=false;}
     }
     async function userAction(action){
       if(!selectedAdminUser)return;const id=selectedAdminUser.userId;
@@ -6558,7 +6567,8 @@
       $("adminUserSearchInput").addEventListener("input",()=>renderSearchResults($("adminUserSearchInput").value));
       $("adminGrowthRange").addEventListener("change",renderGrowth);
       $("adminSaveControlsBtn").addEventListener("click",saveUserControls);
-      $("adminVerifiedToggle").addEventListener("change",()=> $("adminTargetVerifiedBadge").classList.toggle("hidden",!$("adminVerifiedToggle").checked));
+      $("adminVerifiedToggle").addEventListener("click",()=>{const next=$("adminVerifiedToggle").dataset.enabled!=="true";$("adminVerifiedToggle").dataset.enabled=String(next);$("adminVerifiedToggle").textContent=next?"ON":"OFF";$("adminVerifiedToggle").setAttribute("aria-pressed",String(next));$("adminTargetVerifiedBadge").classList.toggle("hidden",!next);});
+      $("adminSavePremiumBtn").addEventListener("click",saveUserControls);
       $("adminBlockUserBtn").addEventListener("click",()=>userAction(selectedAdminUser&&selectedAdminUser.adminBlocked?"unblock":"block"));
       $("adminDeleteUserBtn").addEventListener("click",()=>userAction("delete"));
       $("adminBellBtn").addEventListener("click",()=>{setPage("more");loadAudit();});
