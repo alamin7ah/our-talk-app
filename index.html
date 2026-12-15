@@ -6711,7 +6711,11 @@
     });
     ["pointerup","pointerleave","pointercancel"].forEach(ev=>list.addEventListener(ev,()=>clearTimeout(longPressTimer)));
     list.addEventListener("contextmenu",e=>{const card=e.target.closest(".chat-thread-card");if(!card)return;e.preventDefault();const id=clean(card.dataset.peerId);if(id)showPeerActions(id,archived().includes(id))});
-    list.addEventListener("click",e=>{if(longPressTriggered){e.preventDefault();e.stopImmediatePropagation();longPressTriggered=false}},true);
+    list.addEventListener("click",e=>{
+      const name=e.target.closest(".chat-thread-name");
+      if(name){const card=name.closest(".chat-thread-card"),id=card&&clean(card.dataset.peerId);if(id){e.preventDefault();e.stopImmediatePropagation();showPeerActions(id,archived().includes(id));return;}}
+      if(longPressTriggered){e.preventDefault();e.stopImmediatePropagation();longPressTriggered=false}
+    },true);
   }
   document.addEventListener("DOMContentLoaded",()=>{
     const wait=setInterval(()=>{if(!window.DuoCore||!$("homeChatsList"))return;clearInterval(wait);ensureOverlay();bindLongPress();
