@@ -3263,10 +3263,57 @@
       window.DuoRefreshPresenceLabels = refreshPresenceLabels;
 
       let discoverFilter = "all";
-      let myStatusData = JSON.parse(localStorage.getItem("duotalk_my_status") || "null");
-      let archivedStoryData = JSON.parse(localStorage.getItem("duotalk_story_archive") || "[]");
+      let myStatusData = null;
+      let archivedStoryData = [];
       let activeStoryData = null;
       let pendingStoryImage = "";
+      let myStoryExpiryTimer = null;
+      let storyCloudUid = "";
+      let storyActiveUnsub = null, storyArchiveUnsub = null;
+      const storyActiveRef = () => db.collection("users").doc(core.currentUserId).collection("myStories").doc("active");
+      const storyArchiveRef = () => db.collection("users").doc(core.currentUserId).collection("storyArchive");
+      const storyDocId = data => String(data.storyId || ("story_" + Number(data.createdAt || Date.now())));
+      async function archiveExpiredCloudStory(data){
+        if(!data||!data.createdAt||Date.now()-Number(data.createdAt)<86400000)return;
+        const id=storyDocId(data),base=db.collection("users").doc(core.currentUserId);
+        await base.collection("storyArchive").doc(id).set({...data,storyId:id,archivedAt:Number(data.createdAt)+86400000,archiveReason:"expired"},{merge:true});
+        await base.collection("myStories").doc("active").delete();
+      }
+      async function syncStoryCloud(){
+        const uid=core.currentUserId;if(!uid||!db||storyCloudUid===uid)return;
+        storyCloudUid=uid;
+        if(storyActiveUnsub)storyActiveUnsub();if(storyArchiveUnsub)storyArchiveUnsub();
+        const base=db.collection("users").doc(uid),activeRef=base.collection("myStories").doc("active"),archiveRef=base.collection("storyArchive");
+        try{
+          const legacy=JSON.parse(localStorage.getItem("duotalk_my_status")||"null");
+          const oldArchive=JSON.parse(localStorage.getItem("duotalk_story_archive")||"[]");
+          if(legacy&&legacy.image){
+            const id=storyDocId(legacy);
+            if(Date.now()-Number(legacy.createdAt||0)>=86400000)await archiveRef.doc(id).set({...legacy,storyId:id,archivedAt:Number(legacy.createdAt||Date.now())+86400000,archiveReason:"expired"},{merge:true});
+            else await activeRef.set({...legacy,storyId:id},{merge:true});
+            localStorage.removeItem("duotalk_my_status");
+          }
+          if(Array.isArray(oldArchive)){for(const item of oldArchive){if(item&&item.image){const id=storyDocId(item);await archiveRef.doc(id).set({...item,storyId:id,archivedAt:Number(item.archivedAt||Date.now()),archiveReason:"manual"},{merge:true});}}localStorage.removeItem("duotalk_story_archive");}
+        }catch(err){console.warn("Legacy story migration failed:",err);core.showToast("Could not migrate old stories yet");}
+        storyActiveUnsub=activeRef.onSnapshot(async snap=>{
+          myStatusData=snap.exists?snap.data():null;
+          if(myStatusData&&Date.now()-Number(myStatusData.createdAt||0)>=86400000){try{await archiveExpiredCloudStory(myStatusData)}catch(err){console.warn("Story expiry archive failed:",err)}}
+          else{renderMyStatus();expireMyStatusIfNeeded();}
+        },err=>console.warn("Story cloud sync error:",err));
+        storyArchiveUnsub=archiveRef.orderBy("archivedAt","desc").onSnapshot(snap=>{archivedStoryData=snap.docs.map(d=>d.data())},err=>console.warn("Story archive sync error:",err));
+      }
+      async function saveActiveStory(data){if(!core.currentUserId||!db)throw new Error("Cloud connection unavailable");await storyActiveRef().set({...data,storyId:storyDocId(data)})}
+      async function deleteActiveStory(){if(!core.currentUserId||!db)throw new Error("Cloud connection unavailable");await storyActiveRef().delete()}
+      async function archiveCurrentStory(data,reason){if(!data||!core.currentUserId||!db)throw new Error("Cloud connection unavailable");const id=storyDocId(data);await storyArchiveRef().doc(id).set({...data,storyId:id,archivedAt:Date.now(),archiveReason:reason||"manual"},{merge:true});await deleteActiveStory()}
+      async function compressStoryImage(file){
+        const src=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result||""));r.onerror=reject;r.readAsDataURL(file)});
+        const img=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=src});
+        const canvas=document.createElement("canvas"),scale=Math.min(1,1280/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
+        const ctx=canvas.getContext("2d");ctx.drawImage(img,0,0,canvas.width,canvas.height);let quality=.78,result=canvas.toDataURL("image/jpeg",quality);
+        while(result.length>780000&&quality>.42){quality-=.08;result=canvas.toDataURL("image/jpeg",quality)}
+        while(result.length>780000&&canvas.width>480){canvas.width=Math.round(canvas.width*.82);canvas.height=Math.round(canvas.height*.82);ctx.drawImage(img,0,0,canvas.width,canvas.height);result=canvas.toDataURL("image/jpeg",quality)}
+        if(result.length>900000)throw new Error("Photo too large. Please choose a smaller photo.");return result;
+      }
       function escapeDiscoverText(value) {
         return String(value == null ? "" : value).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
       }
@@ -3349,6 +3396,7 @@
       function closeStoryViewer(){ $("storyViewerModal").classList.add("hidden");clearTimeout(window.duoStoryTimer); }
       function renderMyStatus(){const slot=$("myStatusSlot"),circle=$("myStatusCircle");if(!slot||!circle)return;slot.classList.toggle("hidden",!myStatusData);circle.innerHTML=myStatusData?'<img src="'+myStatusData.image+'" alt="My status">':"";}
       function renderStoryStrip() {
+        syncStoryCloud();
         renderMyStatus();
         const strip = $("storyPeersList");
         if (!strip) return;
@@ -3374,20 +3422,34 @@
         });
       }
 
-      if (myStatusData && myStatusData.createdAt && Date.now()-myStatusData.createdAt>=86400000) { myStatusData=null; localStorage.removeItem("duotalk_my_status"); }
-      if(!Array.isArray(archivedStoryData))archivedStoryData=[];
-      let myStoryExpiryTimer=null;
-      function expireMyStatusIfNeeded(){if(!myStatusData||!myStatusData.createdAt)return;const remaining=86400000-(Date.now()-myStatusData.createdAt);if(remaining<=0){myStatusData=null;localStorage.removeItem("duotalk_my_status");renderMyStatus();return;}clearTimeout(myStoryExpiryTimer);myStoryExpiryTimer=setTimeout(()=>{myStatusData=null;localStorage.removeItem("duotalk_my_status");renderMyStatus();core.showToast("Your story expired");},remaining);}
-      expireMyStatusIfNeeded();
-      document.addEventListener("visibilitychange",()=>{if(!document.hidden)expireMyStatusIfNeeded()});
-      function showStoryActions(){if(!myStatusData)return;const wrap=document.createElement("div");wrap.className="story-action-backdrop";const card=document.createElement("div");card.className="story-action-card";const title=document.createElement("strong");title.textContent="My Status";card.appendChild(title);const add=(label,fn)=>{const b=document.createElement("button");b.textContent=label;b.onclick=()=>{wrap.remove();fn()};card.appendChild(b)};add("View Story",()=>openStoryViewer(myStatusData));add("Archive Story",()=>{archivedStoryData.unshift({...myStatusData,archivedAt:Date.now()});localStorage.setItem("duotalk_story_archive",JSON.stringify(archivedStoryData));myStatusData=null;localStorage.removeItem("duotalk_my_status");renderMyStatus();core.showToast("Story archived")});add("Delete Story",async()=>{if(await window.duoConfirm("Delete your current story?")){myStatusData=null;localStorage.removeItem("duotalk_my_status");renderMyStatus();core.showToast("Story deleted")}});add("View Story Archive",()=>{if(!archivedStoryData.length){core.showToast("No archived stories");return}openStoryViewer({...archivedStoryData[0],timeLabel:"Archived"})});const cancel=document.createElement("button");cancel.className="story-action-cancel";cancel.textContent="Cancel";cancel.onclick=()=>wrap.remove();card.appendChild(cancel);wrap.appendChild(card);wrap.onclick=e=>{if(e.target===wrap)wrap.remove()};document.body.appendChild(wrap)}
+      function expireMyStatusIfNeeded(){
+        if(!myStatusData||!myStatusData.createdAt)return;
+        clearTimeout(myStoryExpiryTimer);
+        const remaining=86400000-(Date.now()-Number(myStatusData.createdAt));
+        if(remaining<=0){archiveExpiredCloudStory(myStatusData).catch(err=>console.warn("Story archive retry:",err));return}
+        myStoryExpiryTimer=setTimeout(()=>archiveExpiredCloudStory(myStatusData).catch(err=>{console.warn("Story expiry archive retry:",err);core.showToast("Story will archive after reconnecting")}),remaining);
+      }
+      function showStoryActions(){
+        if(!myStatusData)return;
+        const wrap=document.createElement("div");wrap.className="story-action-backdrop";
+        const card=document.createElement("div");card.className="story-action-card";
+        const title=document.createElement("strong");title.textContent="My Status";card.appendChild(title);
+        const add=(label,fn)=>{const b=document.createElement("button");b.textContent=label;b.onclick=async()=>{wrap.remove();try{await fn()}catch(err){core.showToast(err.message||"Story action failed")}};card.appendChild(b)};
+        add("View Story",()=>openStoryViewer(myStatusData));
+        add("Archive Story",async()=>{await archiveCurrentStory(myStatusData,"manual");core.showToast("Story archived")});
+        add("Delete Story",async()=>{if(await window.duoConfirm("Delete your current story?")){await deleteActiveStory();core.showToast("Story deleted")}});
+        add("View Story Archive",()=>{if(!archivedStoryData.length){core.showToast("No archived stories");return}openStoryViewer({...archivedStoryData[0],timeLabel:"Archived"})});
+        const cancel=document.createElement("button");cancel.className="story-action-cancel";cancel.textContent="Cancel";cancel.onclick=()=>wrap.remove();card.appendChild(cancel);
+        wrap.appendChild(card);wrap.onclick=e=>{if(e.target===wrap)wrap.remove()};document.body.appendChild(wrap);
+      }
+      document.addEventListener("visibilitychange",()=>{if(!document.hidden){syncStoryCloud();expireMyStatusIfNeeded()}});
       if ($("addStoryBtn")) $("addStoryBtn").addEventListener("click",()=>$("storyComposerModal").classList.remove("hidden"));
       if ($("closeStoryComposerBtn")) $("closeStoryComposerBtn").addEventListener("click",()=>{$("storyComposerModal").classList.add("hidden");});
       if ($("closeStoryViewerBtn")) $("closeStoryViewerBtn").addEventListener("click",closeStoryViewer);
       if ($("storyViewerModal")) $("storyViewerModal").addEventListener("click",e=>{if(e.target===$("storyViewerModal"))closeStoryViewer();});
       if ($("storyChoosePhotoBtn")) $("storyChoosePhotoBtn").addEventListener("click",()=>$("myStoryImageInput").click());
-      if ($("myStoryImageInput")) $("myStoryImageInput").addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{pendingStoryImage=String(rd.result||"");$("storyComposerPreview").innerHTML='<img src="'+pendingStoryImage+'" alt="Status preview">';};rd.readAsDataURL(f);e.target.value="";});
-      if ($("storyPublishBtn")) $("storyPublishBtn").addEventListener("click",()=>{if(!pendingStoryImage)return core.showToast("Choose a photo first");myStatusData={image:pendingStoryImage,caption:$("storyCaptionInput").value.trim(),name:getUserDisplayName(core.currentUserId),createdAt:Date.now(),timeLabel:"Just now"};localStorage.setItem("duotalk_my_status",JSON.stringify(myStatusData));expireMyStatusIfNeeded();$("storyComposerModal").classList.add("hidden");pendingStoryImage="";renderMyStatus();core.showToast("Status shared");});
+      if ($("myStoryImageInput")) $("myStoryImageInput").addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{pendingStoryImage=await compressStoryImage(f);$("storyComposerPreview").innerHTML='<img src="'+pendingStoryImage+'" alt="Status preview">'}catch(err){core.showToast(err.message||"Could not prepare photo")}e.target.value=""});
+      if ($("storyPublishBtn")) $("storyPublishBtn").addEventListener("click",async()=>{if(!pendingStoryImage)return core.showToast("Choose a photo first");const btn=$("storyPublishBtn");btn.disabled=true;try{const story={storyId:"story_"+Date.now()+"_"+Math.random().toString(36).slice(2,8),image:pendingStoryImage,caption:$("storyCaptionInput").value.trim(),name:getUserDisplayName(core.currentUserId),createdAt:Date.now(),timeLabel:"Just now"};await saveActiveStory(story);$("storyComposerModal").classList.add("hidden");pendingStoryImage="";$("storyCaptionInput").value="";$("storyComposerPreview").innerHTML="";core.showToast("Story saved to your account")}catch(err){core.showToast(err.message||"Could not save story")}finally{btn.disabled=false}});
       $("myStatusCircle")?.addEventListener("click",(event)=>{event.stopPropagation();if(myStatusData)openStoryViewer(myStatusData);});
       $("myStatusMoreBtn")?.addEventListener("click",e=>{e.stopPropagation();showStoryActions()});
       renderDiscoverPeople();
