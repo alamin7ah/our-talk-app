@@ -1238,6 +1238,25 @@
         }
       }
 
+      // Close the top app page directly. Native Android Back must not depend on
+      // WebView history.back(), which can leave the visible screen unchanged.
+      function closeTopNav() {
+        if (!navStack.length) return false;
+        const closeFn = navStack.pop();
+        if (typeof closeFn !== "function") return false;
+        const wasPopping = isPoppingState;
+        isPoppingState = true;
+        try {
+          closeFn();
+        } catch (err) {
+          console.warn("Back navigation warning:", err);
+          return false;
+        } finally {
+          isPoppingState = wasPopping;
+        }
+        return true;
+      }
+
       window.DuoCore = {
         auth,
         db,
@@ -1275,8 +1294,7 @@
         },
         pushNavClose,
         backNav() {
-          if (!navStack.length) return false;
-          try { history.back(); return true; } catch { return false; }
+          return closeTopNav();
         }
       };
 
@@ -1467,9 +1485,10 @@
           top.classList.add("hidden");
           return true;
         }
-        const hasSubPage = navStack.length > 0 || (activeTab && activeTab.id !== "viewHome");
-        if (hasSubPage) {
-          try { history.back(); return true; } catch { return false; }
+        if (navStack.length > 0 && closeTopNav()) return true;
+        if (activeTab && activeTab.id !== "viewHome") {
+          switchTab("viewHome");
+          return true;
         }
         homeExitCount += 1;
         if (homeExitCount === 1) {
