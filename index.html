@@ -202,7 +202,7 @@
     </header>
 
     <main id="viewHome" class="tab-panel active">
-      <div class="messages-title-row"><h1 class="home-page-title">Messages</h1><button type="button" class="messages-tools-btn" id="messagesToolsBtn" aria-label="Messages settings">⚙</button></div>
+      <div class="messages-title-row"><h1 class="home-page-title">Messages</h1></div>
       <div class="home-section-label story-section-label">STORY BOX</div>
       <section class="story-card">
         <button type="button" class="story-slot" id="addStoryBtn" aria-label="Add Story">
@@ -3376,6 +3376,10 @@
 
       if (myStatusData && myStatusData.createdAt && Date.now()-myStatusData.createdAt>=86400000) { myStatusData=null; localStorage.removeItem("duotalk_my_status"); }
       if(!Array.isArray(archivedStoryData))archivedStoryData=[];
+      let myStoryExpiryTimer=null;
+      function expireMyStatusIfNeeded(){if(!myStatusData||!myStatusData.createdAt)return;const remaining=86400000-(Date.now()-myStatusData.createdAt);if(remaining<=0){myStatusData=null;localStorage.removeItem("duotalk_my_status");renderMyStatus();return;}clearTimeout(myStoryExpiryTimer);myStoryExpiryTimer=setTimeout(()=>{myStatusData=null;localStorage.removeItem("duotalk_my_status");renderMyStatus();core.showToast("Your story expired");},remaining);}
+      expireMyStatusIfNeeded();
+      document.addEventListener("visibilitychange",()=>{if(!document.hidden)expireMyStatusIfNeeded()});
       function showStoryActions(){if(!myStatusData)return;const wrap=document.createElement("div");wrap.className="story-action-backdrop";const card=document.createElement("div");card.className="story-action-card";const title=document.createElement("strong");title.textContent="My Status";card.appendChild(title);const add=(label,fn)=>{const b=document.createElement("button");b.textContent=label;b.onclick=()=>{wrap.remove();fn()};card.appendChild(b)};add("View Story",()=>openStoryViewer(myStatusData));add("Archive Story",()=>{archivedStoryData.unshift({...myStatusData,archivedAt:Date.now()});localStorage.setItem("duotalk_story_archive",JSON.stringify(archivedStoryData));myStatusData=null;localStorage.removeItem("duotalk_my_status");renderMyStatus();core.showToast("Story archived")});add("Delete Story",async()=>{if(await window.duoConfirm("Delete your current story?")){myStatusData=null;localStorage.removeItem("duotalk_my_status");renderMyStatus();core.showToast("Story deleted")}});add("View Story Archive",()=>{if(!archivedStoryData.length){core.showToast("No archived stories");return}openStoryViewer({...archivedStoryData[0],timeLabel:"Archived"})});const cancel=document.createElement("button");cancel.className="story-action-cancel";cancel.textContent="Cancel";cancel.onclick=()=>wrap.remove();card.appendChild(cancel);wrap.appendChild(card);wrap.onclick=e=>{if(e.target===wrap)wrap.remove()};document.body.appendChild(wrap)}
       if ($("addStoryBtn")) $("addStoryBtn").addEventListener("click",()=>$("storyComposerModal").classList.remove("hidden"));
       if ($("closeStoryComposerBtn")) $("closeStoryComposerBtn").addEventListener("click",()=>{$("storyComposerModal").classList.add("hidden");});
@@ -3383,7 +3387,7 @@
       if ($("storyViewerModal")) $("storyViewerModal").addEventListener("click",e=>{if(e.target===$("storyViewerModal"))closeStoryViewer();});
       if ($("storyChoosePhotoBtn")) $("storyChoosePhotoBtn").addEventListener("click",()=>$("myStoryImageInput").click());
       if ($("myStoryImageInput")) $("myStoryImageInput").addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{pendingStoryImage=String(rd.result||"");$("storyComposerPreview").innerHTML='<img src="'+pendingStoryImage+'" alt="Status preview">';};rd.readAsDataURL(f);e.target.value="";});
-      if ($("storyPublishBtn")) $("storyPublishBtn").addEventListener("click",()=>{if(!pendingStoryImage)return core.showToast("Choose a photo first");myStatusData={image:pendingStoryImage,caption:$("storyCaptionInput").value.trim(),name:getUserDisplayName(core.currentUserId),createdAt:Date.now(),timeLabel:"Just now"};localStorage.setItem("duotalk_my_status",JSON.stringify(myStatusData));$("storyComposerModal").classList.add("hidden");pendingStoryImage="";renderMyStatus();core.showToast("Status shared");});
+      if ($("storyPublishBtn")) $("storyPublishBtn").addEventListener("click",()=>{if(!pendingStoryImage)return core.showToast("Choose a photo first");myStatusData={image:pendingStoryImage,caption:$("storyCaptionInput").value.trim(),name:getUserDisplayName(core.currentUserId),createdAt:Date.now(),timeLabel:"Just now"};localStorage.setItem("duotalk_my_status",JSON.stringify(myStatusData));expireMyStatusIfNeeded();$("storyComposerModal").classList.add("hidden");pendingStoryImage="";renderMyStatus();core.showToast("Status shared");});
       $("myStatusCircle")?.addEventListener("click",(event)=>{event.stopPropagation();if(myStatusData)openStoryViewer(myStatusData);});
       $("myStatusMoreBtn")?.addEventListener("click",e=>{e.stopPropagation();showStoryActions()});
       renderDiscoverPeople();
@@ -6719,7 +6723,6 @@
     },100);
   });
   window.DuoOpenChatListSettings=()=>showPage("settings");
-  $("messagesToolsBtn")?.addEventListener("click",()=>showPage("settings"));
 })();
 </script>
 </body>
