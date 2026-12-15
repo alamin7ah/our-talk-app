@@ -3389,8 +3389,9 @@
       function renderChatListUI() {
         const listEl = $("homeChatsList");
         const emptyEl = $("noChatsEmptyBox");
+        const archivedIds = new Set(((core.usersCache.get(core.currentUserId) || {}).archivedChats || []).map(core.sanitizeId));
         const ids = Array.from(new Set(core.chatListIds.map(core.sanitizeId))).filter(
-          (id) => id && id !== core.currentUserId
+          (id) => id && id !== core.currentUserId && !archivedIds.has(id)
         );
         // Sort by the newest message activity first; preserve saved order when timestamps are unavailable.
         const savedOrder = new Map(ids.map((id, index) => [id, index]));
@@ -3450,6 +3451,8 @@
         if (emptyEl) emptyEl.classList.toggle("hidden", ids.length > 0);
         renderStoryStrip();
       }
+
+      window.DuoRenderChatList = renderChatListUI;
 
       function saveChatListLocally() {
         try {
@@ -6653,7 +6656,7 @@
       title.textContent="Active Status";head("VISIBILITY");
       const rowEl=document.createElement("div");rowEl.className="clt-toggle-row";rowEl.innerHTML='<span><b>Show Active Status</b><small>Let friends see when you are online.</small></span><input id="cltActiveSwitch" type="checkbox">';box.appendChild(rowEl);
       $("cltActiveSwitch").checked=getMine().activeStatusEnabled!==false;
-      $("cltActiveSwitch").onchange=async e=>{try{await saveMine({activeStatusEnabled:e.target.checked});core().showToast(e.target.checked?"Active Status enabled":"Active Status hidden")}catch(err){e.target.checked=!e.target.checked;core().showToast("Could not update Active Status")}};
+      $("cltActiveSwitch").onchange=async e=>{try{await saveMine({activeStatusEnabled:e.target.checked});if(typeof window.DuoRefreshPresenceLabels==="function")window.DuoRefreshPresenceLabels();core().showToast(e.target.checked?"Active Status enabled":"Active Status hidden")}catch(err){e.target.checked=!e.target.checked;core().showToast("Could not update Active Status")}};
     }else if(page==="requests"){
       title.textContent="Message Requests";head("NON-FRIEND MESSAGES");
       const friends=readArray("friends"),following=readArray("following"),followers=readArray("followers");
