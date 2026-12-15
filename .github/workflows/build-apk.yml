@@ -107,7 +107,7 @@ jobs:
         run: |
           sed -i '/^dependencies[[:space:]]*{/a\    implementation "com.google.firebase:firebase-messaging:24.1.0"' android/app/build.gradle
 
-      - name: Force replace app icon and bump version to 1.5.3
+      - name: Force replace app icon and bump version to 1.5.4
         run: |
           if [ -f "icon.png" ]; then
             rm -rf android/app/src/main/res/mipmap-anydpi-v26
