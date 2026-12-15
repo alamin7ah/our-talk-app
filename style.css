@@ -2409,9 +2409,11 @@ body.dark-mode #viewHome .home-section-label{color:#b9d8ff!important}
 /* v1.4.6: touch-safe chat row press target; story container size unchanged */
 #homeChatsList .chat-thread-card{touch-action:pan-y;user-select:none;-webkit-user-select:none}
 #homeChatsList .chat-thread-name{display:inline-block;min-height:28px;padding:3px 4px;margin-left:-4px;border-radius:7px;touch-action:pan-y}
-/* Nudge only each story avatar and caption slightly right; do not resize the strip or slots. */
-#viewHome .story-card .story-circle,
-#viewHome .story-card .story-name{transform:translateX(4px)}
+/* Story captions sit slightly higher on the same baseline as the reference; strip dimensions stay untouched. */
+#viewHome .story-card .story-circle{transform:translateX(4px)}
+#viewHome .story-card .story-name{transform:translate(4px,-8px)}
+/* Keep the search glyph size; shrink only its outer circular button slightly. */
+#viewHome .messages-title-row .messages-search-btn{width:48px;height:48px;min-width:48px}
 
 
 /* Premium save feedback */
