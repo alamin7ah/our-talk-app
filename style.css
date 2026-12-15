@@ -2427,7 +2427,7 @@ body.dark-mode #viewHome .home-section-label{color:#b9d8ff!important}
 .public-profile-name-block{transform:translate(-2px,2px)}
 .public-profile-action-row{display:flex;align-items:center;gap:10px;padding:0 15px;margin:10px 0 0}
 .public-profile-action-row .profile-message-card{flex:1;margin:0}
-.public-profile-follow-btn{min-width:112px;min-height:44px;padding:0 18px;border:1px solid rgba(11,116,255,.18);border-radius:13px;background:linear-gradient(135deg,#0878f9,#18b7ed);color:#fff;font:700 14px inherit;box-shadow:0 5px 14px rgba(11,116,255,.18);cursor:pointer}
+.public-profile-follow-btn{min-width:112px;min-height:44px;padding:0 18px;border:1px solid rgba(11,116,255,.18);border-radius:13px;background:linear-gradient(135deg,#0878f9,#18b7ed);color:#fff;font-family:inherit;font-size:14px;font-weight:700;box-shadow:0 5px 14px rgba(11,116,255,.18);cursor:pointer}
 .public-profile-follow-btn.is-following{background:var(--surface-soft);border-color:var(--border-soft);color:var(--text-main);box-shadow:none}
 .public-profile-follow-btn:disabled{opacity:.65;cursor:wait}
 @media(max-width:360px){.public-profile-action-row{gap:7px;padding-inline:12px}.public-profile-follow-btn{min-width:96px;padding-inline:12px}}
