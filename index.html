@@ -1598,7 +1598,7 @@
 
           if (name.length < 2) return window.DuoCore.showToast("Enter Display Name");
           if (!email.includes("@")) return window.DuoCore.showToast("Enter valid Email");
-          if (!phone || phone.replace(/\\D/g,"").length < 7) return window.DuoCore.showToast("Enter a valid phone number");
+          if (!phone || phone.replace(/\D/g,"").length < 7) return window.DuoCore.showToast("Enter a valid phone number");
           if (!userId || !/^[A-Za-z0-9._-]{3,}$/.test(userId)) {
             return window.DuoCore.showToast("User ID: use English letters, numbers, dot (.), underscore (_) or hyphen (-), minimum 3 characters");
           }
