@@ -1412,15 +1412,24 @@
         const activeTab = document.querySelector(".tab-panel.active");
         if (typeof window.DuoAdminBack === "function" && window.DuoAdminBack()) return true;
         const overlays = [...document.querySelectorAll(".modal-backdrop:not(.hidden), .clt-overlay:not(.hidden)")];
-        if (overlays.length) { const top = overlays[overlays.length - 1]; top.classList.add("hidden"); return true; }
-        const hasSubPage = navStack.length > 0 || (activeTab && activeTab.id !== "viewHome");
-        if (!hasSubPage) return false;
-        try {
-          history.back();
+        if (overlays.length) {
+          const top = overlays[overlays.length - 1];
+          top.classList.add("hidden");
           return true;
-        } catch {
-          return false;
         }
+        const hasSubPage = navStack.length > 0 || (activeTab && activeTab.id !== "viewHome");
+        if (hasSubPage) {
+          try { history.back(); return true; } catch { return false; }
+        }
+        homeExitCount += 1;
+        if (homeExitCount === 1) {
+          window.DuoCore.showToast("Press Back again to exit");
+          clearTimeout(window.DuoCore._exitTimer);
+          window.DuoCore._exitTimer = setTimeout(() => { homeExitCount = 0; }, 2200);
+          return true;
+        }
+        homeExitCount = 0;
+        return false;
       };
 
       window.addEventListener("popstate", () => {
