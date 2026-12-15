@@ -6092,7 +6092,7 @@
         core.pushNavClose(closeSearchOverlay);
       }
       if ($("topAddUserBtn")) $("topAddUserBtn").addEventListener("click", openSearchOverlay);
-      if ($("topSettingsBtn")) $("topSettingsBtn").addEventListener("click", () => switchTab("viewSettings"));
+      if ($("topSettingsBtn")) $("topSettingsBtn").addEventListener("click", () => { if (window.DuoOpenChatListSettings) window.DuoOpenChatListSettings(); else switchTab("viewSettings"); });
       if ($("fabComposeBtn")) $("fabComposeBtn").addEventListener("click", openSearchOverlay);
       if ($("closeSearchOverlayBtn")) $("closeSearchOverlayBtn").addEventListener("click", () => core.backNav());
 
@@ -6618,7 +6618,8 @@
   function archived(){return readArray("archivedChats")}
   function unreadMap(){return getMine().chatUnread && typeof getMine().chatUnread==="object" ? getMine().chatUnread : {}}
   function isUnread(id){return unreadMap()[id]===true}
-  function renderList(){if(typeof window.DuoRenderChatList==="function")window.DuoRenderChatList();else if(typeof window.renderChatListUI==="function")window.renderChatListUI();}
+  function listRequestSummary(){const friends=readArray("friends"),following=readArray("following"),followers=readArray("followers");const ids=(core().chatListIds||[]).map(clean).filter(id=>id&&id!==uid()&&!friends.includes(id)&&!following.includes(id)&&!followers.includes(id));const unread=ids.filter(isUnread).length;return ids.length+" conversations"+(unread?" · "+unread+" unread":"");}
+  function renderList(){const list=$("homeChatsList");if(list&&window.MutationObserver)list.dispatchEvent(new Event("clt-refresh"));}
   function closeOverlay(){const el=$("chatListToolsOverlay");if(el)el.classList.add("hidden");}
   function ensureOverlay(){
     if($("chatListToolsOverlay"))return;
@@ -6638,7 +6639,7 @@
       title.textContent="Chat List Settings";
       head("MESSAGES");
       row("◉","Active Status","Control whether others can see when you're active",()=>showPage("active"));
-      row("✉","Message Requests","Messages from people who are not your friends",()=>showPage("requests"));
+      row("✉","Message Requests",listRequestSummary(),()=>showPage("requests"));
       row("▣","Archive","View archived conversations",()=>showPage("archive"));
       row("⊘","Block List","Manage blocked users",()=>showPage("blocked"));
       head("CHAT LIST");
@@ -6701,9 +6702,10 @@
   }
   document.addEventListener("DOMContentLoaded",()=>{
     const wait=setInterval(()=>{if(!window.DuoCore||!$("homeChatsList"))return;clearInterval(wait);ensureOverlay();bindLongPress();
-      const original=window.DuoRenderChatList;
-      if(typeof original==="function"&&!original.__cltWrapped){const wrapped=function(){original();bindLongPress();const hidden=new Set(archived());document.querySelectorAll("#homeChatsList .chat-thread-card").forEach(card=>{const txt=card.querySelector(".chat-thread-name")?.textContent||"";const id=(core().chatListIds||[]).map(clean).find(x=>txt.includes(peerName(x))||txt.includes(x));if(id&&hidden.has(id))card.remove();if(id&&isUnread(id))card.classList.add("clt-unread")});};wrapped.__cltWrapped=true;window.DuoRenderChatList=wrapped;}
-      const story=$("addStoryBtn");if(story)story.addEventListener("click",()=>{if($("myStoryImageInput"))$("myStoryImageInput").click()});
+      const list=$("homeChatsList");
+      const applyChatListDecorations=()=>{if(!list)return;const hidden=new Set(archived());list.querySelectorAll(".chat-thread-card").forEach(card=>{const txt=card.querySelector(".chat-thread-name")?.textContent||"";const id=(core().chatListIds||[]).map(clean).find(x=>txt.includes(peerName(x))||txt.includes(x));if(id&&hidden.has(id)){card.remove();return;}if(id)card.classList.toggle("clt-unread",isUnread(id));});};
+      if(list&&window.MutationObserver){new MutationObserver(()=>{bindLongPress();applyChatListDecorations()}).observe(list,{childList:true,subtree:true});applyChatListDecorations();}
+      document.addEventListener("click",e=>{const card=e.target.closest("#homeChatsList .chat-thread-card");if(!card||longPressTriggered)return;const txt=card.querySelector(".chat-thread-name")?.textContent||"";const id=(core().chatListIds||[]).map(clean).find(x=>txt.includes(peerName(x))||txt.includes(x));if(id&&isUnread(id)){setTimeout(async()=>{try{await saveMine({chatUnread:{...unreadMap(),[id]:false}});applyChatListDecorations()}catch{}},0)}},true);
       document.querySelectorAll(".bnav-item[data-target='viewHome']").forEach(b=>b.addEventListener("click",()=>{if($("chatListToolsOverlay")&&!$("chatListToolsOverlay").classList.contains("hidden"))closeOverlay()}));
     },100);
   });
