@@ -1228,14 +1228,22 @@
         window.addEventListener("online", () => setMyPresence(true));
       }
 
-      function pushNavClose(fn) {
+      function pushNavClose(fn, isActive = null) {
         if (typeof fn !== "function") return;
-        navStack.push(fn);
-        if (!isPoppingState) {
-          try {
-            history.pushState({ duoStack: navStack.length, t: Date.now() }, "");
-          } catch {}
+        navStack.push({ close: fn, isActive: typeof isActive === "function" ? isActive : () => true });
+      }
+
+      function closeTopNav() {
+        while (navStack.length) {
+          const entry = navStack.pop();
+          if (!entry || typeof entry.close !== "function") continue;
+          let active = true;
+          try { active = typeof entry.isActive !== "function" || entry.isActive(); } catch { active = false; }
+          if (!active) continue;
+          try { entry.close(); } catch (error) { console.warn("DuoTalk Back close failed:", error); }
+          return true;
         }
+        return false;
       }
 
       window.DuoCore = {
@@ -1275,8 +1283,7 @@
         },
         pushNavClose,
         backNav() {
-          if (!navStack.length) return false;
-          try { history.back(); return true; } catch { return false; }
+          return closeTopNav();
         }
       };
 
@@ -1457,20 +1464,21 @@
         history.pushState({ duoGuard: true }, "");
       } catch {}
 
-      // Native Android Back uses the same browser-history stack as the proven
-      // pre-splash releases. popstate performs the actual page/modal close.
+      // Keep one root browser-history guard. In-app Back is handled by one
+      // stack so native Back, page Back buttons and browser popstate stay aligned.
       window.DuoHandleNativeBack = function () {
         const activeTab = document.querySelector(".tab-panel.active");
         if (typeof window.DuoAdminBack === "function" && window.DuoAdminBack()) return true;
+        if (closeTopNav()) { homeExitCount = 0; return true; }
         const overlays = [...document.querySelectorAll(".modal-backdrop:not(.hidden), .clt-overlay:not(.hidden)")];
         if (overlays.length) {
-          const top = overlays[overlays.length - 1];
-          top.classList.add("hidden");
+          overlays[overlays.length - 1].classList.add("hidden");
           return true;
         }
-        const hasSubPage = navStack.length > 0 || (activeTab && activeTab.id !== "viewHome");
-        if (hasSubPage) {
-          try { history.back(); return true; } catch { return false; }
+        if (activeTab && activeTab.id !== "viewHome") {
+          switchTab("viewHome");
+          homeExitCount = 0;
+          return true;
         }
         homeExitCount += 1;
         if (homeExitCount === 1) {
@@ -1486,15 +1494,7 @@
       window.addEventListener("popstate", () => {
         isPoppingState = true;
         try {
-          let handled = false;
-          while (navStack.length > 0 && !handled) {
-            const topFn = navStack.pop();
-            if (typeof topFn === "function") {
-              topFn();
-              handled = true;
-            }
-          }
-
+          let handled = closeTopNav();
           if (!handled) {
             const activeTab = document.querySelector(".tab-panel.active");
             if (activeTab && activeTab.id !== "viewHome") {
@@ -1502,12 +1502,10 @@
               handled = true;
             }
           }
-
-          try {
-            history.pushState({ duoGuard: true, t: Date.now() }, "");
-          } catch {}
-
-          if (!handled) {
+          try { history.pushState({ duoGuard: true, t: Date.now() }, ""); } catch {}
+          if (handled) {
+            homeExitCount = 0;
+          } else {
             homeExitCount += 1;
             if (homeExitCount === 1) {
               window.DuoCore.showToast("Press Back again to exit");
@@ -1515,10 +1513,7 @@
               window.DuoCore._exitTimer = setTimeout(() => { homeExitCount = 0; }, 2200);
             } else {
               homeExitCount = 0;
-              try { history.go(-2); } catch {}
             }
-          } else {
-            homeExitCount = 0;
           }
         } finally {
           setTimeout(() => { isPoppingState = false; }, 40);
@@ -1534,15 +1529,13 @@
             $("signupCard").classList.add("hidden");
             $("loginCard").classList.remove("hidden");
             $("showSignupBtn").classList.remove("hidden");
-          });
+          }, () => !$("signupCard").classList.contains("hidden"));
         });
       }
 
       if ($("backToLoginBtn")) {
         $("backToLoginBtn").addEventListener("click", () => {
-          $("signupCard").classList.add("hidden");
-          $("loginCard").classList.remove("hidden");
-          $("showSignupBtn").classList.remove("hidden");
+          core.backNav();
         });
       }
 
@@ -1675,7 +1668,7 @@
           const target = btn.dataset.target;
           switchTab(target);
           if (target !== "viewHome") {
-            pushNavClose(() => switchTab("viewHome"));
+            pushNavClose(() => switchTab("viewHome"), () => document.querySelector(".tab-panel.active")?.id === target);
           }
         });
       });
@@ -2329,7 +2322,7 @@
         if (!src || !$("fullPhotoViewerModal") || !$("fullPhotoViewerImg")) return;
         $("fullPhotoViewerImg").src = src;
         $("fullPhotoViewerModal").classList.remove("hidden");
-        core.pushNavClose(() => $("fullPhotoViewerModal").classList.add("hidden"));
+        core.pushNavClose(() => $("fullPhotoViewerModal").classList.add("hidden"), () => !$("fullPhotoViewerModal").classList.contains("hidden"));
       }
 
       if ($("closeFullPhotoBtn")) {
@@ -2774,7 +2767,7 @@
         if (!page) return;
         renderPublicProfilePage();
         page.classList.remove("hidden");
-        core.pushNavClose(closePublicProfilePage);
+        core.pushNavClose(closePublicProfilePage, () => !$("publicProfilePage").classList.contains("hidden"));
       }
 
       function openOwnPublicProfile() {
@@ -2837,7 +2830,7 @@
         editor.innerHTML = '<header class="profile-field-page-head"><button type="button" class="profile-field-back" aria-label="Back">' + duoIcon("back",18) + '</button><strong>Edit ' + field.label + '</strong><button type="button" class="profile-field-top-save">' + duoIcon("save",17) + '<span>Save</span></button></header><div class="profile-field-page-content"><label class="profile-field-search-label">' + (isBirthday ? "Select date of birth" : "Search " + field.label) + '</label>' + (isBirthday ? '<div class="profile-birthday-selects"><div class="profile-dob-control" data-dob-type="day"><button type="button" class="profile-dob-trigger" aria-label="Date" aria-expanded="false"><span class="profile-dob-label">1</span><span class="profile-dob-chevron"></span></button><div class="profile-dob-menu hidden" role="listbox" aria-label="Choose date"></div></div><div class="profile-dob-control" data-dob-type="month"><button type="button" class="profile-dob-trigger" aria-label="Month" aria-expanded="false"><span class="profile-dob-label">January</span><span class="profile-dob-chevron"></span></button><div class="profile-dob-menu hidden" role="listbox" aria-label="Choose month"></div></div><div class="profile-dob-control" data-dob-type="year"><button type="button" class="profile-dob-trigger" aria-label="Year" aria-expanded="false"><span class="profile-dob-label">2000</span><span class="profile-dob-chevron"></span></button><div class="profile-dob-menu hidden" role="listbox" aria-label="Choose year"></div></div><select id="profileDobDay" class="profile-dob-value" aria-hidden="true" tabindex="-1"></select><select id="profileDobMonth" class="profile-dob-value" aria-hidden="true" tabindex="-1"></select><select id="profileDobYear" class="profile-dob-value" aria-hidden="true" tabindex="-1"></select></div>' : '<div class="profile-field-search-wrap"><input id="profileFieldSearch" type="search" autocomplete="off" placeholder="Type to search or add ' + field.label.toLowerCase() + '"><button type="button" class="profile-field-add" aria-label="Add typed value">' + duoIcon("plus",20) + '</button></div><div class="profile-field-suggestions" id="profileFieldSuggestions"></div>') + '</div>';
         document.body.appendChild(editor);
         const closeEditor = () => editor.remove();
-        core.pushNavClose(closeEditor);
+        core.pushNavClose(closeEditor, () => editor.isConnected);
         editor.querySelector(".profile-field-back").onclick = () => core.backNav();
         // Keep the profile editor open when tapping unused space; close only with Back or Save.
         let chosenValue = saved;
@@ -3921,7 +3914,7 @@
           editBtn.textContent = canEdit ? "Edit (within 15 min)" : "Edit expired (15 min limit)";
         }
         $("msgActionSheet").classList.remove("hidden");
-        core.pushNavClose(() => $("msgActionSheet").classList.add("hidden"));
+        core.pushNavClose(() => $("msgActionSheet").classList.add("hidden"), () => !$("msgActionSheet").classList.contains("hidden"));
       }
 
       function mergeRealtimeMessages(roomKey, remoteList) {
@@ -4034,7 +4027,7 @@
             unsubscribeActiveRoom = null;
           }
           $("inboxScreen").classList.add("hidden");
-        });
+        }, () => !$("inboxScreen").classList.contains("hidden") && !activeGroupId);
 
         if (typeof unsubscribeActiveRoom === "function") {
           unsubscribeActiveRoom();
@@ -4209,7 +4202,7 @@
           menuModal.style.zIndex = "9999";
           menuModal.classList.remove("hidden");
         }
-        core.pushNavClose(() => menuModal && menuModal.classList.add("hidden"));
+        core.pushNavClose(() => menuModal && menuModal.classList.add("hidden"), () => !!menuModal && !menuModal.classList.contains("hidden"));
       }
 
       if ($("listMenuCancelBtn")) {
@@ -4289,7 +4282,7 @@
         const detailPage = $("settingsDetailPage");
         if (detailPage) {
           detailPage.classList.remove("hidden");
-          core.pushNavClose(() => detailPage.classList.add("hidden"));
+          core.pushNavClose(() => detailPage.classList.add("hidden"), () => !detailPage.classList.contains("hidden"));
         }
       }
 
@@ -4466,7 +4459,7 @@
         if (pageKey === "editProfile") {
           renderEditProfilePage();
           $("settingsDetailPage").classList.remove("hidden");
-          core.pushNavClose(() => $("settingsDetailPage").classList.add("hidden"));
+          core.pushNavClose(() => $("settingsDetailPage").classList.add("hidden"), () => !$("settingsDetailPage").classList.contains("hidden"));
           return;
         }
 
@@ -4576,7 +4569,7 @@
         }
 
         $("settingsDetailPage").classList.remove("hidden");
-        core.pushNavClose(() => $("settingsDetailPage").classList.add("hidden"));
+        core.pushNavClose(() => $("settingsDetailPage").classList.add("hidden"), () => !$("settingsDetailPage").classList.contains("hidden"));
       }
 
       document.querySelectorAll("[data-subpage]").forEach((row) => {
@@ -4915,7 +4908,7 @@
         if ($("csPrivacySwitch")) $("csPrivacySwitch").checked = localStorage.getItem(`duotalk_priv_${cleanPeer}`) === "1";
         if ($("csInvisibleSwitch")) $("csInvisibleSwitch").checked = localStorage.getItem(`duotalk_invis_${cleanPeer}`) === "1";
         $("chatSettingsScreen").classList.remove("hidden");
-        core.pushNavClose(() => $("chatSettingsScreen").classList.add("hidden"));
+        core.pushNavClose(() => $("chatSettingsScreen").classList.add("hidden"), () => !$("chatSettingsScreen").classList.contains("hidden"));
       }
 
       if ($("openChatSettingsTrigger")) $("openChatSettingsTrigger").addEventListener("click", openChatSettingsScreen);
@@ -5029,7 +5022,7 @@
           list.appendChild(row);
         });
         $("groupCreateScreen").classList.remove("hidden");
-        core.pushNavClose(() => $("groupCreateScreen").classList.add("hidden"));
+        core.pushNavClose(() => $("groupCreateScreen").classList.add("hidden"), () => !$("groupCreateScreen").classList.contains("hidden"));
       }
       if ($("csCreateGroupBtn")) $("csCreateGroupBtn").addEventListener("click", () => openGroupCreateScreen(core.activePeerId));
       if ($("createGroupBtn")) $("createGroupBtn").addEventListener("click", () => openGroupCreateScreen(""));
@@ -5089,7 +5082,7 @@
               const remote=[]; snap2.forEach(d=>remote.push({...d.data(),id:(d.data()||{}).id||d.id,docId:d.id}));
               mergeRealtimeMessages(rk,remote); renderInboxMessages(rk);
             });
-          core.pushNavClose(() => { if (typeof unsubscribeActiveRoom === "function") { unsubscribeActiveRoom(); unsubscribeActiveRoom = null; } activeGroupId=""; activeGroupData=null; $("inboxScreen").classList.add("hidden"); $("groupMembersOpenBtn").classList.add("hidden"); $("inboxComposerBar")?.classList.remove("hidden"); $("messengerVoiceBar")?.classList.add("hidden"); });
+          core.pushNavClose(() => { if (typeof unsubscribeActiveRoom === "function") { unsubscribeActiveRoom(); unsubscribeActiveRoom = null; } activeGroupId=""; activeGroupData=null; $("inboxScreen").classList.add("hidden"); $("groupMembersOpenBtn").classList.add("hidden"); $("inboxComposerBar")?.classList.remove("hidden"); $("messengerVoiceBar")?.classList.add("hidden"); }, () => !!activeGroupId && !$("inboxScreen").classList.contains("hidden"));
         } catch (err) { console.error(err); core.showToast("Could not open group"); }
       }
       async function openGroupMembers() {
@@ -5220,7 +5213,7 @@
           if ($("wpBrightnessSlider")) $("wpBrightnessSlider").value = String(draftBrightness);
           updateWallpaperPreviewUI();
           $("wallpaperStudioPage").classList.remove("hidden");
-          core.pushNavClose(() => $("wallpaperStudioPage").classList.add("hidden"));
+          core.pushNavClose(() => $("wallpaperStudioPage").classList.add("hidden"), () => !$("wallpaperStudioPage").classList.contains("hidden"));
         });
       }
 
@@ -5270,7 +5263,7 @@
           });
         }
         $("mediaCategoryModal").classList.remove("hidden");
-        core.pushNavClose(() => $("mediaCategoryModal").classList.add("hidden"));
+        core.pushNavClose(() => $("mediaCategoryModal").classList.add("hidden"), () => !$("mediaCategoryModal").classList.contains("hidden"));
       }
 
       document.querySelectorAll("[data-media-cat]").forEach((btn) => btn.addEventListener("click", () => openMediaCategory(btn.dataset.mediaCat)));
@@ -5784,7 +5777,7 @@
         $("callSpeakerCircle").classList.toggle("active-state", isSpeakerOn);
 
         $("callScreen").classList.remove("hidden");
-        core.pushNavClose(() => endActiveCall(true, true));
+        core.pushNavClose(() => endActiveCall(true, true), () => !$("callScreen").classList.contains("hidden"));
 
         const outgoingStream = await prepareLocalCallMedia(isVideo);
         if (!outgoingStream) {
@@ -6273,7 +6266,7 @@
             targetsBox.appendChild(btn);
           });
           $("forwardTargetModal").classList.remove("hidden");
-          core.pushNavClose(() => $("forwardTargetModal").classList.add("hidden"));
+          core.pushNavClose(() => $("forwardTargetModal").classList.add("hidden"), () => !$("forwardTargetModal").classList.contains("hidden"));
         });
       }
       if ($("closeForwardModalBtn")) $("closeForwardModalBtn").addEventListener("click", () => $("forwardTargetModal").classList.add("hidden"));
@@ -6287,7 +6280,7 @@
         $("searchUserIdInput").value = "";
         $("searchUsersResults").innerHTML = "";
         $("searchUserIdInput").focus();
-        core.pushNavClose(closeSearchOverlay);
+        core.pushNavClose(closeSearchOverlay, () => !$("searchUserOverlay").classList.contains("hidden"));
       }
       if ($("topAddUserBtn")) $("topAddUserBtn").addEventListener("click", openSearchOverlay);
       if ($("topSettingsBtn")) $("topSettingsBtn").addEventListener("click", () => { if (window.DuoOpenChatListSettings) window.DuoOpenChatListSettings(); else switchTab("viewSettings"); });
@@ -6779,7 +6772,7 @@
       const open=$("openAdminPanelBtn"),modal=$("adminPanelModal");if(!open||!modal)return;
       adminVerified=await checkSuperAdmin();open.classList.toggle("hidden",!adminVerified);
       firebase.auth().onAuthStateChanged(async()=>{const ok=await checkSuperAdmin();open.classList.toggle("hidden",!ok);});
-      open.addEventListener("click",async()=>{if(!(await checkSuperAdmin()))return window.DuoCore.showToast("Super Admin access required");modal.classList.remove("hidden");startLive();loadAudit();setPage("dashboard");if(window.DuoCore)window.DuoCore.pushNavClose(()=>{modal.classList.add("hidden");stopLive();});});
+      open.addEventListener("click",async()=>{if(!(await checkSuperAdmin()))return window.DuoCore.showToast("Super Admin access required");modal.classList.remove("hidden");startLive();loadAudit();setPage("dashboard");if(window.DuoCore)window.DuoCore.pushNavClose(()=>{modal.classList.add("hidden");stopLive();},()=>!modal.classList.contains("hidden"));});
       $("closeAdminPanelBtn").addEventListener("click",()=>{modal.classList.add("hidden");stopLive();});
       modal.addEventListener("click",e=>{if(e.target===modal){modal.classList.add("hidden");stopLive();}});
       document.querySelectorAll("[data-admin-page]").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.adminPage)));
