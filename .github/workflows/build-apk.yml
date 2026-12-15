@@ -1,4 +1,4 @@
-name: Build Duo Talk APK v1.5.0
+name: Build Duo Talk APK v1.5.1
 
 on:
   push:
@@ -83,11 +83,31 @@ jobs:
           fi
           npx cap sync android
 
+      - name: Match native launch screen to Duo Talk startup page
+        run: |
+          mkdir -p android/app/src/main/res/drawable android/app/src/main/res/drawable-nodpi
+          cp -f logo.png android/app/src/main/res/drawable-nodpi/duotalk_splash_logo.png
+          cat > android/app/src/main/res/drawable/duotalk_launch_background.xml <<XML
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item>
+                  <shape android:shape="rectangle">
+                      <gradient android:angle="270" android:startColor="#F5FAFF" android:centerColor="#EEF6FF" android:endColor="#E3F0FF" android:type="linear" />
+                  </shape>
+              </item>
+              <item android:width="102dp" android:height="98dp" android:gravity="center">
+                  <bitmap android:src="@drawable/duotalk_splash_logo" android:gravity="fill" />
+              </item>
+          </layer-list>
+          XML
+          STYLE_FILE=$(grep -rl "name=\"AppTheme\"" android/app/src/main/res/values --include="*.xml" | head -n 1)
+          if [ -z "$STYLE_FILE" ]; then echo "AppTheme style not found"; exit 1; fi
+          awk '{ print } /<style name="AppTheme"/ { print "        <item name=\"android:windowBackground\">@drawable/duotalk_launch_background</item>"; print "        <item name=\"android:windowSplashScreenBackground\">#F5FAFF</item>" }' "$STYLE_FILE" > "$STYLE_FILE.tmp" && mv "$STYLE_FILE.tmp" "$STYLE_FILE"
+
       - name: Configure Firebase Messaging SDK
         run: |
           sed -i '/^dependencies[[:space:]]*{/a\    implementation "com.google.firebase:firebase-messaging:24.1.0"' android/app/build.gradle
 
-      - name: Force replace app icon and bump version to 1.4.9
+      - name: Force replace app icon and bump version to 1.5.1
         run: |
           if [ -f "icon.png" ]; then
             rm -rf android/app/src/main/res/mipmap-anydpi-v26
@@ -103,8 +123,8 @@ jobs:
 
           GRADLE_FILE="android/app/build.gradle"
           if [ -f "$GRADLE_FILE" ]; then
-            sed -i 's/versionName "[^"]*"/versionName "1.5.0"/' "$GRADLE_FILE"
-            sed -i 's/versionCode [0-9]*/versionCode 54/' "$GRADLE_FILE"
+            sed -i 's/versionName "[^"]*"/versionName "1.5.1"/' "$GRADLE_FILE"
+            sed -i 's/versionCode [0-9]*/versionCode 55/' "$GRADLE_FILE"
           fi
 
           MANIFEST="android/app/src/main/AndroidManifest.xml"
@@ -128,5 +148,5 @@ jobs:
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DuoTalk-Debug-APK-v1.5.0
+          name: DuoTalk-Debug-APK-v1.5.1
           path: android/app/build/outputs/apk/debug/app-debug.apk
