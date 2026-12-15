@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<!-- DuoTalk release v1.4.6 -->
+<!-- DuoTalk release v1.5.0 -->
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0b3d2e" id="metaThemeColor" />
-  <meta name="app-version" content="1.4.9" />
+  <meta name="app-version" content="1.5.0" />
   <title>Duo Talk</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -13,10 +13,22 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 </head>
 <body>
+  <section id="startupSplash" class="startup-splash" aria-label="Loading Duo Talk">
+    <div class="startup-brand">
+      <img src="logo.png" alt="" width="88" height="84" />
+      <div class="startup-brand-title"><span>Duo</span> <strong>Talk</strong></div>
+      <div class="startup-loader" role="status" aria-label="Loading">
+        <i style="--dot-angle:0deg;--dot-delay:0ms"></i><i style="--dot-angle:45deg;--dot-delay:90ms"></i>
+        <i style="--dot-angle:90deg;--dot-delay:180ms"></i><i style="--dot-angle:135deg;--dot-delay:270ms"></i>
+        <i style="--dot-angle:180deg;--dot-delay:360ms"></i><i style="--dot-angle:225deg;--dot-delay:450ms"></i>
+        <i style="--dot-angle:270deg;--dot-delay:540ms"></i><i style="--dot-angle:315deg;--dot-delay:630ms"></i>
+      </div>
+    </div>
+  </section>
   <div id="appToast" class="app-toast hidden"></div>
 
   <!-- AUTH SCREEN -->
-  <section id="authScreen" class="auth-screen">
+  <section id="authScreen" class="auth-screen hidden">
     <div class="corner-shadow top-left" aria-hidden="true"></div>
     <div class="corner-shadow top-right" aria-hidden="true"></div>
     <div class="corner-shadow bottom-left" aria-hidden="true"></div>
@@ -1286,9 +1298,20 @@
         }
       };
 
+      const startupMinimum = new Promise(resolve => setTimeout(resolve, 1600));
+      let startupSplashFinished = false;
+      async function finishStartupSplash() {
+        if (startupSplashFinished) return;
+        await startupMinimum;
+        if (startupSplashFinished) return;
+        startupSplashFinished = true;
+        if ($("startupSplash")) $("startupSplash").classList.add("hidden");
+      }
+
       function showAuthView() {
         if ($("mainAppShell")) $("mainAppShell").classList.add("hidden");
         if ($("authScreen")) $("authScreen").classList.remove("hidden");
+        finishStartupSplash();
       }
 
       function switchTab(targetId) {
@@ -1369,6 +1392,7 @@
         if ($("authScreen")) $("authScreen").classList.add("hidden");
         if ($("mainAppShell")) $("mainAppShell").classList.remove("hidden");
         switchTab("viewHome");
+        finishStartupSplash();
 
         setTimeout(() => {
           requestSystemNotificationIfNotAllowed();
@@ -1763,6 +1787,8 @@
             showAuthView();
           }
         });
+      } else {
+        showAuthView();
       }
     })();
   </script>
