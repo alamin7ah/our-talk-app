@@ -5883,7 +5883,7 @@
         $("callKeypadText").textContent = "Switch camera";
         if (isVideo) setCallVideoPrimary("remote");
         $("callScreen").classList.remove("hidden");
-        core.pushNavClose(() => endActiveCall(true, true));
+        core.pushNavClose(() => endActiveCall(true, true), () => !$("callScreen").classList.contains("hidden"));
 
         const incomingStream = await prepareLocalCallMedia(isVideo);
         if (!incomingStream) {
