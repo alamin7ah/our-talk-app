@@ -3288,12 +3288,12 @@
           const legacy=JSON.parse(localStorage.getItem("duotalk_my_status")||"null");
           const oldArchive=JSON.parse(localStorage.getItem("duotalk_story_archive")||"[]");
           if(legacy&&legacy.image){
-            const id=storyDocId(legacy);
-            if(Date.now()-Number(legacy.createdAt||0)>=86400000)await archiveRef.doc(id).set({...legacy,storyId:id,archivedAt:Number(legacy.createdAt||Date.now())+86400000,archiveReason:"expired"},{merge:true});
-            else await activeRef.set({...legacy,storyId:id},{merge:true});
+            const id=storyDocId(legacy),migrated={...legacy,image:String(legacy.image).length>780000?await compressStoryDataUrl(legacy.image):legacy.image};
+            if(Date.now()-Number(legacy.createdAt||0)>=86400000)await archiveRef.doc(id).set({...migrated,storyId:id,archivedAt:Number(legacy.createdAt||Date.now())+86400000,archiveReason:"expired"},{merge:true});
+            else await activeRef.set({...migrated,storyId:id},{merge:true});
             localStorage.removeItem("duotalk_my_status");
           }
-          if(Array.isArray(oldArchive)){for(const item of oldArchive){if(item&&item.image){const id=storyDocId(item);await archiveRef.doc(id).set({...item,storyId:id,archivedAt:Number(item.archivedAt||Date.now()),archiveReason:"manual"},{merge:true});}}localStorage.removeItem("duotalk_story_archive");}
+          if(Array.isArray(oldArchive)){for(const item of oldArchive){if(item&&item.image){const id=storyDocId(item),migrated={...item,image:String(item.image).length>780000?await compressStoryDataUrl(item.image):item.image};await archiveRef.doc(id).set({...migrated,storyId:id,archivedAt:Number(item.archivedAt||Date.now()),archiveReason:"manual"},{merge:true});}}localStorage.removeItem("duotalk_story_archive");}
         }catch(err){console.warn("Legacy story migration failed:",err);core.showToast("Could not migrate old stories yet");}
         storyActiveUnsub=activeRef.onSnapshot(async snap=>{
           myStatusData=snap.exists?snap.data():null;
@@ -3305,14 +3305,17 @@
       async function saveActiveStory(data){if(!core.currentUserId||!db)throw new Error("Cloud connection unavailable");await storyActiveRef().set({...data,storyId:storyDocId(data)})}
       async function deleteActiveStory(){if(!core.currentUserId||!db)throw new Error("Cloud connection unavailable");await storyActiveRef().delete()}
       async function archiveCurrentStory(data,reason){if(!data||!core.currentUserId||!db)throw new Error("Cloud connection unavailable");const id=storyDocId(data);await storyArchiveRef().doc(id).set({...data,storyId:id,archivedAt:Date.now(),archiveReason:reason||"manual"},{merge:true});await deleteActiveStory()}
-      async function compressStoryImage(file){
-        const src=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result||""));r.onerror=reject;r.readAsDataURL(file)});
+      async function compressStoryDataUrl(src){
         const img=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=src});
         const canvas=document.createElement("canvas"),scale=Math.min(1,1280/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
         const ctx=canvas.getContext("2d");ctx.drawImage(img,0,0,canvas.width,canvas.height);let quality=.78,result=canvas.toDataURL("image/jpeg",quality);
         while(result.length>780000&&quality>.42){quality-=.08;result=canvas.toDataURL("image/jpeg",quality)}
         while(result.length>780000&&canvas.width>480){canvas.width=Math.round(canvas.width*.82);canvas.height=Math.round(canvas.height*.82);ctx.drawImage(img,0,0,canvas.width,canvas.height);result=canvas.toDataURL("image/jpeg",quality)}
         if(result.length>900000)throw new Error("Photo too large. Please choose a smaller photo.");return result;
+      }
+      async function compressStoryImage(file){
+        const src=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result||""));r.onerror=reject;r.readAsDataURL(file)});
+        return compressStoryDataUrl(src);
       }
       function escapeDiscoverText(value) {
         return String(value == null ? "" : value).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
