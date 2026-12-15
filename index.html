@@ -1469,12 +1469,13 @@
       window.DuoHandleNativeBack = function () {
         const activeTab = document.querySelector(".tab-panel.active");
         if (typeof window.DuoAdminBack === "function" && window.DuoAdminBack()) return true;
-        if (closeTopNav()) { homeExitCount = 0; return true; }
         const overlays = [...document.querySelectorAll(".modal-backdrop:not(.hidden), .clt-overlay:not(.hidden)")];
         if (overlays.length) {
           overlays[overlays.length - 1].classList.add("hidden");
+          homeExitCount = 0;
           return true;
         }
+        if (closeTopNav()) { homeExitCount = 0; return true; }
         if (activeTab && activeTab.id !== "viewHome") {
           switchTab("viewHome");
           homeExitCount = 0;
