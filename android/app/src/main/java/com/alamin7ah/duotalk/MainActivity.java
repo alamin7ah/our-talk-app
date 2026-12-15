@@ -82,22 +82,25 @@ public class MainActivity extends BridgeActivity {
     private int previousVolumeControlStream = -1;
     private boolean callAudioActive = false;
     private boolean callSpeakerOn = false;
+    private OnBackInvokedCallback systemBackCallback;
 
     // Route Android system Back (button and gesture) through the web app's page stack.
+    // The app exits only when the web layer explicitly requests it after the Home double-Back.
+    private void dispatchSystemBackToWebApp() {
+        if (this.bridge == null || this.bridge.getWebView() == null) return;
+        this.bridge.getWebView().evaluateJavascript(
+                "(function(){if(typeof window.DuoHandleNativeBack!=='function')return 'pending';try{return window.DuoHandleNativeBack()?'handled':'exit';}catch(e){return 'pending';}})()",
+                value -> {
+                    if ("\\\"exit\\\"".equals(value)) {
+                        runOnUiThread(this::finish);
+                    }
+                }
+        );
+    }
+
     @Override
     public void onBackPressed() {
-        if (this.bridge != null && this.bridge.getWebView() != null) {
-            this.bridge.getWebView().evaluateJavascript(
-                    "(function(){return (typeof window.DuoHandleNativeBack==='function' && window.DuoHandleNativeBack()) ? 'handled' : 'exit';})()",
-                    value -> {
-                        if (!"\"handled\"".equals(value)) {
-                            MainActivity.super.onBackPressed();
-                        }
-                    }
-            );
-            return;
-        }
-        super.onBackPressed();
+        dispatchSystemBackToWebApp();
     }
 
 
