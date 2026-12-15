@@ -91,7 +91,7 @@ public class MainActivity extends BridgeActivity {
         this.bridge.getWebView().evaluateJavascript(
                 "(function(){if(typeof window.DuoHandleNativeBack!=='function')return 'pending';try{return window.DuoHandleNativeBack()?'handled':'exit';}catch(e){return 'pending';}})()",
                 value -> {
-                    if ("\\\"exit\\\"".equals(value)) {
+                    if ("\"exit\"".equals(value)) {
                         runOnUiThread(this::finish);
                     }
                 }
