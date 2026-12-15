@@ -1,4 +1,4 @@
-/* Duo Talk Version: 1.5.0 */
+/* Duo Talk Version: 1.5.1 */
 :root {
   --bg-top: #f5faff;
   --bg-mid: #eef6ff;
@@ -2477,15 +2477,15 @@ body.dark-mode #viewHome .home-section-label{color:#b9d8ff!important}
   transform: translateY(-4px);
 }
 .startup-brand > img {
-  width: 88px;
-  height: 84px;
+  width: 102px;
+  height: 98px;
   object-fit: contain;
   display: block;
 }
 .startup-brand-title {
   margin-top: 2px;
   color: var(--text-main);
-  font-size: 33px;
+  font-size: 37px;
   line-height: 1.08;
   font-weight: 800;
   font-style: italic;
@@ -2498,20 +2498,20 @@ body.dark-mode #viewHome .home-section-label{color:#b9d8ff!important}
 }
 .startup-loader {
   position: relative;
-  width: 42px;
-  height: 42px;
-  margin-top: 19px;
+  width: 48px;
+  height: 48px;
+  margin-top: 18px;
 }
 .startup-loader i {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 6px;
-  height: 6px;
-  margin: -3px 0 0 -3px;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
   border-radius: 50%;
   background: #0b74ff;
-  transform: rotate(var(--dot-angle)) translateY(-16px);
+  transform: rotate(var(--dot-angle)) translateY(-18px);
   animation: duo-startup-dot 900ms ease-in-out infinite;
   animation-delay: var(--dot-delay);
 }
