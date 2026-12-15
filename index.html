@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<!-- DuoTalk release v1.5.3 -->
+<!-- DuoTalk release v1.5.4 -->
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0b3d2e" id="metaThemeColor" />
-  <meta name="app-version" content="1.5.3" />
+  <meta name="app-version" content="1.5.4" />
   <title>Duo Talk</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -1238,25 +1238,6 @@
         }
       }
 
-      // Close the top app page directly. Native Android Back must not depend on
-      // WebView history.back(), which can leave the visible screen unchanged.
-      function closeTopNav() {
-        if (!navStack.length) return false;
-        const closeFn = navStack.pop();
-        if (typeof closeFn !== "function") return false;
-        const wasPopping = isPoppingState;
-        isPoppingState = true;
-        try {
-          closeFn();
-        } catch (err) {
-          console.warn("Back navigation warning:", err);
-          return false;
-        } finally {
-          isPoppingState = wasPopping;
-        }
-        return true;
-      }
-
       window.DuoCore = {
         auth,
         db,
@@ -1294,7 +1275,8 @@
         },
         pushNavClose,
         backNav() {
-          return closeTopNav();
+          if (!navStack.length) return false;
+          try { history.back(); return true; } catch { return false; }
         }
       };
 
@@ -1475,7 +1457,8 @@
         history.pushState({ duoGuard: true }, "");
       } catch {}
 
-      // Native Android Back button/gesture: route into the app's existing page stack.
+      // Native Android Back uses the same browser-history stack as the proven
+      // pre-splash releases. popstate performs the actual page/modal close.
       window.DuoHandleNativeBack = function () {
         const activeTab = document.querySelector(".tab-panel.active");
         if (typeof window.DuoAdminBack === "function" && window.DuoAdminBack()) return true;
@@ -1485,10 +1468,9 @@
           top.classList.add("hidden");
           return true;
         }
-        if (navStack.length > 0 && closeTopNav()) return true;
-        if (activeTab && activeTab.id !== "viewHome") {
-          switchTab("viewHome");
-          return true;
+        const hasSubPage = navStack.length > 0 || (activeTab && activeTab.id !== "viewHome");
+        if (hasSubPage) {
+          try { history.back(); return true; } catch { return false; }
         }
         homeExitCount += 1;
         if (homeExitCount === 1) {
