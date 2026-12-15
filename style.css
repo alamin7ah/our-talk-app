@@ -2438,3 +2438,22 @@ body.dark-mode #viewHome .home-section-label{color:#b9d8ff!important}
 .public-profile-action-row .profile-message-card{transform:translateY(-2.5px)}
 #viewHome .messages-title-row .home-page-title{transform:translateY(-1px)}
 #viewHome .home-chats-list{gap:4px!important}
+
+
+/* Header and public-profile micro-alignment */
+#appHeader .brand-logo,
+#appHeader .header-logo,
+#appHeader .logo-mark{transform:translateX(-3px)}
+#appHeader .brand-name,
+#appHeader .header-brand-name,
+#appHeader .logo-text{transform:translateX(-4px)}
+#viewHome .messages-title-row .home-page-title{transform:translateY(-2px)}
+.public-profile-name-block{transform:translate(-2px,4px)}
+.public-profile-stats,
+.public-profile-stat,
+.public-profile-stat-label,
+.public-profile-counts{font-size:calc(1em + 1px)}
+.public-profile-stats,
+.public-profile-counts{transform:translateX(5px)}
+.public-profile-follow-btn{transform:translateY(-5px)}
+.public-profile-action-row .profile-message-card{transform:translateY(-4.5px)}
