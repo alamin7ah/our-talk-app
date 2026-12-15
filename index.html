@@ -1260,6 +1260,24 @@
         }
       };
 
+
+      window.DuoSaveFeedback = function(button, message) {
+        const el = document.getElementById("appToast");
+        if (button) {
+          button.classList.remove("duo-save-success");
+          void button.offsetWidth;
+          button.classList.add("duo-save-success");
+          setTimeout(() => button.classList.remove("duo-save-success"), 900);
+        }
+        if (el) {
+          el.textContent = message || "Saved ✓";
+          el.classList.add("duo-save-toast");
+          el.classList.remove("hidden");
+          clearTimeout(window.DuoCore && window.DuoCore._toastTimer);
+          setTimeout(() => { el.classList.add("hidden"); el.classList.remove("duo-save-toast"); }, 1900);
+        }
+      };
+
       function showAuthView() {
         if ($("mainAppShell")) $("mainAppShell").classList.add("hidden");
         if ($("authScreen")) $("authScreen").classList.remove("hidden");
@@ -3475,7 +3493,7 @@
       if ($("storyViewerModal")) $("storyViewerModal").addEventListener("click",e=>{if(e.target===$("storyViewerModal"))closeStoryViewer();});
       if ($("storyChoosePhotoBtn")) $("storyChoosePhotoBtn").addEventListener("click",()=>$("myStoryImageInput").click());
       if ($("myStoryImageInput")) $("myStoryImageInput").addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{pendingStoryImage=await compressStoryImage(f);$("storyComposerPreview").innerHTML='<img src="'+pendingStoryImage+'" alt="Status preview">'}catch(err){core.showToast(err.message||"Could not prepare photo")}e.target.value=""});
-      if ($("storyPublishBtn")) $("storyPublishBtn").addEventListener("click",async()=>{if(!pendingStoryImage)return core.showToast("Choose a photo first");const btn=$("storyPublishBtn");btn.disabled=true;try{const story={storyId:"story_"+Date.now()+"_"+Math.random().toString(36).slice(2,8),image:pendingStoryImage,caption:$("storyCaptionInput").value.trim(),name:getUserDisplayName(core.currentUserId),createdAt:Date.now(),timeLabel:"Just now"};await saveActiveStory(story);$("storyComposerModal").classList.add("hidden");pendingStoryImage="";$("storyCaptionInput").value="";$("storyComposerPreview").innerHTML="";core.showToast("Story saved to your account")}catch(err){core.showToast(err.message||"Could not save story")}finally{btn.disabled=false}});
+      if ($("storyPublishBtn")) $("storyPublishBtn").addEventListener("click",async()=>{if(!pendingStoryImage)return core.showToast("Choose a photo first");const btn=$("storyPublishBtn");btn.disabled=true;try{const story={storyId:"story_"+Date.now()+"_"+Math.random().toString(36).slice(2,8),image:pendingStoryImage,caption:$("storyCaptionInput").value.trim(),name:getUserDisplayName(core.currentUserId),createdAt:Date.now(),timeLabel:"Just now"};await saveActiveStory(story);$("storyComposerModal").classList.add("hidden");pendingStoryImage="";$("storyCaptionInput").value="";$("storyComposerPreview").innerHTML="";window.DuoSaveFeedback(btn,"Story saved ✓")}catch(err){core.showToast(err.message||"Could not save story")}finally{btn.disabled=false}});
       $("myStatusCircle")?.addEventListener("click",(event)=>{event.stopPropagation();if(myStatusData)openStoryViewer(myStatusData);});
       $("myStatusMoreBtn")?.addEventListener("click",e=>{e.stopPropagation();showStoryActions()});
       renderDiscoverPeople();
@@ -5137,7 +5155,7 @@
           localStorage.setItem(`duotalk_bright_${core.activePeerId}`, String(draftBrightness));
           applyWallpaperAndBrightness(core.activePeerId);
           $("wallpaperStudioPage").classList.add("hidden");
-          core.showToast("Wallpaper & brightness saved");
+          window.DuoSaveFeedback(button,"Saved ✓");
         });
       }
 
@@ -6640,7 +6658,7 @@
       const expiry=expiryValue?new Date(expiryValue+"T23:59:59").getTime():0;if(expiryValue&&(!Number.isFinite(expiry)||expiry<=now)){ $("adminSearchStatus").textContent="Premium expiry must be a future date.";return; }
       const verified=$("adminVerifiedToggle").dataset.enabled==="true";
       const controls={verified,premium:$("adminPremiumToggle").checked,customFollowerOffset:bonus,premiumExpiresAt:expiry,followersListPrivate:$("adminFollowersPrivateToggle").checked,followingListPrivate:$("adminFollowingPrivateToggle").checked,friendsListPrivate:$("adminFriendsPrivateToggle").checked,updatedAt:now,updatedBy:"alamin_7ah"};
-      const btn=$("adminSaveControlsBtn");btn.disabled=true;try{const batch=db.batch();batch.set(db.collection("adminUserControls").doc(id),controls,{merge:true});batch.set(db.collection("adminPrivateNotes").doc(id),{notes:String($("adminNotesInput").value||"").slice(0,2000),updatedAt:now,updatedBy:"alamin_7ah"},{merge:true});batch.set(db.collection("adminAuditLogs").doc(),{actorUserId:"alamin_7ah",targetUserId:id,action:"user_controls_updated",changes:JSON.stringify(controls),createdAt:now});await batch.commit();$("adminSearchStatus").textContent="Saved. User controls are syncing live.";selectedAdminUser.verified=controls.verified;$("adminTargetVerifiedBadge").classList.toggle("hidden",!controls.verified);}catch(e){$("adminSearchStatus").textContent="Save failed: "+(e.message||"Permission denied");}finally{btn.disabled=false;}
+      const btn=$("adminSaveControlsBtn");btn.disabled=true;try{const batch=db.batch();batch.set(db.collection("adminUserControls").doc(id),controls,{merge:true});batch.set(db.collection("adminPrivateNotes").doc(id),{notes:String($("adminNotesInput").value||"").slice(0,2000),updatedAt:now,updatedBy:"alamin_7ah"},{merge:true});batch.set(db.collection("adminAuditLogs").doc(),{actorUserId:"alamin_7ah",targetUserId:id,action:"user_controls_updated",changes:JSON.stringify(controls),createdAt:now});await batch.commit();$("adminSearchStatus").textContent="Saved. User controls are syncing live.";if(window.DuoSaveFeedback)window.DuoSaveFeedback(btn,"Saved ✓");selectedAdminUser.verified=controls.verified;$("adminTargetVerifiedBadge").classList.toggle("hidden",!controls.verified);}catch(e){$("adminSearchStatus").textContent="Save failed: "+(e.message||"Permission denied");}finally{btn.disabled=false;}
     }
     async function userAction(action){
       if(!selectedAdminUser)return;const id=selectedAdminUser.userId;
