@@ -2,6 +2,58 @@ const PROJECT_ID = "duo-talks";
 const FIREBASE_API_KEY = "AIzaSyAQEKQRnBsBWdaQ72dy0o325mMGdfwO8t4";
 
 export default {
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil((async () => {
+      if (!env.FIREBASE_SERVICE_ACCOUNT) throw new Error("Missing Firebase service account for story expiry");
+      const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);
+      if (sa.project_id !== PROJECT_ID) throw new Error("Firebase project mismatch");
+      const token = await getGoogleAccessToken(sa);
+      const cutoff = Date.now() - 86400000;
+      const query = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents:runQuery`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          structuredQuery: {
+            from: [{ collectionId: "myStories", allDescendants: true }],
+            where: { fieldFilter: { field: { fieldPath: "createdAt" }, op: "LESS_THAN_OR_EQUAL", value: { integerValue: String(cutoff) } } },
+            limit: 500
+          }
+        })
+      });
+      if (!query.ok) throw new Error("Expired story query failed: " + query.status);
+      const rows = await query.json();
+      let archived = 0;
+      for (const row of rows || []) {
+        const doc = row.document;
+        if (!doc || !doc.name) continue;
+        const match = doc.name.match(/\/documents\/users\/([^/]+)\/myStories\/active$/);
+        if (!match) continue;
+        const userId = decodeURIComponent(match[1]);
+        const fields = doc.fields || {};
+        const storyId = readString(fields.storyId) || ("story_" + readString(fields.createdAt));
+        const archivePath = `users/${encodeURIComponent(userId)}/storyArchive/${encodeURIComponent(storyId)}`;
+        const archiveUrl = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/${archivePath}`;
+        const archiveFields = {
+          ...fields,
+          storyId: { stringValue: storyId },
+          archivedAt: { integerValue: String(cutoff + 86400000) },
+          archiveReason: { stringValue: "expired" }
+        };
+        const saved = await fetch(archiveUrl, {
+          method: "PATCH",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ fields: archiveFields })
+        });
+        if (!saved.ok) throw new Error("Could not archive expired story: " + saved.status);
+        const removed = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/users/${encodeURIComponent(userId)}/myStories/active`, {
+          method: "DELETE", headers: { Authorization: `Bearer ${token}` }
+        });
+        if (!removed.ok && removed.status !== 404) throw new Error("Could not remove expired active story: " + removed.status);
+        archived++;
+      }
+      console.log("Expired stories archived:", archived);
+    })());
+  },
   async fetch(request, env) {
     const cors = {
       "Access-Control-Allow-Origin": "*",
