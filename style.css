@@ -2413,3 +2413,9 @@ body.dark-mode #viewHome .home-section-label{color:#b9d8ff!important}
 #viewHome .story-card .story-slot{flex-basis:72px!important;min-width:72px!important}
 #viewHome .story-card .story-circle{margin-inline:auto}
 #viewHome .story-card .story-name{margin-top:5px!important}
+
+
+/* Premium save feedback */
+#appToast.duo-save-toast{background:linear-gradient(110deg,#078b50,#16a765)!important;color:#fff!important;box-shadow:0 8px 24px rgba(5,150,85,.28)!important}
+.duo-save-success{animation:duoSavePop .72s ease!important}
+@keyframes duoSavePop{0%{transform:scale(1)}35%{transform:scale(.96);box-shadow:0 0 0 5px rgba(22,163,74,.16)}70%{transform:scale(1.035)}100%{transform:scale(1)}}
