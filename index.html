@@ -3353,9 +3353,8 @@
         const strip = $("storyPeersList");
         if (!strip) return;
         strip.innerHTML = "";
-        const archivedIds = new Set(((core.usersCache.get(core.currentUserId) || {}).archivedChats || []).map(core.sanitizeId));
         const ids = Array.from(new Set(core.chatListIds.map(core.sanitizeId))).filter(
-          (id) => id && id !== core.currentUserId && !archivedIds.has(id)
+          (id) => id && id !== core.currentUserId
         );
         ids.forEach((uid) => {
           const u = core.usersCache.get(uid) || {};
