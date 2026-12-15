@@ -31,8 +31,6 @@ import android.util.Log;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
-import android.window.OnBackInvokedCallback;
-import android.window.OnBackInvokedDispatcher;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
@@ -82,36 +80,22 @@ public class MainActivity extends BridgeActivity {
     private int previousVolumeControlStream = -1;
     private boolean callAudioActive = false;
     private boolean callSpeakerOn = false;
-    private OnBackInvokedCallback systemBackCallback;
 
-    // Route Android system Back (button and gesture) through the web app's page stack.
-    // The app exits only when the web layer explicitly requests it after the Home double-Back.
-    private void dispatchSystemBackToWebApp() {
-        dispatchSystemBackToWebApp(0);
-    }
-
-    private void dispatchSystemBackToWebApp(final int attempt) {
-        if (this.bridge == null || this.bridge.getWebView() == null) {
-            if (attempt < 20) {
-                ringbackHandler.postDelayed(() -> dispatchSystemBackToWebApp(attempt + 1), 100);
-            }
-            return;
-        }
-        this.bridge.getWebView().evaluateJavascript(
-                "(function(){if(typeof window.DuoHandleNativeBack!=='function')return 'pending';try{return window.DuoHandleNativeBack()?'handled':'exit';}catch(e){return 'pending';}})()",
-                value -> {
-                    if ("\"exit\"".equals(value)) {
-                        runOnUiThread(this::finish);
-                    } else if ((value == null || value.contains("pending")) && attempt < 20) {
-                        ringbackHandler.postDelayed(() -> dispatchSystemBackToWebApp(attempt + 1), 100);
-                    }
-                }
-        );
-    }
-
+    // Keep the previously working Capacitor BridgeActivity Back dispatch.
     @Override
     public void onBackPressed() {
-        dispatchSystemBackToWebApp();
+        if (this.bridge != null && this.bridge.getWebView() != null) {
+            this.bridge.getWebView().evaluateJavascript(
+                    "(function(){return (typeof window.DuoHandleNativeBack==='function' && window.DuoHandleNativeBack()) ? 'handled' : 'exit';})()",
+                    value -> {
+                        if (!"\"handled\"".equals(value)) {
+                            MainActivity.super.onBackPressed();
+                        }
+                    }
+            );
+            return;
+        }
+        super.onBackPressed();
     }
 
 
@@ -184,11 +168,6 @@ public class MainActivity extends BridgeActivity {
             this.bridge.getWebView().setBackgroundColor(Color.rgb(245, 250, 255));
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            systemBackCallback = this::dispatchSystemBackToWebApp;
-            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
-                    OnBackInvokedDispatcher.PRIORITY_DEFAULT, systemBackCallback);
-        }
 
         Window window = getWindow();
         WindowCompat.setDecorFitsSystemWindows(window, false);
@@ -400,12 +379,6 @@ public class MainActivity extends BridgeActivity {
             } catch (Exception ignored) {
             }
             callActionReceiverRegistered = false;
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && systemBackCallback != null) {
-            try {
-                getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(systemBackCallback);
-            } catch (Exception ignored) { }
-            systemBackCallback = null;
         }
         super.onDestroy();
     }
