@@ -100,7 +100,7 @@ public class MainActivity extends BridgeActivity {
         this.bridge.getWebView().evaluateJavascript(
                 "(function(){if(typeof window.DuoHandleNativeBack!=='function')return 'pending';try{return window.DuoHandleNativeBack()?'handled':'exit';}catch(e){return 'pending';}})()",
                 value -> {
-                    if ("\\\"exit\\\"".equals(value)) {
+                    if ("\"exit\"".equals(value)) {
                         runOnUiThread(this::finish);
                     } else if ((value == null || value.contains("pending")) && attempt < 20) {
                         ringbackHandler.postDelayed(() -> dispatchSystemBackToWebApp(attempt + 1), 100);
