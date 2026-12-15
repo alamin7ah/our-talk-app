@@ -6597,5 +6597,118 @@
   })();
   </script>
 
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const getMine = () => window.DuoCore && window.DuoCore.usersCache.get(window.DuoCore.currentUserId) || {};
+  const uid = () => window.DuoCore && window.DuoCore.currentUserId || "";
+  const core = () => window.DuoCore;
+  const db = () => window.firebase && firebase.firestore && firebase.firestore();
+  let longPressTimer=null, longPressTriggered=false, selectedPeer="";
+  const clean = id => core().sanitizeId(id);
+  const peerName = id => (core().usersCache.get(id)||{}).name || (core().usersCache.get(id)||{}).displayName || id;
+  const peerAvatar = id => typeof window.DuoRenderAvatar==="function" ? window.DuoRenderAvatar(id) : "";
+  const readArray = key => Array.isArray(getMine()[key]) ? getMine()[key].map(clean).filter(Boolean) : [];
+  async function saveMine(patch){
+    if(!db() || !uid()) throw new Error("Firebase is not connected");
+    await db().collection("users").doc(uid()).set({...patch,updatedAt:Date.now()},{merge:true});
+    core().usersCache.set(uid(),{...getMine(),...patch});
+  }
+  function archived(){return readArray("archivedChats")}
+  function unreadMap(){return getMine().chatUnread && typeof getMine().chatUnread==="object" ? getMine().chatUnread : {}}
+  function isUnread(id){return unreadMap()[id]===true}
+  function renderList(){if(typeof window.DuoRenderChatList==="function")window.DuoRenderChatList();else if(typeof window.renderChatListUI==="function")window.renderChatListUI();}
+  function closeOverlay(){const el=$("chatListToolsOverlay");if(el)el.classList.add("hidden");}
+  function ensureOverlay(){
+    if($("chatListToolsOverlay"))return;
+    const wrap=document.createElement("section");wrap.id="chatListToolsOverlay";wrap.className="clt-overlay hidden";
+    wrap.innerHTML='<div class="clt-page"><header class="clt-head"><button type="button" id="cltBack" aria-label="Back">‹</button><strong id="cltTitle">Chat List Settings</strong><button type="button" id="cltClose" aria-label="Close">×</button></header><div id="cltContent" class="clt-content"></div></div>';
+    document.body.appendChild(wrap);
+    $("cltBack").onclick=()=>showPage("settings");
+    $("cltClose").onclick=closeOverlay;
+    wrap.addEventListener("click",e=>{if(e.target===wrap)closeOverlay()});
+  }
+  function showPage(page){
+    ensureOverlay();const wrap=$("chatListToolsOverlay"),title=$("cltTitle"),box=$("cltContent");
+    wrap.classList.remove("hidden");box.innerHTML="";
+    const row=(icon,name,sub,action)=>{const b=document.createElement("button");b.className="clt-row";b.innerHTML='<span class="clt-icon">'+icon+'</span><span><b>'+name+'</b><small>'+sub+'</small></span><i>›</i>';b.onclick=action;box.appendChild(b)};
+    const head=(txt)=>{const h=document.createElement("h3");h.className="clt-section";h.textContent=txt;box.appendChild(h)};
+    if(page==="settings"){
+      title.textContent="Chat List Settings";
+      head("MESSAGES");
+      row("◉","Active Status","Control whether others can see when you're active",()=>showPage("active"));
+      row("✉","Message Requests","Messages from people who are not your friends",()=>showPage("requests"));
+      row("▣","Archive","View archived conversations",()=>showPage("archive"));
+      row("⊘","Block List","Manage blocked users",()=>showPage("blocked"));
+      head("CHAT LIST");
+      const search=document.createElement("input");search.className="clt-search";search.placeholder="Search chats or friends by name / ID";search.oninput=()=>document.querySelectorAll("#homeChatsList .chat-thread-card").forEach(card=>card.classList.toggle("hidden",!card.textContent.toLowerCase().includes(search.value.toLowerCase())));box.appendChild(search);
+      const hint=document.createElement("p");hint.className="clt-hint";hint.textContent="You can also search directly from the magnifying-glass icon in the app header.";box.appendChild(hint);
+    }else if(page==="active"){
+      title.textContent="Active Status";head("VISIBILITY");
+      const rowEl=document.createElement("div");rowEl.className="clt-toggle-row";rowEl.innerHTML='<span><b>Show Active Status</b><small>Let friends see when you are online.</small></span><input id="cltActiveSwitch" type="checkbox">';box.appendChild(rowEl);
+      $("cltActiveSwitch").checked=getMine().activeStatusEnabled!==false;
+      $("cltActiveSwitch").onchange=async e=>{try{await saveMine({activeStatusEnabled:e.target.checked});core().showToast(e.target.checked?"Active Status enabled":"Active Status hidden")}catch(err){e.target.checked=!e.target.checked;core().showToast("Could not update Active Status")}};
+    }else if(page==="requests"){
+      title.textContent="Message Requests";head("NON-FRIEND MESSAGES");
+      const friends=readArray("friends"),following=readArray("following"),followers=readArray("followers");
+      const list=(core().chatListIds||[]).map(clean).filter(id=>id&&id!==uid()&&!friends.includes(id)&&!following.includes(id)&&!followers.includes(id));
+      if(!list.length){const p=document.createElement("p");p.className="clt-empty";p.textContent="No message requests.";box.appendChild(p)}
+      list.forEach(id=>row("✉",peerName(id),"@"+id,()=>{closeOverlay();window.DuoOpenChatById?window.DuoOpenChatById(id):core().showToast("Open chat from the chat list")}));
+    }else if(page==="archive"){
+      title.textContent="Archive";head("ARCHIVED CHATS");
+      const list=archived();
+      if(!list.length){const p=document.createElement("p");p.className="clt-empty";p.textContent="No archived chats.";box.appendChild(p)}
+      list.forEach(id=>row("▣",peerName(id),"@"+id+" · Tap to open",()=>showPeerActions(id,true)));
+    }else if(page==="blocked"){
+      title.textContent="Block List";head("BLOCKED USERS");
+      const list=readArray("blockedUsers");
+      if(!list.length){const p=document.createElement("p");p.className="clt-empty";p.textContent="You haven't blocked anyone.";box.appendChild(p)}
+      list.forEach(id=>row("⊘",peerName(id),"@"+id+" · Tap to unblock",async()=>{try{await savePeerList("blockedUsers",id,false);core().showToast("User unblocked");showPage("blocked")}catch(e){core().showToast("Could not unblock user")}}));
+    }
+  }
+  async function savePeerList(field,id,enabled){
+    const current=readArray(field),next=enabled?[...new Set([...current,id])]:current.filter(x=>x!==id);
+    await saveMine({[field]:next});
+  }
+  function showPeerActions(id,isArchived){
+    selectedPeer=id;ensureOverlay();const box=$("cltContent");$("cltTitle").textContent=peerName(id);
+    box.innerHTML="";
+    const unread=isUnread(id);
+    const actions=[
+      [unread?"✓":"●",unread?"Mark as Read":"Mark as Unread",async()=>{const next={...unreadMap(),[id]:!unread};await saveMine({chatUnread:next});renderList();showPage(isArchived?"archive":"settings");}],
+      [isPeerMuted(id)?"🔔":"🔕",isPeerMuted(id)?"Unmute":"Mute",async()=>{await savePeerList("mutedUsers",id,!isPeerMuted(id));core().showToast(isPeerMuted(id)?"Chat muted":"Chat unmuted");showPage(isArchived?"archive":"settings")}],
+      [isArchived?"↩":"▣",isArchived?"Unarchive":"Archive",async()=>{const next=isArchived?archived().filter(x=>x!==id):[...new Set([...archived(),id])];await saveMine({archivedChats:next});renderList();core().showToast(isArchived?"Chat restored":"Chat archived");showPage(isArchived?"archive":"settings")}],
+      ["⌫","Delete Conversation",async()=>{if(!confirm("Delete this conversation from your chat list?"))return;const room=core().getRoomKey(uid(),id);const snap=await db().collection("messages").where("roomKey","==",room).get();let batch=db().batch(),count=0;for(const doc of snap.docs){batch.update(doc.ref,{deletedFor:firebase.firestore.FieldValue.arrayUnion(uid())});count++;if(count===450){await batch.commit();batch=db().batch();count=0}}if(count)await batch.commit();const next=(core().chatListIds||[]).filter(x=>clean(x)!==id);core().chatListIds=next;localStorage.setItem("duotalk_chats_"+uid(),JSON.stringify(next));await saveMine({chatList:next,archivedChats:archived().filter(x=>x!==id)});core().messagesCache.delete(room);renderList();core().showToast("Conversation deleted");showPage("settings")}]
+    ];
+    actions.forEach(([ico,label,fn])=>{const b=document.createElement("button");b.className="clt-action";b.innerHTML='<span>'+ico+'</span>'+label;b.onclick=async()=>{try{await fn()}catch(e){console.error(e);core().showToast("Action failed. Check connection.")}};box.appendChild(b)});
+    const open=document.createElement("button");open.className="clt-open-chat";open.textContent="Open Chat";open.onclick=()=>{closeOverlay();window.DuoOpenChatById?window.DuoOpenChatById(id):core().showToast("Tap the chat to open it")};box.appendChild(open);
+  }
+  function isPeerMuted(id){return readArray("mutedUsers").includes(id)}
+  function bindLongPress(){
+    const list=$("homeChatsList");if(!list||list.dataset.cltBound)return;list.dataset.cltBound="1";
+    list.addEventListener("pointerdown",e=>{
+      const card=e.target.closest(".chat-thread-card");if(!card)return;
+      const name=card.querySelector(".chat-thread-name")?.textContent||"";
+      const match=(core().chatListIds||[]).map(clean).find(id=>name.includes(peerName(id))||name.includes(id));
+      if(!match)return;
+      longPressTriggered=false;clearTimeout(longPressTimer);
+      longPressTimer=setTimeout(()=>{longPressTriggered=true;showPeerActions(match,archived().includes(match));},650);
+    });
+    ["pointerup","pointerleave","pointercancel"].forEach(ev=>list.addEventListener(ev,()=>clearTimeout(longPressTimer)));
+    list.addEventListener("contextmenu",e=>{const card=e.target.closest(".chat-thread-card");if(!card)return;e.preventDefault();const name=card.querySelector(".chat-thread-name")?.textContent||"";const id=(core().chatListIds||[]).map(clean).find(x=>name.includes(peerName(x))||name.includes(x));if(id)showPeerActions(id,archived().includes(id))});
+    list.addEventListener("click",e=>{if(longPressTriggered){e.preventDefault();e.stopImmediatePropagation();longPressTriggered=false}},true);
+  }
+  document.addEventListener("DOMContentLoaded",()=>{
+    const wait=setInterval(()=>{if(!window.DuoCore||!$("homeChatsList"))return;clearInterval(wait);ensureOverlay();bindLongPress();
+      const original=window.DuoRenderChatList;
+      if(typeof original==="function"&&!original.__cltWrapped){const wrapped=function(){original();bindLongPress();const hidden=new Set(archived());document.querySelectorAll("#homeChatsList .chat-thread-card").forEach(card=>{const txt=card.querySelector(".chat-thread-name")?.textContent||"";const id=(core().chatListIds||[]).map(clean).find(x=>txt.includes(peerName(x))||txt.includes(x));if(id&&hidden.has(id))card.remove();if(id&&isUnread(id))card.classList.add("clt-unread")});};wrapped.__cltWrapped=true;window.DuoRenderChatList=wrapped;}
+      const story=$("addStoryBtn");if(story)story.addEventListener("click",()=>{if($("myStoryImageInput"))$("myStoryImageInput").click()});
+      document.querySelectorAll(".bnav-item[data-target='viewHome']").forEach(b=>b.addEventListener("click",()=>{if($("chatListToolsOverlay")&&!$("chatListToolsOverlay").classList.contains("hidden"))closeOverlay()}));
+    },100);
+  });
+  window.DuoOpenChatListSettings=()=>showPage("settings");
+})();
+</script>
 </body>
                                                                </html>
