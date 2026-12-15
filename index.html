@@ -92,7 +92,7 @@
       <!-- SIGNUP CARD -->
       <div id="signupCard" class="signup-card hidden">
         <p class="signup-intro">
-          Choose a unique <strong>User ID</strong>, <strong>Email</strong>, and <strong>Password</strong> (at least 6 characters).
+          Enter your <strong>Name</strong>, <strong>Email</strong>, <strong>Phone Number</strong>, <strong>Username</strong>, and <strong>Password</strong> (at least 6 characters).
         </p>
 
         <label class="signup-label" for="signupNameInput">Your Name</label>
@@ -115,6 +115,11 @@
             </svg>
           </span>
           <input type="email" id="signupEmailInput" placeholder="Enter your email" />
+        </div>
+        <label class="signup-label" for="signupPhoneInput">Phone Number</label>
+        <div class="signup-pill-row">
+          <span class="pill-ico" aria-hidden="true">☎</span>
+          <input type="tel" id="signupPhoneInput" placeholder="Enter your number" inputmode="tel" autocomplete="tel" />
         </div>
 
         <label class="signup-label" for="signupIdInput">Username</label>
@@ -1586,12 +1591,14 @@
         $("createAccountBtn").addEventListener("click", async () => {
           const name = ($("signupNameInput") && $("signupNameInput").value || "").trim();
           const email = ($("signupEmailInput") && $("signupEmailInput").value || "").trim().toLowerCase();
+          const phone = (($("signupPhoneInput") && $("signupPhoneInput").value) || "").trim();
           const rawUserId = (($("signupIdInput") && $("signupIdInput").value) || "").trim();
           const userId = sanitizeId(rawUserId);
           const pw = ($("signupPassInput") && $("signupPassInput").value) || "";
 
           if (name.length < 2) return window.DuoCore.showToast("Enter Display Name");
           if (!email.includes("@")) return window.DuoCore.showToast("Enter valid Email");
+          if (!phone || phone.replace(/\\D/g,"").length < 7) return window.DuoCore.showToast("Enter a valid phone number");
           if (!userId || !/^[A-Za-z0-9._-]{3,}$/.test(userId)) {
             return window.DuoCore.showToast("User ID: use English letters, numbers, dot (.), underscore (_) or hyphen (-), minimum 3 characters");
           }
@@ -1616,6 +1623,7 @@
               userId,
               name,
               email,
+              phone,
               photoURL: "",
               bio: "Hello! I'm using Duo Talk",
               gender: "Male",
