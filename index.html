@@ -470,11 +470,14 @@
           <button type="button" id="publicProfileFollowersBtn"><strong id="publicProfileFollowersCount">0</strong><span class="profile-stat-label"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M2 20v-1a7 7 0 0 1 14 0v1m3-11 2 2 2-2m-2 2V5"/></svg> followers</span></button>
         </div>
       </div>
-      <button type="button" class="profile-message-card hidden" id="publicProfileMessageBtn">
+      <div class="public-profile-action-row">
+        <button type="button" class="public-profile-follow-btn hidden" id="publicProfileFollowBtn">Follow</button>
+        <button type="button" class="profile-message-card hidden" id="publicProfileMessageBtn">
         <span class="profile-message-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span>
         <span>Message</span>
         <span class="profile-message-arrow" aria-hidden="true">›</span>
-      </button>
+        </button>
+      </div>
       <div class="public-profile-info-card">
         <div class="public-profile-info-heading">About</div>
         <div id="publicProfileInfoList" class="public-profile-info-list"></div>
@@ -2651,7 +2654,16 @@
         const targetUid = core.sanitizeId(activePublicProfileUid || core.currentUserId);
         const isOwnProfile = targetUid === core.currentUserId;
         const messageButton = $("publicProfileMessageBtn");
+        const followButton = $("publicProfileFollowBtn");
         if (messageButton) messageButton.classList.toggle("hidden", isOwnProfile);
+        if (followButton) {
+          const following = !isOwnProfile && getFollowingOf(core.currentUserId).includes(targetUid);
+          const mutual = following && getFollowingOf(targetUid).includes(core.currentUserId);
+          followButton.classList.toggle("hidden", isOwnProfile);
+          followButton.textContent = following ? (mutual ? "Friends ✓" : "Following") : "Follow";
+          followButton.classList.toggle("is-following", following);
+          followButton.setAttribute("aria-pressed", following ? "true" : "false");
+        }
         const me = core.usersCache.get(targetUid) || {};
         const blockedProfile = !isOwnProfile && isPeerBlocked(targetUid);
         let blockedNotice = page.querySelector("#blockedProfileNotice");
@@ -2933,6 +2945,28 @@
         }
       }, true);
       if ($("closePublicProfileBtn")) $("closePublicProfileBtn").addEventListener("click", () => core.backNav());
+      if ($("publicProfileFollowBtn")) $("publicProfileFollowBtn").addEventListener("click", async (ev) => {
+        const button = ev.currentTarget;
+        const target = core.sanitizeId(activePublicProfileUid);
+        const me = core.sanitizeId(core.currentUserId);
+        if (!target || !me || target === me || button.disabled) return;
+        button.disabled = true;
+        try {
+          const list = getFollowingOf(me);
+          const alreadyFollowing = list.includes(target);
+          const next = alreadyFollowing ? list.filter(id => id !== target) : [...list, target];
+          if (!alreadyFollowing) addPeerToChatList(target);
+          if (db) await db.collection("users").doc(me).set({ following: Array.from(new Set(next)) }, { merge: true });
+          saveMyFollowingLocal(next);
+          renderPublicProfilePage();
+          renderSettingsCounts();
+          const mutual = !alreadyFollowing && getFollowingOf(target).includes(me);
+          core.showToast(alreadyFollowing ? ("Unfollowed @" + target) : (mutual ? "Friends ✓" : ("Following @" + target)));
+        } catch (error) {
+          console.error("Public profile follow failed:", error);
+          core.showToast("Could not update Follow. Please try again.");
+        } finally { button.disabled = false; }
+      });
       if ($("publicProfileMessageBtn")) $("publicProfileMessageBtn").addEventListener("click", () => {
         const target = core.sanitizeId(activePublicProfileUid);
         if (!target || target === core.currentUserId) return;
