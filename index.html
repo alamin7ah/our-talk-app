@@ -5155,7 +5155,7 @@
           localStorage.setItem(`duotalk_bright_${core.activePeerId}`, String(draftBrightness));
           applyWallpaperAndBrightness(core.activePeerId);
           $("wallpaperStudioPage").classList.add("hidden");
-          window.DuoSaveFeedback(button,"Saved ✓");
+          window.DuoSaveFeedback($("saveWallpaperStudioBtn"),"Saved ✓");
         });
       }
 
