@@ -89,6 +89,20 @@ service cloud.firestore {
       match /private/push {
         allow read, write: if hasDuoIdentity() && myUserId() == userId;
       }
+      match /myStories/{storyId} {
+        allow read: if hasDuoIdentity() && myUserId() == userId;
+        allow create, update: if hasDuoIdentity() && myUserId() == userId &&
+          request.resource.data.image is string &&
+          request.resource.data.image.size() <= 900000;
+        allow delete: if hasDuoIdentity() && myUserId() == userId;
+      }
+      match /storyArchive/{storyId} {
+        allow read: if hasDuoIdentity() && myUserId() == userId;
+        allow create, update: if hasDuoIdentity() && myUserId() == userId &&
+          request.resource.data.image is string &&
+          request.resource.data.image.size() <= 900000;
+        allow delete: if hasDuoIdentity() && myUserId() == userId;
+      }
     }
 
     match /messages/{messageId} {
