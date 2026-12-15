@@ -87,12 +87,23 @@ public class MainActivity extends BridgeActivity {
     // Route Android system Back (button and gesture) through the web app's page stack.
     // The app exits only when the web layer explicitly requests it after the Home double-Back.
     private void dispatchSystemBackToWebApp() {
-        if (this.bridge == null || this.bridge.getWebView() == null) return;
+        dispatchSystemBackToWebApp(0);
+    }
+
+    private void dispatchSystemBackToWebApp(final int attempt) {
+        if (this.bridge == null || this.bridge.getWebView() == null) {
+            if (attempt < 20) {
+                ringbackHandler.postDelayed(() -> dispatchSystemBackToWebApp(attempt + 1), 100);
+            }
+            return;
+        }
         this.bridge.getWebView().evaluateJavascript(
                 "(function(){if(typeof window.DuoHandleNativeBack!=='function')return 'pending';try{return window.DuoHandleNativeBack()?'handled':'exit';}catch(e){return 'pending';}})()",
                 value -> {
-                    if ("\"exit\"".equals(value)) {
+                    if ("\\\"exit\\\"".equals(value)) {
                         runOnUiThread(this::finish);
+                    } else if ((value == null || value.contains("pending")) && attempt < 20) {
+                        ringbackHandler.postDelayed(() -> dispatchSystemBackToWebApp(attempt + 1), 100);
                     }
                 }
         );
