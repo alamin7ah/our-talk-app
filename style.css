@@ -2275,3 +2275,25 @@ body.dark-mode #viewHome .home-section-label{color:#b9d8ff!important}
   box-sizing:border-box;
   margin:0!important;
 }
+
+
+/* Tighten the two unwanted vertical gaps on Messages */
+#viewHome .messages-title-row{
+  margin-bottom:0!important;
+  padding-bottom:5px!important;
+}
+#viewHome .home-section-label.story-section-label{
+  margin-top:4px!important;
+  margin-bottom:4px!important;
+}
+#viewHome .story-card{
+  margin-top:0!important;
+  margin-bottom:3px!important;
+  padding-top:6px!important;
+  padding-bottom:6px!important;
+  min-height:0!important;
+}
+#viewHome .home-section-label.chat-section-label{
+  margin-top:2px!important;
+  margin-bottom:4px!important;
+}
