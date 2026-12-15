@@ -3391,6 +3391,22 @@
         const ids = Array.from(new Set(core.chatListIds.map(core.sanitizeId))).filter(
           (id) => id && id !== core.currentUserId
         );
+        // Sort by the newest message activity first; preserve saved order when timestamps are unavailable.
+        const savedOrder = new Map(ids.map((id, index) => [id, index]));
+        const getLatestChatActivity = (peerId) => {
+          const roomKey = core.getRoomKey(core.currentUserId, peerId);
+          const messages = (core.messagesCache.get(roomKey) || []).filter(
+            (message) => !(message.deletedFor && message.deletedFor.includes(core.currentUserId))
+          );
+          return messages.reduce((latest, message) => {
+            const stamp = Number(message.createdAt || message.timestamp || message.sentAt || 0);
+            return Number.isFinite(stamp) ? Math.max(latest, stamp) : latest;
+          }, 0);
+        };
+        ids.sort((a, b) => {
+          const activityDiff = getLatestChatActivity(b) - getLatestChatActivity(a);
+          return activityDiff || savedOrder.get(a) - savedOrder.get(b);
+        });
         if (listEl) {
           listEl.innerHTML = "";
           ids.forEach((uid) => {
