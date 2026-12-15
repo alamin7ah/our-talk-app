@@ -4916,7 +4916,7 @@
           row.querySelector("button").addEventListener("click", async () => {
             const action = prompt("Type 1 to view profile" + (isAdmin && uid !== core.currentUserId ? " or 2 to remove member" : ""));
             if (action === "1") { $("groupMembersScreen").classList.add("hidden"); openPublicProfile(uid); }
-            else if (action === "2" && isAdmin && uid !== core.currentUserId && confirm("Remove this member from group?")) {
+            else if (action === "2" && isAdmin && uid !== core.currentUserId && (await window.duoConfirm("Remove this member from group?"))) {
               const next = (activeGroupData.memberIds || []).filter(x => x !== uid);
               await db.collection("groups").doc(activeGroupId).update({ memberIds: next, updatedAt: Date.now() });
               activeGroupData.memberIds = next; openGroupMembers(); core.showToast("Member removed");
@@ -6552,9 +6552,9 @@
     }
     async function userAction(action){
       if(!selectedAdminUser)return;const id=selectedAdminUser.userId;
-      if(action==="delete"&&!confirm("Permanently delete the Duo Talk profile for @"+id+"? The profile will be removed and this account will no longer be able to log in. Existing message history and Firebase Auth record are retained."))return;
-      if(action==="block"&&!confirm("Block @"+id+" and immediately sign this account out of Duo Talk?"))return;
-      if(action==="unblock"&&!confirm("Unblock @"+id+" and allow access to Duo Talk again?"))return;
+      if(action==="delete"&&!(await window.duoConfirm("Permanently delete the Duo Talk profile for @"+id+"? The profile will be removed and this account will no longer be able to log in. Existing message history and Firebase Auth record are retained.")))return;
+      if(action==="block"&&!(await window.duoConfirm("Block @"+id+" and immediately sign this account out of Duo Talk?")))return;
+      if(action==="unblock"&&!(await window.duoConfirm("Unblock @"+id+" and allow access to Duo Talk again?")))return;
       try{
         const now=Date.now(),patch={adminBlocked:action==="block",adminDeleted:action==="delete",moderationUpdatedAt:now,moderationUpdatedBy:"alamin_7ah"};
         await db.collection("adminUserControls").doc(id).set(patch,{merge:true});
@@ -6615,7 +6615,7 @@
   const uid = () => window.DuoCore && window.DuoCore.currentUserId || "";
   const core = () => window.DuoCore;
   const db = () => window.firebase && firebase.firestore && firebase.firestore();
-  let longPressTimer=null, longPressTriggered=false, selectedPeer="";
+  let longPressTimer=null, longPressTriggered=false, selectedPeer="", currentPage="settings";
   const clean = id => core().sanitizeId(id);
   const peerName = id => (core().usersCache.get(id)||{}).name || (core().usersCache.get(id)||{}).displayName || id;
   const peerAvatar = id => typeof window.DuoRenderAvatar==="function" ? window.DuoRenderAvatar(id) : "";
@@ -6636,12 +6636,12 @@
     const wrap=document.createElement("section");wrap.id="chatListToolsOverlay";wrap.className="clt-overlay hidden";
     wrap.innerHTML='<div class="clt-page"><header class="clt-head"><button type="button" id="cltBack" aria-label="Back">‹</button><strong id="cltTitle">Chat List Settings</strong><button type="button" id="cltClose" aria-label="Close">×</button></header><div id="cltContent" class="clt-content"></div></div>';
     document.body.appendChild(wrap);
-    $("cltBack").onclick=()=>showPage("settings");
+    $("cltBack").onclick=()=>{if(currentPage!=="settings")showPage("settings");else closeOverlay()};
     $("cltClose").onclick=closeOverlay;
     wrap.addEventListener("click",e=>{if(e.target===wrap)closeOverlay()});
   }
   function showPage(page){
-    ensureOverlay();const wrap=$("chatListToolsOverlay"),title=$("cltTitle"),box=$("cltContent");
+    ensureOverlay();currentPage=page;const wrap=$("chatListToolsOverlay"),title=$("cltTitle"),box=$("cltContent");
     wrap.classList.remove("hidden");wrap.classList.add("clt-fullscreen");box.innerHTML="";
     const row=(icon,name,sub,action)=>{const b=document.createElement("button");b.className="clt-row";const ico=document.createElement("span");ico.className="clt-icon";ico.textContent=icon;const copy=document.createElement("span");const strong=document.createElement("b");strong.textContent=name;const small=document.createElement("small");small.textContent=sub;copy.append(strong,small);const arrow=document.createElement("i");arrow.textContent="›";b.append(ico,copy,arrow);b.onclick=action;box.appendChild(b)};
     const head=(txt)=>{const h=document.createElement("h3");h.className="clt-section";h.textContent=txt;box.appendChild(h)};
