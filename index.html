@@ -3438,8 +3438,18 @@
         add("View Story",()=>openStoryViewer(myStatusData));
         add("Archive Story",async()=>{await archiveCurrentStory(myStatusData,"manual");core.showToast("Story archived")});
         add("Delete Story",async()=>{if(await window.duoConfirm("Delete your current story?")){await deleteActiveStory();core.showToast("Story deleted")}});
-        add("View Story Archive",()=>{if(!archivedStoryData.length){core.showToast("No archived stories");return}openStoryViewer({...archivedStoryData[0],timeLabel:"Archived"})});
+        add("View Story Archive",()=>showStoryArchive());
+
         const cancel=document.createElement("button");cancel.className="story-action-cancel";cancel.textContent="Cancel";cancel.onclick=()=>wrap.remove();card.appendChild(cancel);
+        wrap.appendChild(card);wrap.onclick=e=>{if(e.target===wrap)wrap.remove()};document.body.appendChild(wrap);
+      }
+      function showStoryArchive(){
+        if(!archivedStoryData.length){core.showToast("No archived stories");return}
+        const wrap=document.createElement("div");wrap.className="story-action-backdrop";
+        const card=document.createElement("div");card.className="story-action-card";
+        const title=document.createElement("strong");title.textContent="Story Archive ("+archivedStoryData.length+")";card.appendChild(title);
+        archivedStoryData.forEach((story,index)=>{const b=document.createElement("button");const date=new Date(Number(story.archivedAt||story.createdAt||Date.now()));b.textContent=(story.caption||"Story "+(index+1)).slice(0,48)+" · "+date.toLocaleDateString();b.onclick=()=>{wrap.remove();openStoryViewer({...story,timeLabel:"Archived"})};card.appendChild(b)});
+        const cancel=document.createElement("button");cancel.className="story-action-cancel";cancel.textContent="Close";cancel.onclick=()=>wrap.remove();card.appendChild(cancel);
         wrap.appendChild(card);wrap.onclick=e=>{if(e.target===wrap)wrap.remove()};document.body.appendChild(wrap);
       }
       document.addEventListener("visibilitychange",()=>{if(!document.hidden){syncStoryCloud();expireMyStatusIfNeeded()}});
