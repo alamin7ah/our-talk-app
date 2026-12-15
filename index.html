@@ -6817,19 +6817,31 @@
   function isPeerMuted(id){return readArray("mutedUsers").includes(id)}
   function bindLongPress(){
     const list=$("homeChatsList");if(!list||list.dataset.cltBound)return;list.dataset.cltBound="1";
+    let pressX=0,pressY=0,pressPointer=null;
+    const cancelPress=()=>{clearTimeout(longPressTimer);pressPointer=null;};
     list.addEventListener("pointerdown",e=>{
       const card=e.target.closest(".chat-thread-card");if(!card)return;
-      const match=clean(card.dataset.peerId);
-      if(!match)return;
-      longPressTriggered=false;clearTimeout(longPressTimer);
-      longPressTimer=setTimeout(()=>{longPressTriggered=true;showPeerActions(match,archived().includes(match));},650);
+      const match=clean(card.dataset.peerId);if(!match)return;
+      clearTimeout(longPressTimer);longPressTriggered=false;
+      pressX=e.clientX;pressY=e.clientY;pressPointer=e.pointerId;
+      longPressTimer=setTimeout(()=>{
+        longPressTriggered=true;
+        showPeerActions(match,archived().includes(match));
+      },650);
     });
-    ["pointerup","pointerleave","pointercancel"].forEach(ev=>list.addEventListener(ev,()=>clearTimeout(longPressTimer)));
-    list.addEventListener("contextmenu",e=>{const card=e.target.closest(".chat-thread-card");if(!card)return;e.preventDefault();const id=clean(card.dataset.peerId);if(id)showPeerActions(id,archived().includes(id))});
+    document.addEventListener("pointermove",e=>{
+      if(pressPointer===null||e.pointerId!==pressPointer)return;
+      if(Math.hypot(e.clientX-pressX,e.clientY-pressY)>10)cancelPress();
+    },{passive:true});
+    document.addEventListener("pointerup",e=>{if(pressPointer===e.pointerId)cancelPress();},true);
+    document.addEventListener("pointercancel",e=>{if(pressPointer===e.pointerId)cancelPress();},true);
+    list.addEventListener("contextmenu",e=>{
+      const card=e.target.closest(".chat-thread-card");if(!card)return;
+      e.preventDefault();const id=clean(card.dataset.peerId);
+      if(id){longPressTriggered=true;showPeerActions(id,archived().includes(id));}
+    });
     list.addEventListener("click",e=>{
-      const name=e.target.closest(".chat-thread-name");
-      if(name){const card=name.closest(".chat-thread-card"),id=card&&clean(card.dataset.peerId);if(id){e.preventDefault();e.stopImmediatePropagation();showPeerActions(id,archived().includes(id));return;}}
-      if(longPressTriggered){e.preventDefault();e.stopImmediatePropagation();longPressTriggered=false}
+      if(longPressTriggered){e.preventDefault();e.stopImmediatePropagation();longPressTriggered=false;}
     },true);
   }
   document.addEventListener("DOMContentLoaded",()=>{
