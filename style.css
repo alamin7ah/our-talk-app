@@ -2331,3 +2331,48 @@ body.dark-mode #viewHome .home-section-label{color:#b9d8ff!important}
   height:auto!important;
   padding:0!important;
 }
+
+
+/* Final requested Messages hierarchy: title, label, story, label, chats */
+#viewHome .messages-title-row{
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+}
+#viewHome .messages-title-row::before,
+#viewHome .messages-title-row::after{
+  content:none!important;
+  display:none!important;
+}
+#viewHome .home-section-label.story-section-label,
+#viewHome .home-section-label.chat-section-label{
+  display:block!important;
+  width:max-content!important;
+  padding:0!important;
+  margin:0 0 5px!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  line-height:18px!important;
+}
+#viewHome .story-card{
+  box-sizing:border-box!important;
+  width:100%!important;
+  margin:0 0 6px!important;
+  padding:6px 8px!important;
+  border:1.8px solid var(--border-soft)!important;
+  border-radius:22px!important;
+  overflow-x:auto!important;
+  overflow-y:hidden!important;
+  background:var(--surface)!important;
+  box-shadow:0 2px 7px #183b6410!important;
+}
+#viewHome .story-peers-list{
+  min-height:0!important;
+  height:auto!important;
+  padding:0!important;
+}
+#viewHome .home-chats-list{
+  margin-top:0!important;
+}
