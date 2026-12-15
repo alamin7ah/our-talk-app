@@ -2368,3 +2368,22 @@ body.dark-mode .msg-bubble-box.mine{background:#167a43;color:#fff}
 .header-settings-btn{position:relative}
 .header-settings-btn:after{content:"";position:absolute;right:1px;top:2px;width:9px;height:9px;border-radius:50%;background:#ef4444;border:1.5px solid #0b3d2e}
 body.dark-mode .header-settings-btn:after{border-color:#031b14}
+
+
+/* Slightly tighter chat rows: preserve the same white-card visual style */
+.home-chats-list{gap:7px}
+.chat-thread-card{
+  min-height:68px;
+  padding:9px 12px;
+  gap:10px;
+  border-radius:19px;
+}
+.chat-thread-av{width:42px;height:42px;min-width:42px;min-height:42px;font-size:17px}
+.chat-thread-info{gap:1px}
+.chat-thread-info strong{font-size:14.5px;line-height:1.2}
+.chat-thread-info small{font-size:12px;line-height:1.25}
+.thread-status-tag{font-size:10.5px}
+@media(max-width:390px){
+  .chat-thread-card{min-height:66px;padding:8px 11px;gap:9px}
+  .chat-thread-av{width:40px;height:40px;min-width:40px;min-height:40px}
+}
