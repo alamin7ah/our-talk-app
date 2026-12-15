@@ -1,4 +1,4 @@
-/* Duo Talk Version: 1.3.14 */
+/* Duo Talk Version: 1.5.0 */
 :root {
   --bg-top: #f5faff;
   --bg-mid: #eef6ff;
@@ -2457,3 +2457,68 @@ body.dark-mode #viewHome .home-section-label{color:#b9d8ff!important}
 .public-profile-counts{transform:translateX(5px)}
 .public-profile-follow-btn{transform:translateY(-5px)}
 .public-profile-action-row .profile-message-card{transform:translateY(-4.5px)}
+
+
+/* v1.5.0 startup screen: keep the existing status-bar and app layout untouched. */
+.startup-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 20000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 55%, var(--bg-bot) 100%);
+}
+.startup-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transform: translateY(-4px);
+}
+.startup-brand > img {
+  width: 88px;
+  height: 84px;
+  object-fit: contain;
+  display: block;
+}
+.startup-brand-title {
+  margin-top: 2px;
+  color: var(--text-main);
+  font-size: 33px;
+  line-height: 1.08;
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: -0.4px;
+  transform: skewX(-6deg);
+}
+.startup-brand-title strong {
+  color: #0a74ff;
+  font-weight: 800;
+}
+.startup-loader {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  margin-top: 19px;
+}
+.startup-loader i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: #0b74ff;
+  transform: rotate(var(--dot-angle)) translateY(-16px);
+  animation: duo-startup-dot 900ms ease-in-out infinite;
+  animation-delay: var(--dot-delay);
+}
+@keyframes duo-startup-dot {
+  0%, 100% { opacity: 0.32; scale: 0.78; }
+  50% { opacity: 1; scale: 1.12; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .startup-loader i { animation-duration: 1800ms; }
+}
