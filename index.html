@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0b3d2e" id="metaThemeColor" />
-  <meta name="app-version" content="1.4.6" />
+  <meta name="app-version" content="1.4.9" />
   <title>Duo Talk</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -379,7 +379,7 @@
           <span class="smenu-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 11v5m0-8h.01"/></svg></span>
           <div class="smenu-texts">
             <strong>About Duo Talk</strong>
-            <small>Version 1.4.6 • Chat, Voice &amp; Video Call</small>
+            <small>Version 1.4.9 • Chat, Voice &amp; Video Call</small>
           </div>
           <span class="cs-chevron">›</span>
         </button>
@@ -806,7 +806,7 @@
     </div>
 
     <div class="wp-controls-panel">
-      <div class="wp-section-title">15 Chat Wallpapers</div>
+      <div class="wp-section-title">25 Chat Wallpapers</div>
       <div class="wp-15-grid" id="wp15ChoicesGrid"></div>
 
       <div class="wp-brightness-box">
@@ -2177,7 +2177,17 @@
         { id: "wp12", name: "Sunset Coral", css: "linear-gradient(160deg, #fed7aa 0%, #fb7185 55%, #9f1239 100%)" },
         { id: "wp13", name: "Royal Indigo", css: "linear-gradient(165deg, #312e81 0%, #1e1b4b 55%, #090d1a 100%)" },
         { id: "wp14", name: "Aqua Frost", css: "linear-gradient(180deg, #e0f2fe 0%, #7dd3fc 55%, #0284c7 100%)" },
-        { id: "wp15", name: "Obsidian Glow", css: "radial-gradient(circle at 50% 25%, rgba(56,189,248,0.22), transparent 55%), linear-gradient(180deg, #111827 0%, #060913 100%)" }
+        { id: "wp15", name: "Obsidian Glow", css: "radial-gradient(circle at 50% 25%, rgba(56,189,248,0.22), transparent 55%), linear-gradient(180deg, #111827 0%, #060913 100%)" },
+        { id: "wp16", name: "Aurora Night", css: "radial-gradient(ellipse at 15% 20%,rgba(34,211,238,.65),transparent 42%),radial-gradient(ellipse at 85% 55%,rgba(168,85,247,.55),transparent 45%),linear-gradient(160deg,#07152d,#10152f 55%,#050816)" },
+        { id: "wp17", name: "Rose Quartz", css: "radial-gradient(circle at 20% 20%,#fff1f2 0,transparent 38%),linear-gradient(145deg,#fecdd3 0%,#f9a8d4 48%,#c084fc 100%)" },
+        { id: "wp18", name: "Midnight Violet", css: "radial-gradient(ellipse at 70% 15%,rgba(192,132,252,.5),transparent 45%),linear-gradient(160deg,#2e1065,#17113b 55%,#09091b)" },
+        { id: "wp19", name: "Marble Ice", css: "radial-gradient(ellipse at 20% 25%,rgba(255,255,255,.95),transparent 35%),radial-gradient(ellipse at 85% 75%,rgba(125,211,252,.7),transparent 45%),linear-gradient(135deg,#e0f2fe,#bfdbfe,#e2e8f0)" },
+        { id: "wp20", name: "Desert Dunes", css: "radial-gradient(ellipse at 80% 15%,#fde68a 0,transparent 35%),linear-gradient(165deg,#fef3c7 0%,#f59e0b 48%,#9a3412 100%)" },
+        { id: "wp21", name: "Sakura Dream", css: "radial-gradient(circle at 18% 18%,rgba(255,255,255,.8),transparent 25%),radial-gradient(circle at 80% 70%,rgba(251,113,133,.45),transparent 35%),linear-gradient(150deg,#fff1f2,#fbcfe8 55%,#c4b5fd)" },
+        { id: "wp22", name: "Emerald Glass", css: "radial-gradient(ellipse at 75% 18%,rgba(110,231,183,.55),transparent 40%),linear-gradient(145deg,#022c22,#065f46 55%,#064e3b)" },
+        { id: "wp23", name: "Graphite Carbon", css: "repeating-linear-gradient(135deg,rgba(255,255,255,.035) 0 2px,transparent 2px 8px),linear-gradient(160deg,#374151,#111827 60%,#030712)" },
+        { id: "wp24", name: "Ocean Glass", css: "radial-gradient(ellipse at 25% 20%,rgba(103,232,249,.65),transparent 40%),radial-gradient(ellipse at 85% 75%,rgba(59,130,246,.55),transparent 45%),linear-gradient(150deg,#082f49,#075985 60%,#0c4a6e)" },
+        { id: "wp25", name: "Lavender Silk", css: "radial-gradient(ellipse at 15% 75%,rgba(255,255,255,.65),transparent 40%),linear-gradient(145deg,#ede9fe,#c4b5fd 50%,#7c3aed)" }
       ];
 
       let draftWallpaperId = "wp01";
