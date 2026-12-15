@@ -2431,3 +2431,10 @@ body.dark-mode #viewHome .home-section-label{color:#b9d8ff!important}
 .public-profile-follow-btn.is-following{background:var(--surface-soft);border-color:var(--border-soft);color:var(--text-main);box-shadow:none}
 .public-profile-follow-btn:disabled{opacity:.65;cursor:wait}
 @media(max-width:360px){.public-profile-action-row{gap:7px;padding-inline:12px}.public-profile-follow-btn{min-width:96px;padding-inline:12px}}
+
+
+/* Fine positioning adjustments requested for v1.4.6 */
+.public-profile-follow-btn{transform:translateY(-4px)}
+.public-profile-action-row .profile-message-card{transform:translateY(-2.5px)}
+#viewHome .messages-title-row .home-page-title{transform:translateY(-1px)}
+#viewHome .home-chats-list{gap:4px!important}
