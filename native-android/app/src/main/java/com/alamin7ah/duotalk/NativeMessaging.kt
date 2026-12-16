@@ -922,7 +922,7 @@ private fun NativeCalls(myId: String, onOpen: (NativeThread) -> Unit, onCall: (N
                 val peer = if (doc.getString("callerId") == myId) doc.getString("receiverId") else doc.getString("callerId")
                 if (peer.isNullOrBlank()) null else {
                     val p = db.collection("users").document(peer).get().await()
-                    NativeThread(peer, p.getString("name") ?: peer, doc.getString("logText") ?: doc.getString("mode") ?: "Call", doc.getLong("createdAt") ?: 0L)
+                    NativeThread(peer, p.getString("name") ?: peer, doc.getString("logText") ?: doc.getString("mode") ?: "Call", doc.getLong("createdAt") ?: 0L, photoUrl = p.getString("photoURL") ?: "", online = p.getBoolean("online") == true)
                 }
             }
         } catch (_: Exception) { calls = emptyList() }
@@ -936,9 +936,7 @@ private fun NativeCalls(myId: String, onOpen: (NativeThread) -> Unit, onCall: (N
         else LazyColumn {
             items(calls) { call ->
                 Row(Modifier.fillMaxWidth().clickable { onOpen(call) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(44.dp).background(Color(0xFFE7F0FF), CircleShape), contentAlignment = Alignment.Center) {
-                        Text(call.name.take(1).uppercase(), color = Color(0xFF1877F2), fontWeight = FontWeight.Bold)
-                    }
+                    NativeAvatar(call.name, call.photoUrl, 44.dp, online = call.online)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(call.name, fontWeight = FontWeight.SemiBold)
