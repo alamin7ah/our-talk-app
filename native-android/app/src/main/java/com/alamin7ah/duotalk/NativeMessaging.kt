@@ -138,7 +138,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, onTheme
                 }
             }
             1 -> EmptyNative("Calls", "Native audio and video calling is being migrated.")
-            2 -> EmptyNative("Discover", "People discovery is being migrated.")
+            2 -> NativeDiscover(userId) { active = it }
             else -> Column(Modifier.fillMaxSize().padding(pad).padding(20.dp)) {
                 Text(name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text("@" + userId, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -240,5 +240,50 @@ private fun EmptyNative(title: String, subtitle: String) {
             Spacer(Modifier.height(6.dp))
             Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+
+@Composable
+private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
+    val db = remember { FirebaseFirestore.getInstance() }
+    val scope = rememberCoroutineScope()
+    var query by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf<NativeThread?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("Search for a Duo Talk username.") }
+    Column(Modifier.fillMaxSize().padding(18.dp)) {
+        Text("Find people", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(query, { query = it; result = null }, Modifier.fillMaxWidth(), label = { Text("Username") }, singleLine = true)
+        Spacer(Modifier.height(8.dp))
+        Button(enabled = query.trim().length >= 3 && !busy, onClick = {
+            busy = true
+            message = ""
+            scope.launch {
+                try {
+                    val id = query.trim().removePrefix("@")
+                    val doc = db.collection("users").document(id).get().await()
+                    result = if (doc.exists() && id != myId) NativeThread(id, doc.getString("name") ?: id, "Start a conversation", 0L) else null
+                    if (result == null) message = "No user found with that username."
+                } catch (e: Exception) { message = e.localizedMessage ?: "Search failed." }
+                finally { busy = false }
+            }
+        }) { if (busy) CircularProgressIndicator(Modifier.size(18.dp)) else Text("Search") }
+        Spacer(Modifier.height(14.dp))
+        if (result != null) {
+            val person = result!!
+            Row(Modifier.fillMaxWidth().clickable { onOpen(person) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(48.dp).background(Color(0xFFE7F0FF), CircleShape), contentAlignment = Alignment.Center) {
+                    Text(person.name.take(1).uppercase(), color = Color(0xFF1877F2), fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(person.name, fontWeight = FontWeight.SemiBold)
+                    Text("@" + person.id, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TextButton(onClick = { onOpen(person) }) { Text("Message") }
+            }
+        } else Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
