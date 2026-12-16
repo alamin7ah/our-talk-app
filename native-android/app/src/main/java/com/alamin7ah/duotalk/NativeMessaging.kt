@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.alamin7ah.duotalk
 
 import androidx.compose.foundation.background
