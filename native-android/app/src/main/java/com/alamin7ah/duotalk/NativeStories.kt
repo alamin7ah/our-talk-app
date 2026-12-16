@@ -49,12 +49,11 @@ internal fun NativeStories(userId: String) {
             val image = mine.getString("image").orEmpty()
             val created = mine.getLong("createdAt") ?: 0L
             if (image.isNotBlank() && System.currentTimeMillis() - created < 86400000L) {
-                result.add(NativeStory(userId, "Your story", image, mine.getString("text").orEmpty(), true))
+                result.add(NativeStory(userId, "Your story", image, mine.getString("caption").orEmpty(), true))
             }
         }
         val ids = linkedSetOf<String>()
-        (me.get("friends") as? List<*>)?.filterIsInstance<String>()?.let { ids.addAll(it) }
-        (me.get("following") as? List<*>)?.filterIsInstance<String>()?.let { ids.addAll(it) }
+        (me.get("chatList") as? List<*>)?.filterIsInstance<String>()?.let { ids.addAll(it) }
         for (id in ids.filter { it != userId }.take(60)) {
             runCatching {
                 val story = db.collection("users").document(id).collection("myStories").document("active").get().await()
@@ -63,7 +62,7 @@ internal fun NativeStories(userId: String) {
                     val created = story.getLong("createdAt") ?: 0L
                     if (image.isNotBlank() && System.currentTimeMillis() - created < 86400000L) {
                         val profile = db.collection("users").document(id).get().await()
-                        result.add(NativeStory(id, profile.getString("name") ?: id, image, story.getString("text").orEmpty(), false))
+                        result.add(NativeStory(id, profile.getString("name") ?: id, image, story.getString("caption").orEmpty(), false))
                     }
                 }
             }
@@ -97,7 +96,7 @@ internal fun NativeStories(userId: String) {
                 val dataUrl = "data:image/jpeg;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
                 val now = System.currentTimeMillis()
                 db.collection("users").document(userId).collection("myStories").document("active").set(
-                    mapOf("storyId" to "story_" + now, "image" to dataUrl, "text" to "", "createdAt" to now)
+                    mapOf("storyId" to "story_" + now, "image" to dataUrl, "caption" to "", "name" to (db.collection("users").document(userId).get().await().getString("name") ?: userId), "createdAt" to now, "timeLabel" to "Just now")
                 ).await()
                 refresh()
                 status = "Story added"
