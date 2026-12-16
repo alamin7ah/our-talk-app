@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.*
@@ -311,7 +312,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
         return
     }
     if (active != null) {
-        NativeThreadScreen(userId, name, active!!, { active = null })
+        NativeThreadScreen(userId, name, active!!, onBack = { active = null }, onCall = { video -> callingPeer = active; callingVideo = video })
         return
     }
     val labels = listOf("Chats", "Groups", "Calls", "Discover", "Profile")
@@ -509,7 +510,7 @@ private suspend fun validateNativeChatAccess(db: FirebaseFirestore, userId: Stri
 }
 
 @Composable
-private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThread, onBack: () -> Unit) {
+private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThread, onBack: () -> Unit, onCall: (Boolean) -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -653,6 +654,10 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
             NativeAvatar(peer.name, peer.photoUrl, 38.dp, online = peer.online)
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) { Text(peer.name, fontWeight = FontWeight.Bold); Text(if (peer.groupId != null) "Group conversation" else if (peer.online) "Online" else "@" + peer.id, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (peer.groupId == null) {
+                IconButton(onClick = { onCall(false) }) { Icon(Icons.Default.Call, "Audio call") }
+                IconButton(onClick = { onCall(true) }) { Icon(Icons.Default.Videocam, "Video call") }
+            }
             if (peer.groupId != null) IconButton(onClick = {
                 scope.launch {
                     runCatching {
@@ -909,6 +914,7 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
     var blocked by remember { mutableStateOf<Set<String>>(emptySet()) }
     var loading by remember { mutableStateOf(true) }
     var message by remember { mutableStateOf("") }
+    var selectedProfile by remember { mutableStateOf<NativeThread?>(null) }
 
     LaunchedEffect(myId) {
         runCatching {
@@ -955,10 +961,10 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
         else LazyColumn {
             items(people.filter { it.name.contains(query, true) || it.id.contains(query, true) }, key = { it.id }) { person ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                    NativeAvatar(person.name, person.photoUrl, 44.dp, online = person.online)
+                    NativeAvatar(person.name, person.photoUrl, 44.dp, modifier = Modifier.clickable { selectedProfile = person }, online = person.online)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(person.name, fontWeight = FontWeight.SemiBold)
+                        Text(person.name, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { selectedProfile = person })
                         Text("@" + person.id, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                         if (person.preview.isNotBlank()) Text(person.preview, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, maxLines = 1)
                         if (person.followersCountVisible) Text(person.followersCount.toString() + " followers", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
@@ -979,6 +985,24 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
             }
         }
         if (message.isNotBlank() && people.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+    }
+    if (selectedProfile != null) {
+        val person = selectedProfile!!
+        AlertDialog(
+            onDismissRequest = { selectedProfile = null },
+            title = { Text(person.name) },
+            text = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    NativeAvatar(person.name, person.photoUrl, 76.dp, online = person.online)
+                    Text("@" + person.id, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (person.preview.isNotBlank()) Text(person.preview, Modifier.padding(top = 8.dp))
+                    if (person.followersCountVisible) Text(person.followersCount.toString() + " followers", Modifier.padding(top = 8.dp))
+                    Text(if (person.online) "Online" else "Offline", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                }
+            },
+            confirmButton = { TextButton(onClick = { selectedProfile = null; onOpen(person) }) { Text("Message") } },
+            dismissButton = { TextButton(onClick = { selectedProfile = null }) { Text("Close") } }
+        )
     }
 }
 
@@ -1044,6 +1068,7 @@ private fun NativeProfile(userId: String, fallbackName: String, onLogout: () -> 
     var status by remember { mutableStateOf("") }
     var followersCount by remember { mutableIntStateOf(0) }
     var followingCount by remember { mutableIntStateOf(0) }
+    var friendsCount by remember { mutableIntStateOf(0) }
     var friendsPrivate by remember { mutableStateOf(false) }
     var followingPrivate by remember { mutableStateOf(false) }
     var followersCountVisible by remember { mutableStateOf(true) }
@@ -1092,7 +1117,9 @@ private fun NativeProfile(userId: String, fallbackName: String, onLogout: () -> 
             followingPrivate = p.getBoolean("followingListPrivate") ?: false
             followersCountVisible = p.getBoolean("followersCountVisible") ?: true
             followingCountVisible = p.getBoolean("followingCountVisible") ?: true
-            val realFollowers = db.collection("users").whereArrayContains("following", userId).get().await().size()
+            val followersSnapshot = db.collection("users").whereArrayContains("following", userId).get().await()
+            val realFollowers = followersSnapshot.size()
+            friendsCount = followersSnapshot.documents.count { doc -> (doc.getString("userId") ?: doc.id) in followingList }
             var offset = 0L
             runCatching {
                 val controls = db.collection("adminUserControls").document(userId).get().await()
@@ -1137,6 +1164,7 @@ private fun NativeProfile(userId: String, fallbackName: String, onLogout: () -> 
         Text("@" + userId, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             Text("Followers: " + if (followersCountVisible) followersCount.toString() else "Private", fontWeight = FontWeight.SemiBold)
+            Text("Friends: " + friendsCount, fontWeight = FontWeight.SemiBold)
             Text("Following: " + if (followingCountVisible) followingCount.toString() else "Private", fontWeight = FontWeight.SemiBold)
         }
         TextButton(onClick = { showSettings = true }) { Text("Settings & privacy") }
