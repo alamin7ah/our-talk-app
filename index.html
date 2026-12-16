@@ -1675,7 +1675,7 @@
           };
         } else if (mode === "delete") {
           const current = auth && auth.currentUser;
-          const userId = core && core.currentUserId;
+          const userId = window.DuoCore && window.DuoCore.currentUserId;
           dialog.innerHTML = '<div class="duo-action-card" role="dialog" aria-modal="true"><div class="duo-action-icon" style="color:#dc2626;"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 5v5m4-5v5"/></svg></div><h3>Delete Account?</h3><p>This will permanently delete your Duo Talk profile and login account. You will be signed out and cannot recover this account. Messages already delivered to other users may remain in their chats.</p><div class="duo-action-buttons"><button type="button" class="duo-action-no">Cancel</button><button type="button" class="duo-action-yes" style="background:#dc2626;">Delete Account</button></div><small class="duo-delete-error" style="display:block;color:#dc2626;margin-top:10px;"></small></div>';
           dialog.querySelector(".duo-action-no").onclick = () => dialog.remove();
           dialog.querySelector(".duo-action-yes").onclick = async () => {
