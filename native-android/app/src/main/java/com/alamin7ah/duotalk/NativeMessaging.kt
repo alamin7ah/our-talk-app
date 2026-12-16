@@ -224,6 +224,11 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
     val db = remember { FirebaseFirestore.getInstance() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val room = remember(userId, peer.id, peer.groupId) { peer.groupId?.let { "group_" + it } ?: listOf(userId, peer.id).sorted().joinToString("__") }
+    var messages by remember { mutableStateOf<List<NativeLine>>(emptyList()) }
+    var draft by remember { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) scope.launch {
             sending = true
@@ -258,11 +263,7 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
             finally { sending = false }
         }
     }
-    val room = remember(userId, peer.id, peer.groupId) { peer.groupId?.let { "group_" + it } ?: listOf(userId, peer.id).sorted().joinToString("__") }
-    var messages by remember { mutableStateOf<List<NativeLine>>(emptyList()) }
-    var draft by remember { mutableStateOf("") }
-    var sending by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf("") }
+
 
     DisposableEffect(room) {
         val registration: ListenerRegistration = db.collection("messages").whereEqualTo("roomKey", room)
