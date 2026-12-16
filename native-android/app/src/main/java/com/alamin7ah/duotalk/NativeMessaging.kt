@@ -58,6 +58,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
     var tab by remember { mutableIntStateOf(if (openCalls) 1 else 0) }
     var threads by remember { mutableStateOf<List<NativeThread>>(emptyList()) }
     var active by remember { mutableStateOf<NativeThread?>(null) }
+    var showCreateGroup by remember { mutableStateOf(false) }
     var callingPeer by remember { mutableStateOf<NativeThread?>(null) }
     var callingVideo by remember { mutableStateOf(false) }
     var pendingIncomingId by remember { mutableStateOf<String?>(incomingCallId) }
@@ -257,6 +258,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
         when (tab) {
             0 -> Column(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp)) {
                 NativeStories(userId)
+                TextButton(onClick = { showCreateGroup = true }) { Text("＋ New group") }
                 OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), placeholder = { Text("Search chats") }, singleLine = true)
                 if (loading) Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 else if (threads.isEmpty()) EmptyNative("No chats yet", "Your existing conversations will appear here.")
@@ -281,6 +283,78 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
             else -> NativeProfile(userId, name, onLogout, pad)
         }
     }
+    if (showCreateGroup) NativeCreateGroupDialog(userId, onDismiss = { showCreateGroup = false }, onCreated = { group ->
+        showCreateGroup = false
+        active = group
+    })
+}
+
+@Composable
+private fun NativeCreateGroupDialog(userId: String, onDismiss: () -> Unit, onCreated: (NativeThread) -> Unit) {
+    val db = remember { FirebaseFirestore.getInstance() }
+    val scope = rememberCoroutineScope()
+    var name by remember { mutableStateOf("") }
+    var people by remember { mutableStateOf<List<NativeThread>>(emptyList()) }
+    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var loading by remember { mutableStateOf(true) }
+    var saving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    LaunchedEffect(userId) {
+        runCatching {
+            val snap = db.collection("users").limit(100).get().await()
+            people = snap.documents.mapNotNull { doc ->
+                val id = doc.getString("userId") ?: doc.id
+                if (id == userId) null else NativeThread(id, doc.getString("name") ?: id, "", 0L)
+            }
+        }.onFailure { error = it.localizedMessage ?: "Could not load contacts" }
+        loading = false
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Create group") },
+        text = {
+            Column {
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Group name") }, singleLine = true)
+                Spacer(Modifier.height(8.dp))
+                Text("Choose members", fontWeight = FontWeight.SemiBold)
+                if (loading) CircularProgressIndicator()
+                else LazyColumn(Modifier.heightIn(max = 260.dp)) {
+                    items(people, key = { it.id }) { person ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = person.id in selected, onCheckedChange = { checked ->
+                                selected = if (checked) selected + person.id else selected - person.id
+                            })
+                            Column {
+                                Text(person.name)
+                                Text("@" + person.id, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !saving && name.trim().isNotEmpty() && selected.isNotEmpty(), onClick = {
+                saving = true
+                scope.launch {
+                    try {
+                        val now = System.currentTimeMillis()
+                        val members = (listOf(userId) + selected).distinct()
+                        val ref = db.collection("groups").add(mapOf(
+                            "name" to name.trim().take(48), "creatorId" to userId,
+                            "adminIds" to listOf(userId), "memberIds" to members,
+                            "createdAt" to now, "updatedAt" to now,
+                            "lastMessage" to "", "lastMessageAt" to now
+                        )).await()
+                        onCreated(NativeThread("group_" + ref.id, name.trim(), "Group created", now, ref.id))
+                    } catch (e: Exception) { error = e.localizedMessage ?: "Could not create group" }
+                    finally { saving = false }
+                }
+            }) { if (saving) CircularProgressIndicator(Modifier.size(18.dp)) else Text("Create") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
 }
 
 @Composable
