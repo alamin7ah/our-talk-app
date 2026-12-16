@@ -1,4 +1,4 @@
-name: Build Duo Talk APK v1.5.8
+name: Build Duo Talk APK v1.5.9
 
 on:
   push:
@@ -44,11 +44,11 @@ jobs:
           if (!scripts.length) throw new Error('No inline scripts found');
           if (!html.includes('function closeTopNav()')) throw new Error('Unified Back manager is missing');
           if (!html.includes('navStack.push({ close: fn')) throw new Error('Navigation entries are not tracked');
-          if (/history\\.back\\(\\); return true;/.test(html)) throw new Error('Legacy history-based in-app Back dispatch remains');
+          if (!/history\\.pushState\\(\\{ duoStack: navStack.length/.test(html)) throw new Error('v1.4.4 history-based navigation is missing');\n          if (!/history\\.back\\(\\); return true;/.test(html)) throw new Error('History-based page Back dispatch is missing');
           if (/startupSplash|finishStartupSplash|startup-splash/.test(html + css)) throw new Error('Custom startup splash has not been fully removed');
           if (!native.includes('public void onBackPressed()')) throw new Error('Native Back dispatcher is missing');
           if (native.includes('OnBackPressedCallback') || native.includes('dispatchNativeBackToWebApp')) throw new Error('New AndroidX Back dispatcher unexpectedly remains');
-          console.log('Validated ' + scripts.length + ' inline scripts, removed custom splash, and restored native Back dispatch.');
+          console.log('Validated ' + scripts.length + ' inline scripts, removed custom splash, and restored v1.4.4 history-based navigation and native Back dispatch.');
           NODE
 
       - name: Prepare web directory and sync Capacitor
@@ -112,7 +112,7 @@ jobs:
           GRADLE_FILE="android/app/build.gradle"
           if [ -f "$GRADLE_FILE" ]; then
             sed -i 's/versionName "[^"]*"/versionName "1.5.8"/' "$GRADLE_FILE"
-            sed -i 's/versionCode [0-9]*/versionCode 62/' "$GRADLE_FILE"
+            sed -i 's/versionCode [0-9]*/versionCode 63/' "$GRADLE_FILE"
           fi
 
           MANIFEST="android/app/src/main/AndroidManifest.xml"
@@ -136,5 +136,5 @@ jobs:
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DuoTalk-Debug-APK-v1.5.8
+          name: DuoTalk-Debug-APK-v1.5.9
           path: android/app/build/outputs/apk/debug/app-debug.apk
