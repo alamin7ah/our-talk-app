@@ -1,4 +1,5 @@
 name: Build Duo Talk APK v1.6.1
+# Release metadata verified for v1.6.1
 
 on:
   push:
