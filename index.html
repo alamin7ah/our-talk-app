@@ -6912,21 +6912,41 @@
   function bindLongPress(){
     const list=$("homeChatsList");if(!list||list.dataset.cltBound)return;list.dataset.cltBound="1";
     let pressX=0,pressY=0,pressPointer=null;
-    const cancelPress=()=>{clearTimeout(longPressTimer);pressPointer=null;};
-    list.addEventListener("pointerdown",e=>{
-      const card=e.target.closest(".chat-thread-card");if(!card)return;
+    const cancelPress=()=>{clearTimeout(longPressTimer);longPressTimer=null;pressPointer=null;};
+    const beginChatHold=(card,x,y)=>{
+      if(!card)return;
       const match=clean(card.dataset.peerId);if(!match)return;
       clearTimeout(longPressTimer);longPressTriggered=false;
-      pressX=e.clientX;pressY=e.clientY;pressPointer=e.pointerId;
+      pressX=x;pressY=y;
       longPressTimer=setTimeout(()=>{
+        longPressTimer=null;
         longPressTriggered=true;
         showPeerActions(match,archived().includes(match));
-      },650);
+      },600);
+    };
+    list.addEventListener("pointerdown",e=>{
+      const card=e.target.closest(".chat-thread-card");if(!card)return;
+      pressPointer=e.pointerId;
+      beginChatHold(card,e.clientX,e.clientY);
     });
     document.addEventListener("pointermove",e=>{
       if(pressPointer===null||e.pointerId!==pressPointer)return;
       if(Math.hypot(e.clientX-pressX,e.clientY-pressY)>10)cancelPress();
     },{passive:true});
+    // Touch fallback for Android WebView devices where pointer events may be cancelled by native scrolling.
+    list.addEventListener("touchstart",e=>{
+      if(e.touches.length!==1)return;
+      const card=e.target.closest(".chat-thread-card");if(!card)return;
+      if(longPressTimer!==null)return;
+      beginChatHold(card,e.touches[0].clientX,e.touches[0].clientY);
+    },{passive:true});
+    document.addEventListener("touchmove",e=>{
+      if(longPressTimer===null||!e.touches||e.touches.length!==1)return;
+      const t=e.touches[0];
+      if(Math.hypot(t.clientX-pressX,t.clientY-pressY)>14)cancelPress();
+    },{passive:true});
+    document.addEventListener("touchend",()=>{if(longPressTimer!==null)cancelPress();},true);
+    document.addEventListener("touchcancel",()=>{if(longPressTimer!==null)cancelPress();},true);
     document.addEventListener("pointerup",e=>{if(pressPointer===e.pointerId)cancelPress();},true);
     document.addEventListener("pointercancel",e=>{if(pressPointer===e.pointerId)cancelPress();},true);
     list.addEventListener("contextmenu",e=>{
