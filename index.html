@@ -6095,7 +6095,18 @@
           panel.dataset.mode = "keypad";
           panel.classList.remove("hidden");
           panel.innerHTML = `<div class="dialpad-grid">${["1","2","3","4","5","6","7","8","9","*","0","#"].map((k) => `<button type="button" class="dial-key-btn">${k}</button>`).join("")}</div>`;
-          panel.querySelectorAll(".dial-key-btn").forEach((kb) => kb.addEventListener("click", () => core.showToast(`Tone: ${kb.textContent}`)));
+          panel.querySelectorAll(".dial-key-btn").forEach((kb) => kb.addEventListener("click", () => {
+            const audioSender = rtcPeerConnection && rtcPeerConnection.getSenders
+              ? rtcPeerConnection.getSenders().find(sender => sender.track && sender.track.kind === "audio")
+              : null;
+            const dtmf = audioSender && audioSender.dtmf;
+            if (dtmf && dtmf.canInsertDTMF) {
+              try { dtmf.insertDTMF(kb.textContent, 180, 70); }
+              catch (error) { console.warn("DTMF tone failed:", error); core.showToast("Keypad tones are unavailable on this call."); }
+            } else {
+              core.showToast("This call connection does not support keypad tones.");
+            }
+          }));
         });
       }
       if ($("callMoreBtn")) {
