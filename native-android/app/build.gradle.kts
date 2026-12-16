@@ -9,11 +9,13 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.alamin7ah.duotalk"
+        // Keep the native migration preview installable beside the existing production app.
+        // The Firebase project and Firestore user data remain unchanged.
+        applicationId = "com.alamin7ah.duotalk.native"
         minSdk = 24
         targetSdk = 35
-        versionCode = 69
-        versionName = "2.0.0-native"
+        versionCode = 70
+        versionName = "2.0.0-native-preview"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
