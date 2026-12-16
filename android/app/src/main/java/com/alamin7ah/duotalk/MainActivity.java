@@ -174,17 +174,18 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // Keep a neutral WebView background to prevent a black flash; no branded splash is shown.
-        getWindow().setBackgroundDrawable(new ColorDrawable(Color.rgb(245, 250, 255)));
+        // Start with a stable light system-bar palette; JavaScript applies the saved theme
+        // as soon as the web app initializes. Avoid transparent bars over an unpainted WebView.
+        getWindow().setBackgroundDrawable(new ColorDrawable(Color.WHITE));
         if (this.bridge != null && this.bridge.getWebView() != null) {
-            this.bridge.getWebView().setBackgroundColor(Color.rgb(245, 250, 255));
+            this.bridge.getWebView().setBackgroundColor(Color.WHITE);
         }
 
         Window window = getWindow();
         WindowCompat.setDecorFitsSystemWindows(window, false);
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-        window.setStatusBarColor(Color.TRANSPARENT);
-        window.setNavigationBarColor(Color.TRANSPARENT);
+        window.setStatusBarColor(Color.WHITE);
+        window.setNavigationBarColor(Color.WHITE);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.setStatusBarContrastEnforced(false);
