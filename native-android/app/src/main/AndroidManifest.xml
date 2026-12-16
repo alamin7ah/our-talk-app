@@ -17,8 +17,8 @@
     <application
         android:allowBackup="true"
         android:label="Duo Talk"
-        android:icon="@android:drawable/sym_action_chat"
-        android:roundIcon="@android:drawable/sym_action_chat"
+        android:icon="@drawable/duotalk_logo"
+        android:roundIcon="@drawable/duotalk_logo"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
