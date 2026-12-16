@@ -6910,52 +6910,56 @@
   }
   function isPeerMuted(id){return readArray("mutedUsers").includes(id)}
   function bindLongPress(){
-    const list=$("homeChatsList");if(!list||list.dataset.cltBound)return;list.dataset.cltBound="1";
-    let pressX=0,pressY=0,pressPointer=null;
-    const cancelPress=()=>{clearTimeout(longPressTimer);longPressTimer=null;pressPointer=null;};
-    const beginChatHold=(card,x,y)=>{
-      if(!card)return;
-      const match=clean(card.dataset.peerId);if(!match)return;
-      clearTimeout(longPressTimer);longPressTriggered=false;
-      pressX=x;pressY=y;
-      longPressTimer=setTimeout(()=>{
-        longPressTimer=null;
-        longPressTriggered=true;
-        showPeerActions(match,archived().includes(match));
-      },600);
+    const list=$("homeChatsList");
+    if(!list||list.dataset.cltBound==="2")return;
+    list.dataset.cltBound="2";
+    let holdTimer=null, holdTarget=null, startX=0, startY=0, fired=false;
+    const clearHold=()=>{
+      if(holdTimer!==null)clearTimeout(holdTimer);
+      holdTimer=null;holdTarget=null;
     };
-    list.addEventListener("pointerdown",e=>{
-      const card=e.target.closest(".chat-thread-card");if(!card)return;
-      pressPointer=e.pointerId;
-      beginChatHold(card,e.clientX,e.clientY);
-    });
-    document.addEventListener("pointermove",e=>{
-      if(pressPointer===null||e.pointerId!==pressPointer)return;
-      if(Math.hypot(e.clientX-pressX,e.clientY-pressY)>10)cancelPress();
-    },{passive:true});
-    // Touch fallback for Android WebView devices where pointer events may be cancelled by native scrolling.
-    list.addEventListener("touchstart",e=>{
-      if(e.touches.length!==1)return;
-      const card=e.target.closest(".chat-thread-card");if(!card)return;
-      if(longPressTimer!==null)return;
-      beginChatHold(card,e.touches[0].clientX,e.touches[0].clientY);
-    },{passive:true});
+    // Capture touch before the chat card's normal click handler. A generous movement
+    // tolerance avoids cancelling long-press because of small finger drift.
+    document.addEventListener("touchstart",e=>{
+      const card=e.target && e.target.closest && e.target.closest("#homeChatsList .chat-thread-card");
+      if(!card||e.touches.length!==1)return;
+      clearHold();fired=false;holdTarget=card;
+      startX=e.touches[0].clientX;startY=e.touches[0].clientY;
+      holdTimer=setTimeout(()=>{
+        if(!holdTarget||!document.documentElement.contains(holdTarget))return;
+        const id=clean(holdTarget.dataset.peerId);
+        if(!id)return;
+        fired=true;longPressTriggered=true;
+        showPeerActions(id,archived().includes(id));
+        holdTimer=null;
+      },520);
+    },true);
     document.addEventListener("touchmove",e=>{
-      if(longPressTimer===null||!e.touches||e.touches.length!==1)return;
+      if(holdTimer===null||e.touches.length!==1)return;
       const t=e.touches[0];
-      if(Math.hypot(t.clientX-pressX,t.clientY-pressY)>14)cancelPress();
-    },{passive:true});
-    document.addEventListener("touchend",()=>{if(longPressTimer!==null)cancelPress();},true);
-    document.addEventListener("touchcancel",()=>{if(longPressTimer!==null)cancelPress();},true);
-    document.addEventListener("pointerup",e=>{if(pressPointer===e.pointerId)cancelPress();},true);
-    document.addEventListener("pointercancel",e=>{if(pressPointer===e.pointerId)cancelPress();},true);
+      if(Math.hypot(t.clientX-startX,t.clientY-startY)>36)clearHold();
+    },{passive:true,capture:true});
+    document.addEventListener("touchend",e=>{
+      if(fired){
+        e.preventDefault();
+        e.stopPropagation();
+        setTimeout(()=>{longPressTriggered=false;},0);
+      }
+      clearHold();
+    },true);
+    document.addEventListener("touchcancel",clearHold,true);
+    // Mouse/trackpad and accessibility fallback.
     list.addEventListener("contextmenu",e=>{
       const card=e.target.closest(".chat-thread-card");if(!card)return;
-      e.preventDefault();const id=clean(card.dataset.peerId);
-      if(id){longPressTriggered=true;showPeerActions(id,archived().includes(id));}
+      e.preventDefault();e.stopPropagation();
+      const id=clean(card.dataset.peerId);
+      if(id){fired=true;longPressTriggered=true;showPeerActions(id,archived().includes(id));}
     });
     list.addEventListener("click",e=>{
-      if(longPressTriggered){e.preventDefault();e.stopImmediatePropagation();longPressTriggered=false;}
+      if(longPressTriggered||fired){
+        e.preventDefault();e.stopImmediatePropagation();
+        longPressTriggered=false;fired=false;
+      }
     },true);
   }
   document.addEventListener("DOMContentLoaded",()=>{
