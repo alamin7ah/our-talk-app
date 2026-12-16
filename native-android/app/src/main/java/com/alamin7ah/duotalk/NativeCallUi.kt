@@ -13,6 +13,8 @@ import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -34,6 +36,8 @@ internal fun NativeCallUi(userId: String, peerId: String, peerName: String, vide
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf("Preparing call…") }
     var muted by remember { mutableStateOf(false) }
+    var speaker by remember { mutableStateOf(video) }
+    var elapsedSeconds by remember { mutableIntStateOf(0) }
     var remoteTrack by remember { mutableStateOf<VideoTrack?>(null) }
     var localTrack by remember { mutableStateOf<VideoTrack?>(null) }
     var remoteView by remember { mutableStateOf<SurfaceViewRenderer?>(null) }
@@ -52,6 +56,7 @@ internal fun NativeCallUi(userId: String, peerId: String, peerName: String, vide
                 runCatching {
                     if (incomingCallId.isNullOrBlank()) engine.startOutgoing(peerId, peerName, video) else engine.acceptIncoming(incomingCallId, video)
                     localTrack = engine.localVideoTrack()
+                    engine.setSpeaker(speaker)
                     ContextCompat.startForegroundService(context, Intent(context, DuoTalkCallForegroundService::class.java).putExtra("video", video))
                 }.onFailure { status = it.localizedMessage ?: "Could not start call" }
             }
@@ -61,6 +66,14 @@ internal fun NativeCallUi(userId: String, peerId: String, peerName: String, vide
     LaunchedEffect(peerId, video, incomingCallId) {
         val requested = if (video) arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA) else arrayOf(Manifest.permission.RECORD_AUDIO)
         permissionLauncher.launch(requested)
+    }
+    LaunchedEffect(status) {
+        if (status == "Connected") {
+            while (true) {
+                delay(1000)
+                elapsedSeconds++
+            }
+        }
     }
     LaunchedEffect(status) {
         if (status == "Ringing…") {
@@ -105,11 +118,14 @@ internal fun NativeCallUi(userId: String, peerId: String, peerName: String, vide
             }
             Spacer(Modifier.weight(1f))
         }
-        Text(status, color = Color.White.copy(alpha = .85f), fontSize = 14.sp)
+        Text(if (status == "Connected") "${elapsedSeconds / 60}:${(elapsedSeconds % 60).toString().padStart(2, '0')}" else status, color = Color.White.copy(alpha = .85f), fontSize = 14.sp)
         Spacer(Modifier.height(28.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
             FilledTonalIconButton(onClick = { muted = !muted; engine.setMuted(muted) }) {
                 Icon(if (muted) Icons.Default.MicOff else Icons.Default.Mic, "Mute")
+            }
+            FilledTonalIconButton(onClick = { speaker = !speaker; engine.setSpeaker(speaker) }) {
+                Icon(if (speaker) Icons.Default.VolumeUp else Icons.Default.VolumeOff, "Speaker")
             }
             if (video) FilledTonalIconButton(onClick = { engine.switchCamera() }) {
                 Icon(Icons.Default.Cameraswitch, "Switch camera")
