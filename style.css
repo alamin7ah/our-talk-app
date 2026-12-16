@@ -2457,3 +2457,5 @@ body.dark-mode #viewHome .home-section-label{color:#b9d8ff!important}
 .public-profile-counts{transform:translateX(5px)}
 .public-profile-follow-btn{transform:translateY(-5px)}
 .public-profile-action-row .profile-message-card{transform:translateY(-4.5px)}
+
+/* v1.6.2 build trigger: native Back fallback with v1.4.4 WebView navigation */
