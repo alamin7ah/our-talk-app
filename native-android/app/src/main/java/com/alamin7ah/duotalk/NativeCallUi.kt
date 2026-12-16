@@ -76,6 +76,7 @@ internal fun NativeCallUi(userId: String, peerId: String, peerName: String, vide
             onEnd()
         }
     }
+    DisposableEffect(remoteView, localView) { onDispose { remoteView?.release(); localView?.release() } }
     DisposableEffect(engine) { onDispose { engine.dispose() } }
     DisposableEffect(remoteTrack, remoteView) {
         if (remoteTrack != null && remoteView != null) remoteTrack?.addSink(remoteView)
