@@ -994,6 +994,36 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
             confirmButton = {
                 Row {
                     TextButton(onClick = { replyingMessage = message; selectedMessage = null }) { Text("Reply") }
+                    TextButton(onClick = {
+                        if (message.text.isNotBlank()) {
+                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Duo Talk message", message.text))
+                            error = "Message copied"
+                        } else error = "This message has no copyable text"
+                        selectedMessage = null
+                    }) { Text("Copy") }
+                    if (message.sender != userId) TextButton(onClick = {
+                        scope.launch {
+                            runCatching {
+                                db.collection("reports").add(mapOf(
+                                    "reporterId" to userId,
+                                    "reportedUserId" to message.sender,
+                                    "roomKey" to room,
+                                    "messageId" to message.id,
+                                    "reason" to "Message reported",
+                                    "recentMessages" to listOf(mapOf(
+                                        "senderId" to message.sender,
+                                        "text" to message.text.ifBlank { message.kind }.take(240),
+                                        "createdAt" to message.time
+                                    )),
+                                    "status" to "pending",
+                                    "createdAt" to System.currentTimeMillis()
+                                )).await()
+                                error = "Message reported"
+                            }.onFailure { error = it.localizedMessage ?: "Could not report message" }
+                        }
+                        selectedMessage = null
+                    }) { Text("Report", color = MaterialTheme.colorScheme.error) }
                     if (message.sender == userId && message.kind == "text" && System.currentTimeMillis() - message.time <= 15 * 60 * 1000L) TextButton(onClick = {
                         draft = message.text
                         editingMessageId = message.id
