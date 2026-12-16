@@ -109,6 +109,8 @@ private data class NativeLine(
 internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomingCallId: String?, openPeerId: String?, openGroupId: String?, redialPeerId: String?, openCalls: Boolean, replyPeerId: String?, replyGroupId: String?, replyText: String?, onIncomingHandled: () -> Unit, onTheme: () -> Unit, onLogout: () -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val chatNamePrefs = remember { context.getSharedPreferences("duotalk_chat_preferences", 0) }
     var tab by remember { mutableIntStateOf(if (openCalls) 2 else 0) }
     var threads by remember { mutableStateOf<List<NativeThread>>(emptyList()) }
     var active by remember { mutableStateOf<NativeThread?>(null) }
@@ -358,7 +360,8 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
                                 NativeAvatar(thread.name, thread.photoUrl, 50.dp, online = thread.online)
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(thread.name, fontWeight = FontWeight.SemiBold)
+                                    val localNickname = if (thread.groupId == null) chatNamePrefs.getString("nickname_${userId}_${thread.id}", "").orEmpty() else ""
+                                    Text(localNickname.ifBlank { thread.name }, fontWeight = FontWeight.SemiBold)
                                     Text(thread.preview, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                                 }
                             }
