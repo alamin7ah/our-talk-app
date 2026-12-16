@@ -2484,7 +2484,7 @@ body.dark-mode #viewHome .home-section-label{color:#b9d8ff!important}
   background: linear-gradient(180deg, rgba(5,13,29,.68), rgba(5,13,29,.78));
 }
 .call-screen.audio-call-mode .call-four-actions { grid-template-columns: repeat(4, minmax(0,1fr)); }
-.call-screen.video-call-mode .call-four-actions { grid-template-columns: repeat(5, minmax(0,1fr)); gap: 4px; }
+.call-screen.video-call-mode .call-four-actions { grid-template-columns: repeat(6, minmax(0,1fr)); gap: 2px; }
 .call-screen.video-call-mode .call-ctrl-circle { width: 48px; height: 48px; }
 .call-screen.video-call-mode .call-ctrl-btn { font-size: 11px; }
 .call-beauty-panel { position:relative; z-index:3; }
