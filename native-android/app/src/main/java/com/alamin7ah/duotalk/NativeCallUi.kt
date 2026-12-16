@@ -43,6 +43,7 @@ internal fun NativeCallUi(userId: String, peerId: String, peerName: String, vide
     var elapsedSeconds by remember { mutableIntStateOf(0) }
     var peerPhoto by remember { mutableStateOf("") }
     var frontCamera by remember { mutableStateOf(true) }
+    var cameraError by remember { mutableStateOf("") }
     var remoteTrack by remember { mutableStateOf<VideoTrack?>(null) }
     var localTrack by remember { mutableStateOf<VideoTrack?>(null) }
     var remoteView by remember { mutableStateOf<SurfaceViewRenderer?>(null) }
@@ -127,6 +128,7 @@ internal fun NativeCallUi(userId: String, peerId: String, peerName: String, vide
             }
         }
         Text(if (status == "Connected") "${elapsedSeconds / 60}:${(elapsedSeconds % 60).toString().padStart(2, '0')}" else status, color = Color.White.copy(alpha = .85f), fontSize = 14.sp)
+        if (cameraError.isNotBlank()) Text("Camera switch failed: " + cameraError, color = Color(0xFFFF8A80), fontSize = 11.sp)
         Spacer(Modifier.height(28.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
             FilledTonalIconButton(onClick = { muted = !muted; engine.setMuted(muted) }) {
@@ -135,7 +137,7 @@ internal fun NativeCallUi(userId: String, peerId: String, peerName: String, vide
             FilledTonalIconButton(onClick = { speaker = !speaker; engine.setSpeaker(speaker) }) {
                 Icon(if (speaker) Icons.Default.VolumeUp else Icons.Default.VolumeOff, "Speaker")
             }
-            if (video) FilledTonalIconButton(onClick = { engine.switchCamera(onFacingChanged = { facing -> scope.launch { frontCamera = facing; localView?.setMirror(facing); status = "Connected" } }, onError = { reason -> status = "Camera switch failed: " + reason }) }) {
+            if (video) FilledTonalIconButton(onClick = { engine.switchCamera(onFacingChanged = { facing -> scope.launch { frontCamera = facing; localView?.setMirror(facing); cameraError = "" } }, onError = { reason -> cameraError = reason }) }) {
                 Icon(Icons.Default.Cameraswitch, "Switch camera")
             }
             FloatingActionButton(onClick = {
