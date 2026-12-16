@@ -433,10 +433,14 @@ private fun NativeCreateGroupDialog(userId: String, onDismiss: () -> Unit, onCre
     var error by remember { mutableStateOf("") }
     LaunchedEffect(userId) {
         runCatching {
+            val me = db.collection("users").document(userId).get().await()
+            val following = (me.get("following") as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet()
             val snap = db.collection("users").get().await()
             people = snap.documents.mapNotNull { doc ->
                 val id = doc.getString("userId") ?: doc.id
-                if (id == userId) null else NativeThread(id, doc.getString("name") ?: id, "", 0L)
+                val followsMe = (doc.get("following") as? List<*>)?.contains(userId) == true
+                if (id == userId || id !in following || !followsMe) null
+                else NativeThread(id, doc.getString("name") ?: id, "", 0L, photoUrl = doc.getString("photoURL") ?: "")
             }
         }.onFailure { error = it.localizedMessage ?: "Could not load contacts" }
         loading = false
