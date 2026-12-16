@@ -29,6 +29,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -1015,7 +1017,7 @@ private fun NativeProfile(userId: String, fallbackName: String, onLogout: () -> 
         }
         loading = false
     }
-    Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
+    Column(Modifier.fillMaxSize().padding(padding).padding(20.dp).verticalScroll(rememberScrollState())) {
         Text("Your profile", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(16.dp))
         val coverBitmap = remember(coverUrl) {
@@ -1075,7 +1077,7 @@ private fun NativeProfile(userId: String, fallbackName: String, onLogout: () -> 
             }) { if (saving) CircularProgressIndicator(Modifier.size(18.dp)) else Text("Save profile") }
             if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(24.dp))
         OutlinedButton(onClick = onLogout) { Text("Sign out") }
     }
     if (showSettings) AlertDialog(
