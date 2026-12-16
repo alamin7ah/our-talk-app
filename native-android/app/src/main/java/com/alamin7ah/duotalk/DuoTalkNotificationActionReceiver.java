@@ -5,6 +5,8 @@ import androidx.core.app.NotificationManagerCompat;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.android.gms.tasks.Tasks;
 import android.net.Uri;
 import android.util.Log;
 import org.json.JSONObject;
@@ -71,15 +73,10 @@ public class DuoTalkNotificationActionReceiver extends BroadcastReceiver {
     }
 
     private void declineCallOnServer(Context context, String callId) throws Exception {
-        String refreshToken = context.getSharedPreferences("duotalk_call_auth", Context.MODE_PRIVATE)
-                .getString("refresh_token", "");
-        if (refreshToken.isEmpty()) throw new IllegalStateException("No stored Firebase refresh token");
-        JSONObject tokenResult = refreshFirebaseIdToken(refreshToken);
-        String idToken = tokenResult.optString("id_token", "");
-        String newRefreshToken = tokenResult.optString("refresh_token", refreshToken);
-        if (idToken.isEmpty()) throw new IllegalStateException("Firebase token refresh returned no ID token");
-        context.getSharedPreferences("duotalk_call_auth", Context.MODE_PRIVATE).edit()
-                .putString("refresh_token", newRefreshToken).apply();
+        com.google.firebase.auth.FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+        if (currentUser == null) throw new IllegalStateException("No active Firebase session");
+        String idToken = Tasks.await(currentUser.getIdToken(false)).getToken();
+        if (idToken == null || idToken.isEmpty()) throw new IllegalStateException("Firebase session token unavailable");
 
         String encodedId = URLEncoder.encode(callId, "UTF-8");
         String firestoreUrl = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID
