@@ -3,6 +3,18 @@
 package com.alamin7ah.duotalk
 
 import android.util.Base64
+import android.Manifest
+import android.media.MediaPlayer
+import android.widget.VideoView
+import android.widget.MediaController
+import android.content.pm.PackageManager
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.AttachFile
+import androidx.core.content.ContextCompat
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -52,7 +64,13 @@ import java.util.Date
 import java.util.Locale
 
 private data class NativeThread(val id: String, val name: String, val preview: String, val time: Long, val groupId: String? = null)
-private data class NativeLine(val id: String, val sender: String, val text: String, val time: Long, val kind: String = "text", val photoData: String = "", val delivery: String = "sent")
+private data class NativeLine(
+    val id: String, val sender: String, val text: String, val time: Long,
+    val kind: String = "text", val photoData: String = "", val delivery: String = "sent",
+    val audioData: String = "", val videoData: String = "", val fileData: String = "",
+    val fileName: String = "", val fileMime: String = "", val duration: String = "",
+    val replyPreview: String = ""
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -422,45 +440,101 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
     var messages by remember { mutableStateOf<List<NativeLine>>(emptyList()) }
     var draft by remember { mutableStateOf("") }
     var editingMessageId by remember { mutableStateOf<String?>(null) }
+    var replyingMessage by remember { mutableStateOf<NativeLine?>(null) }
     var selectedMessage by remember { mutableStateOf<NativeLine?>(null) }
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
-    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) scope.launch {
-            sending = true
-            try {
-                validateNativeChatAccess(db, userId, peer)
-                val photo = withContext(Dispatchers.IO) { compressNativePhoto(context, uri) }
-                val now = System.currentTimeMillis()
-                val id = "m_" + now + "_" + (1000..9999).random()
-                val payload = hashMapOf<String, Any?>(
-                    "id" to id, "roomKey" to room, "senderId" to userId, "senderName" to ownName,
-                    "receiverId" to if (peer.groupId == null) peer.id else "",
-                    "isGroup" to (peer.groupId != null), "groupId" to peer.groupId,
-                    "groupName" to if (peer.groupId != null) peer.name else "",
-                    "kind" to "photo", "text" to "", "photoData" to photo,
-                    "deliveryStatus" to "sent", "deliveredAt" to null, "seenAt" to null,
-                    "deletedFor" to emptyList<String>(), "deletedForEveryone" to false,
-                    "editedAt" to null, "time" to SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(now)),
-                    "createdAt" to now
-                )
-                db.collection("messages").document(id).set(payload).await()
-                if (peer.groupId == null) {
-                    db.collection("users").document(userId).set(mapOf("chatList" to FieldValue.arrayUnion(peer.id)), com.google.firebase.firestore.SetOptions.merge()).await()
-                } else {
-                    db.collection("groups").document(peer.groupId).set(mapOf("lastMessage" to "Photo", "lastMessageAt" to now), com.google.firebase.firestore.SetOptions.merge()).await()
-                }
-                val token = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
-                if (!token.isNullOrBlank()) withContext(Dispatchers.IO) {
-                    val body = JSONObject().put("kind", "message").put("documentId", id).toString().toRequestBody("application/json; charset=utf-8".toMediaType())
-                    val request = Request.Builder().url("https://duotalk-notifications.alamin-7ah.workers.dev/notify").header("Authorization", "Bearer " + token).post(body).build()
-                    OkHttpClient().newCall(request).execute().close()
-                }
-            } catch (e: Exception) { error = e.localizedMessage ?: "Photo could not be sent" }
-            finally { sending = false }
+    var showAttachmentMenu by remember { mutableStateOf(false) }
+    var isRecording by remember { mutableStateOf(false) }
+    var playingMessageId by remember { mutableStateOf<String?>(null) }
+    var audioPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    var saveData by remember { mutableStateOf("") }
+    var saveName by remember { mutableStateOf("Shared file") }
+    val voiceRecorder = remember { NativeVoiceRecorder(context) }
+
+    suspend fun sendMedia(kind: String, data: String, fileName: String = "", fileMime: String = "", duration: String = "") {
+        validateNativeChatAccess(db, userId, peer)
+        val now = System.currentTimeMillis()
+        val id = "m_" + now + "_" + (1000..9999).random()
+        val label = when (kind) { "photo" -> "Photo"; "video" -> "Video"; "voice" -> "Voice message"; "file" -> fileName.ifBlank { "File" }; else -> kind }
+        val payload = hashMapOf<String, Any?>(
+            "id" to id, "roomKey" to room, "senderId" to userId, "senderName" to ownName,
+            "receiverId" to if (peer.groupId == null) peer.id else "",
+            "isGroup" to (peer.groupId != null), "groupId" to peer.groupId,
+            "groupName" to if (peer.groupId != null) peer.name else "",
+            "kind" to kind, "text" to "", "deliveryStatus" to "sent",
+            "deliveredAt" to null, "seenAt" to null, "deletedFor" to emptyList<String>(),
+            "deletedForEveryone" to false, "editedAt" to null,
+            "replyPreview" to (replyingMessage?.text?.takeIf { it.isNotBlank() } ?: replyingMessage?.let { if (it.kind == "voice") "Voice message" else "Media" } ?: ""),
+            "time" to SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(now)), "createdAt" to now
+        )
+        when (kind) {
+            "photo" -> payload["photoData"] = data
+            "video" -> { payload["videoData"] = data; payload["fileMime"] = fileMime }
+            "voice" -> { payload["audioData"] = data; payload["duration"] = duration }
+            "file" -> { payload["fileData"] = data; payload["fileName"] = fileName; payload["fileMime"] = fileMime }
+        }
+        db.collection("messages").document(id).set(payload).await()
+        if (peer.groupId == null) {
+            db.collection("users").document(userId).set(mapOf("chatList" to FieldValue.arrayUnion(peer.id)), com.google.firebase.firestore.SetOptions.merge()).await()
+        } else {
+            db.collection("groups").document(peer.groupId).set(mapOf("lastMessage" to label, "lastMessageAt" to now), com.google.firebase.firestore.SetOptions.merge()).await()
+        }
+        replyingMessage = null
+        val token = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
+        if (!token.isNullOrBlank()) withContext(Dispatchers.IO) {
+            val body = JSONObject().put("kind", "message").put("documentId", id).toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+            val request = Request.Builder().url("https://duotalk-notifications.alamin-7ah.workers.dev/notify").header("Authorization", "Bearer " + token).post(body).build()
+            OkHttpClient().newCall(request).execute().close()
         }
     }
 
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scope.launch {
+            sending = true
+            try { val photo = withContext(Dispatchers.IO) { compressNativePhoto(context, uri) }; sendMedia("photo", photo) }
+            catch (e: Exception) { error = e.localizedMessage ?: "Photo could not be sent" }
+            finally { sending = false }
+        }
+    }
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scope.launch {
+            sending = true
+            try {
+                val mime = context.contentResolver.getType(uri) ?: "video/mp4"
+                val data = withContext(Dispatchers.IO) { readNativeDataUrl(context, uri, 650000) }
+                sendMedia("video", data, fileMime = mime)
+            } catch (e: Exception) { error = e.localizedMessage ?: "Video could not be sent" }
+            finally { sending = false }
+        }
+    }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scope.launch {
+            sending = true
+            try {
+                val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+                val name = nativeDisplayName(context, uri)
+                val data = withContext(Dispatchers.IO) { readNativeDataUrl(context, uri, 500000) }
+                sendMedia("file", data, fileName = name, fileMime = mime)
+            } catch (e: Exception) { error = e.localizedMessage ?: "File could not be sent" }
+            finally { sending = false }
+        }
+    }
+    val startRecording: () -> Unit = {
+        runCatching { voiceRecorder.start(); isRecording = true; error = "" }
+            .onFailure { error = it.localizedMessage ?: "Could not start voice recording" }
+    }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startRecording() else error = "Microphone permission is required to record voice messages"
+    }
+    val saveFileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        if (uri != null) scope.launch {
+            runCatching {
+                val bytes = Base64.decode(saveData.substringAfter(","), Base64.DEFAULT)
+                withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } }
+            }.onFailure { error = it.localizedMessage ?: "Could not save file" }
+        }
+    }
 
     DisposableEffect(room) {
         val registration: ListenerRegistration = db.collection("messages").whereEqualTo("roomKey", room)
@@ -473,10 +547,24 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
                     if (senderId != userId && doc.getLong("seenAt") == null) {
                         doc.reference.update(mapOf("deliveryStatus" to "seen", "deliveredAt" to (doc.getLong("deliveredAt") ?: System.currentTimeMillis()), "seenAt" to System.currentTimeMillis()))
                     }
-                    NativeLine(doc.id, senderId, doc.getString("text") ?: "", doc.getLong("createdAt") ?: 0L, doc.getString("kind") ?: "text", doc.getString("photoData") ?: "", doc.getString("deliveryStatus") ?: "sent")
+                    NativeLine(
+                        doc.id, senderId, doc.getString("text") ?: "", doc.getLong("createdAt") ?: 0L,
+                        doc.getString("kind") ?: "text", doc.getString("photoData") ?: "",
+                        doc.getString("deliveryStatus") ?: "sent", doc.getString("audioData") ?: "",
+                        doc.getString("videoData") ?: "", doc.getString("fileData") ?: "",
+                        doc.getString("fileName") ?: "", doc.getString("fileMime") ?: "",
+                        doc.getString("duration") ?: "", doc.getString("replyPreview") ?: ""
+                    )
                 }
             }
         onDispose { registration.remove() }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching { audioPlayer?.release() }
+            audioPlayer = null
+            voiceRecorder.cancel()
+        }
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -490,6 +578,7 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
             items(messages.sortedBy { it.time }, key = { it.id }) { msg ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (msg.sender == userId) Arrangement.End else Arrangement.Start) {
                     Column(Modifier.widthIn(max = 290.dp).combinedClickable(onClick = {}, onLongClick = { selectedMessage = msg }).background(if (msg.sender == userId) Color(0xFF1877F2) else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(17.dp)).padding(12.dp)) {
+                        if (msg.replyPreview.isNotBlank()) Text("Reply: " + msg.replyPreview, color = if (msg.sender == userId) Color.White.copy(alpha = .8f) else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                         if (msg.kind == "photo" && msg.photoData.isNotBlank()) {
                             val bitmap = remember(msg.photoData) {
                                 runCatching {
@@ -499,6 +588,42 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
                                 }.getOrNull()
                             }
                             if (bitmap != null) Image(bitmap, null, Modifier.widthIn(max = 250.dp).heightIn(max = 320.dp))
+                        }
+                        if (msg.kind == "voice" && msg.audioData.isNotBlank()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = {
+                                    if (playingMessageId == msg.id) {
+                                        runCatching { audioPlayer?.pause(); audioPlayer?.release() }
+                                        audioPlayer = null; playingMessageId = null
+                                    } else {
+                                        runCatching { audioPlayer?.release() }
+                                        playingMessageId = msg.id
+                                        audioPlayer = runCatching {
+                                            createNativeAudioPlayer(context, msg.audioData) { playingMessageId = null; audioPlayer = null }
+                                        }.getOrElse { error = it.localizedMessage ?: "Could not play voice"; playingMessageId = null; null }
+                                    }
+                                }) { Icon(if (playingMessageId == msg.id) Icons.Default.Pause else Icons.Default.PlayArrow, "Play voice", tint = if (msg.sender == userId) Color.White else MaterialTheme.colorScheme.primary) }
+                                Text("Voice message • " + msg.duration, color = if (msg.sender == userId) Color.White else MaterialTheme.colorScheme.onSurface)
+                            }
+                        }
+                        if (msg.kind == "video" && msg.videoData.isNotBlank()) {
+                            val videoFile = remember(msg.videoData) { runCatching { createNativeMediaFile(context, msg.videoData, "mp4") }.getOrNull() }
+                            if (videoFile != null) {
+                                AndroidView(factory = { ctx ->
+                                    VideoView(ctx).apply {
+                                        val controller = MediaController(ctx)
+                                        controller.setAnchorView(this)
+                                        setMediaController(controller)
+                                        setVideoPath(videoFile.absolutePath)
+                                    }
+                                }, modifier = Modifier.widthIn(max = 250.dp).height(190.dp))
+                            } else Text("Video attachment", color = if (msg.sender == userId) Color.White else MaterialTheme.colorScheme.onSurface)
+                        }
+                        if (msg.kind == "file" && msg.fileData.isNotBlank()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("📎 " + msg.fileName, color = if (msg.sender == userId) Color.White else MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                                TextButton(onClick = { saveData = msg.fileData; saveName = msg.fileName.ifBlank { "Shared file" }; saveFileLauncher.launch(saveName) }) { Text("Save") }
+                            }
                         }
                         if (msg.text.isNotBlank()) Text(msg.text, color = if (msg.sender == userId) Color.White else MaterialTheme.colorScheme.onSurface)
                         if (msg.time > 0) {
@@ -510,10 +635,47 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
                 }
             }
         }
+        if (replyingMessage != null) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Replying to " + if (replyingMessage!!.sender == userId) "your message" else peer.name, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                    Text(replyingMessage!!.text.ifBlank { if (replyingMessage!!.kind == "voice") "Voice message" else "Media" }, maxLines = 1, fontSize = 12.sp)
+                }
+                TextButton(onClick = { replyingMessage = null }) { Text("Cancel") }
+            }
+        }
         Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(enabled = !sending, onClick = { photoPicker.launch("image/*") }) { Text("＋", color = Color(0xFF1877F2), fontSize = 23.sp) }
-            OutlinedTextField(draft, { draft = it; error = "" }, Modifier.weight(1f), placeholder = { Text("Message") }, maxLines = 4, shape = RoundedCornerShape(24.dp))
-            IconButton(enabled = draft.isNotBlank() && !sending, onClick = {
+            Box {
+                IconButton(enabled = !sending && !isRecording, onClick = { showAttachmentMenu = true }) { Icon(Icons.Default.AttachFile, "Attachments", tint = Color(0xFF1877F2)) }
+                DropdownMenu(expanded = showAttachmentMenu, onDismissRequest = { showAttachmentMenu = false }) {
+                    DropdownMenuItem(text = { Text("Photo") }, onClick = { showAttachmentMenu = false; photoPicker.launch("image/*") })
+                    DropdownMenuItem(text = { Text("Video") }, onClick = { showAttachmentMenu = false; videoPicker.launch("video/*") })
+                    DropdownMenuItem(text = { Text("File") }, onClick = { showAttachmentMenu = false; filePicker.launch("*/*") })
+                }
+            }
+            OutlinedTextField(draft, { draft = it; error = "" }, Modifier.weight(1f), placeholder = { Text(if (isRecording) "Recording voice…" else "Message") }, maxLines = 4, shape = RoundedCornerShape(24.dp))
+            IconButton(enabled = !sending, onClick = {
+                if (isRecording) {
+                    scope.launch {
+                        sending = true
+                        try {
+                            val recorded = withContext(Dispatchers.IO) { voiceRecorder.stop() }
+                            isRecording = false
+                            val audio = "data:audio/mp4;base64," + Base64.encodeToString(recorded.bytes, Base64.NO_WRAP)
+                            val seconds = recorded.durationSeconds
+                            val duration = "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+                            sendMedia("voice", audio, duration = duration)
+                        } catch (e: Exception) { error = e.localizedMessage ?: "Voice message failed"; isRecording = false }
+                        finally { sending = false }
+                    }
+                } else {
+                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRecording()
+                    else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                }
+            }) {
+                Icon(if (isRecording) Icons.Default.Stop else Icons.Default.Mic, if (isRecording) "Stop recording" else "Record voice", tint = if (isRecording) Color(0xFFE53935) else Color(0xFF1877F2))
+            }
+            IconButton(enabled = draft.isNotBlank() && !sending && !isRecording, onClick = {
                 val text = draft.trim()
                 if (text.isEmpty()) return@IconButton
                 sending = true
@@ -528,13 +690,13 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
                             return@launch
                         }
                         val id = "m_" + now + "_" + (1000..9999).random()
-                        val senderName = ownName
                         val data = hashMapOf<String, Any?>(
-                            "id" to id, "roomKey" to room, "senderId" to userId, "senderName" to senderName,
+                            "id" to id, "roomKey" to room, "senderId" to userId, "senderName" to ownName,
                             "receiverId" to if (peer.groupId == null) peer.id else "",
                             "isGroup" to (peer.groupId != null), "groupId" to peer.groupId,
                             "groupName" to if (peer.groupId != null) peer.name else "",
                             "kind" to "text", "text" to text,
+                            "replyPreview" to (replyingMessage?.text?.takeIf { it.isNotBlank() } ?: replyingMessage?.let { if (it.kind == "voice") "Voice message" else "Media" } ?: ""),
                             "deliveryStatus" to "sent", "deliveredAt" to null, "seenAt" to null,
                             "deletedFor" to emptyList<String>(), "deletedForEveryone" to false,
                             "editedAt" to null, "time" to SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(now)),
@@ -542,23 +704,17 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
                         )
                         db.collection("messages").document(id).set(data).await()
                         if (peer.groupId == null) {
-                            db.collection("users").document(userId).set(
-                                mapOf("chatList" to FieldValue.arrayUnion(peer.id)),
-                                com.google.firebase.firestore.SetOptions.merge()
-                            ).await()
+                            db.collection("users").document(userId).set(mapOf("chatList" to FieldValue.arrayUnion(peer.id)), com.google.firebase.firestore.SetOptions.merge()).await()
                         } else {
-                            db.collection("groups").document(peer.groupId).set(
-                                mapOf("lastMessage" to text, "lastMessageAt" to now),
-                                com.google.firebase.firestore.SetOptions.merge()
-                            ).await()
+                            db.collection("groups").document(peer.groupId).set(mapOf("lastMessage" to text, "lastMessageAt" to now), com.google.firebase.firestore.SetOptions.merge()).await()
                         }
                         draft = ""
+                        replyingMessage = null
                         val idToken = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
                         if (!idToken.isNullOrBlank()) withContext(Dispatchers.IO) {
                             val payload = JSONObject().put("kind", "message").put("documentId", id)
                             val body = payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
-                            val request = Request.Builder().url("https://duotalk-notifications.alamin-7ah.workers.dev/notify")
-                                .header("Authorization", "Bearer " + idToken).post(body).build()
+                            val request = Request.Builder().url("https://duotalk-notifications.alamin-7ah.workers.dev/notify").header("Authorization", "Bearer " + idToken).post(body).build()
                             OkHttpClient().newCall(request).execute().close()
                         }
                     } catch (e: Exception) { error = e.localizedMessage ?: "Message could not be sent" }
@@ -577,6 +733,7 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
             text = { Text(if (message.sender == userId) "Manage your message." else "Remove this message from your chat.") },
             confirmButton = {
                 Row {
+                    TextButton(onClick = { replyingMessage = message; selectedMessage = null }) { Text("Reply") }
                     if (message.sender == userId && message.kind == "text") TextButton(onClick = {
                         draft = message.text
                         editingMessageId = message.id
@@ -584,17 +741,15 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
                     }) { Text("Edit") }
                     TextButton(onClick = {
                         scope.launch {
-                            runCatching {
-                                db.collection("messages").document(message.id).update("deletedFor", FieldValue.arrayUnion(userId)).await()
-                            }.onFailure { error = it.localizedMessage ?: "Could not delete message" }
+                            runCatching { db.collection("messages").document(message.id).update("deletedFor", FieldValue.arrayUnion(userId)).await() }
+                                .onFailure { error = it.localizedMessage ?: "Could not delete message" }
                         }
                         selectedMessage = null
                     }) { Text("Delete for me") }
                     if (message.sender == userId) TextButton(onClick = {
                         scope.launch {
-                            runCatching {
-                                db.collection("messages").document(message.id).update("deletedForEveryone", true).await()
-                            }.onFailure { error = it.localizedMessage ?: "Could not delete message" }
+                            runCatching { db.collection("messages").document(message.id).update("deletedForEveryone", true).await() }
+                                .onFailure { error = it.localizedMessage ?: "Could not delete message" }
                         }
                         selectedMessage = null
                     }) { Text("Delete for everyone") }
@@ -893,6 +1048,6 @@ private fun NativeProfile(userId: String, fallbackName: String, onLogout: () -> 
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Done") }
+        confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Done") } }
     )
 }
