@@ -1,6 +1,7 @@
 package com.alamin7ah.duotalk
 
 import android.os.Bundle
+import android.app.Activity
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -23,6 +24,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -42,7 +44,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
 private val DuoBlue = Color(0xFF1877F2)
-private val DuoDark = Color(0xFF080B0A)
+private val DuoDark = Color.Black
 private val DuoGreen = Color(0xFF20D68A)
 
 class MainActivity : ComponentActivity() {
@@ -83,6 +85,13 @@ private fun DuoTalkNativeApp(incomingCallId: String?, onIncomingHandled: () -> U
     var displayName by remember { mutableStateOf("") }
     var userId by remember { mutableStateOf("") }
     var dark by remember { mutableStateOf(false) }
+    val view = LocalView.current
+    SideEffect {
+        val window = (view.context as Activity).window
+        window.statusBarColor = if (dark) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+        window.navigationBarColor = if (dark) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+        window.decorView.systemUiVisibility = if (dark) 0 else android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+    }
     LaunchedEffect(auth.currentUser?.uid) {
         val uid = auth.currentUser?.uid
         if (uid != null) {
@@ -96,7 +105,7 @@ private fun DuoTalkNativeApp(incomingCallId: String?, onIncomingHandled: () -> U
         } else { signedIn = false; sessionLoading = false }
     }
     MaterialTheme(
-        colorScheme = if (dark) darkColorScheme(primary = DuoGreen, background = DuoDark, surface = Color(0xFF111715))
+        colorScheme = if (dark) darkColorScheme(primary = DuoGreen, background = Color.Black, surface = Color.Black)
                       else lightColorScheme(primary = DuoBlue, background = Color(0xFFF7F9FC), surface = Color.White)
     ) {
         Surface(Modifier.fillMaxSize()) {
