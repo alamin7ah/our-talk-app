@@ -2459,3 +2459,32 @@ body.dark-mode #viewHome .home-section-label{color:#b9d8ff!important}
 .public-profile-action-row .profile-message-card{transform:translateY(-4.5px)}
 
 /* v1.6.2 build trigger: native Back fallback with v1.4.4 WebView navigation */
+
+
+/* Audio-call caller photo ambience and dedicated call control modes */
+.call-audio-backdrop {
+  position: absolute;
+  inset: -24px;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  background-position: center;
+  background-size: cover;
+  filter: blur(18px) saturate(.72);
+  transform: scale(1.08);
+  transition: opacity .25s ease;
+}
+.call-screen.audio-call-mode .call-audio-backdrop { opacity: .34; }
+.call-screen.audio-call-mode::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(5,13,29,.68), rgba(5,13,29,.78));
+}
+.call-screen.audio-call-mode .call-four-actions { grid-template-columns: repeat(4, minmax(0,1fr)); }
+.call-screen.video-call-mode .call-four-actions { grid-template-columns: repeat(5, minmax(0,1fr)); gap: 4px; }
+.call-screen.video-call-mode .call-ctrl-circle { width: 48px; height: 48px; }
+.call-screen.video-call-mode .call-ctrl-btn { font-size: 11px; }
+.call-beauty-panel { position:relative; z-index:3; }
