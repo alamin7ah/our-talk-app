@@ -223,6 +223,41 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
 private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThread, onBack: () -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scope.launch {
+            sending = true
+            try {
+                val photo = withContext(Dispatchers.IO) { compressNativePhoto(context, uri) }
+                val now = System.currentTimeMillis()
+                val id = "m_" + now + "_" + (1000..9999).random()
+                val payload = hashMapOf<String, Any?>(
+                    "id" to id, "roomKey" to room, "senderId" to userId, "senderName" to ownName,
+                    "receiverId" to if (peer.groupId == null) peer.id else "",
+                    "isGroup" to (peer.groupId != null), "groupId" to peer.groupId,
+                    "groupName" to if (peer.groupId != null) peer.name else "",
+                    "kind" to "image", "text" to "", "photoData" to photo,
+                    "deliveryStatus" to "sent", "deliveredAt" to null, "seenAt" to null,
+                    "deletedFor" to emptyList<String>(), "deletedForEveryone" to false,
+                    "editedAt" to null, "time" to SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(now)),
+                    "createdAt" to now
+                )
+                db.collection("messages").document(id).set(payload).await()
+                if (peer.groupId == null) {
+                    db.collection("users").document(userId).set(mapOf("chatList" to FieldValue.arrayUnion(peer.id)), com.google.firebase.firestore.SetOptions.merge()).await()
+                } else {
+                    db.collection("groups").document(peer.groupId).set(mapOf("lastMessage" to "Photo", "lastMessageAt" to now), com.google.firebase.firestore.SetOptions.merge()).await()
+                }
+                val token = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
+                if (!token.isNullOrBlank()) withContext(Dispatchers.IO) {
+                    val body = JSONObject().put("kind", "message").put("documentId", id).toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+                    val request = Request.Builder().url("https://duotalk-notifications.alamin-7ah.workers.dev/notify").header("Authorization", "Bearer " + token).post(body).build()
+                    OkHttpClient().newCall(request).execute().close()
+                }
+            } catch (e: Exception) { error = e.localizedMessage ?: "Photo could not be sent" }
+            finally { sending = false }
+        }
+    }
     val room = remember(userId, peer.id, peer.groupId) { peer.groupId?.let { "group_" + it } ?: listOf(userId, peer.id).sorted().joinToString("__") }
     var messages by remember { mutableStateOf<List<NativeLine>>(emptyList()) }
     var draft by remember { mutableStateOf("") }
@@ -270,6 +305,7 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
             }
         }
         Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(enabled = !sending, onClick = { photoPicker.launch("image/*") }) { Text("＋", color = Color(0xFF1877F2), fontSize = 23.sp) }
             OutlinedTextField(draft, { draft = it; error = "" }, Modifier.weight(1f), placeholder = { Text("Message") }, maxLines = 4, shape = RoundedCornerShape(24.dp))
             IconButton(enabled = draft.isNotBlank() && !sending, onClick = {
                 val text = draft.trim()
