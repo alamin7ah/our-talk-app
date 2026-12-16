@@ -52,10 +52,10 @@ private data class NativeLine(val id: String, val sender: String, val text: Stri
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomingCallId: String?, openPeerId: String?, openGroupId: String?, onIncomingHandled: () -> Unit, onTheme: () -> Unit, onLogout: () -> Unit) {
+internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomingCallId: String?, openPeerId: String?, openGroupId: String?, redialPeerId: String?, openCalls: Boolean, onIncomingHandled: () -> Unit, onTheme: () -> Unit, onLogout: () -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
     val scope = rememberCoroutineScope()
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by remember { mutableIntStateOf(if (openCalls) 1 else 0) }
     var threads by remember { mutableStateOf<List<NativeThread>>(emptyList()) }
     var active by remember { mutableStateOf<NativeThread?>(null) }
     var callingPeer by remember { mutableStateOf<NativeThread?>(null) }
@@ -97,6 +97,21 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
         loading = false
     }
 
+    LaunchedEffect(openCalls) {
+        if (openCalls) { tab = 1; onIncomingHandled() }
+    }
+    LaunchedEffect(redialPeerId, userId) {
+        if (!redialPeerId.isNullOrBlank()) {
+            runCatching {
+                val profile = db.collection("users").document(redialPeerId).get().await()
+                if (profile.exists()) {
+                    callingPeer = NativeThread(redialPeerId, profile.getString("name") ?: redialPeerId, "Redial", 0L)
+                    callingVideo = false
+                }
+            }
+            onIncomingHandled()
+        }
+    }
     LaunchedEffect(openPeerId, openGroupId, userId) {
         if (!openGroupId.isNullOrBlank()) {
             runCatching {
