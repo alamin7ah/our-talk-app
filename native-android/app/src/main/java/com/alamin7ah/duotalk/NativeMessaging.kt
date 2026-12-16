@@ -126,13 +126,23 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
         val received = db.collection("messages").whereEqualTo("receiverId", userId).get().await()
         val recent = mutableMapOf<String, Pair<String, Long>>()
         (sent.documents + received.documents).forEach { doc ->
+            if (doc.getBoolean("isGroup") == true || !doc.getString("groupId").isNullOrBlank()) return@forEach
             val sender = doc.getString("senderId") ?: return@forEach
             val receiver = doc.getString("receiverId") ?: return@forEach
             val peer = if (sender == userId) receiver else sender
             if (peer.isBlank() || peer == userId) return@forEach
             ids.add(peer)
             val time = doc.getLong("createdAt") ?: 0L
-            val preview = doc.getString("text")?.takeIf { it.isNotBlank() } ?: "Message"
+            val kind = doc.getString("kind") ?: "text"
+            val preview = doc.getString("text")?.takeIf { it.isNotBlank() } ?: when (kind) {
+                "photo" -> "Photo"
+                "image" -> "Photo"
+                "video" -> "Video"
+                "voice" -> "Voice message"
+                "file" -> doc.getString("fileName")?.takeIf { it.isNotBlank() } ?: "File"
+                "call_log" -> "Call"
+                else -> "Message"
+            }
             if (recent[peer] == null || time > recent[peer]!!.second) recent[peer] = preview to time
         }
         val result = mutableListOf<NativeThread>()
