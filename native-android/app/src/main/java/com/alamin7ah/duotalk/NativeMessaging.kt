@@ -143,12 +143,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, onTheme
             }
             1 -> NativeCalls(userId) { active = it }
             2 -> NativeDiscover(userId) { active = it }
-            else -> Column(Modifier.fillMaxSize().padding(pad).padding(20.dp)) {
-                Text(name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("@" + userId, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(16.dp))
-                OutlinedButton(onClick = onLogout) { Text("Sign out") }
-            }
+            else -> NativeProfile(userId, name, onLogout, pad)
         }
     }
 }
@@ -343,5 +338,60 @@ private fun NativeCalls(myId: String, onOpen: (NativeThread) -> Unit) {
                 HorizontalDivider()
             }
         }
+    }
+}
+
+
+@Composable
+private fun NativeProfile(userId: String, fallbackName: String, onLogout: () -> Unit, padding: PaddingValues) {
+    val db = remember { FirebaseFirestore.getInstance() }
+    val scope = rememberCoroutineScope()
+    var name by remember { mutableStateOf(fallbackName) }
+    var bio by remember { mutableStateOf("") }
+    var location by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(true) }
+    var saving by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    LaunchedEffect(userId) {
+        runCatching {
+            val p = db.collection("users").document(userId).get().await()
+            name = p.getString("name") ?: fallbackName
+            bio = p.getString("bio") ?: ""
+            location = p.getString("location") ?: ""
+        }
+        loading = false
+    }
+    Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
+        Text("Your profile", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(16.dp))
+        Box(Modifier.size(76.dp).background(Color(0xFFE7F0FF), CircleShape), contentAlignment = Alignment.Center) {
+            Text(name.take(1).uppercase(), color = Color(0xFF1877F2), fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        }
+        Text("@" + userId, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(16.dp))
+        if (loading) CircularProgressIndicator()
+        else {
+            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Display name") }, singleLine = true)
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(bio, { bio = it }, Modifier.fillMaxWidth(), label = { Text("Bio") }, minLines = 2)
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(location, { location = it }, Modifier.fillMaxWidth(), label = { Text("Location") }, singleLine = true)
+            Spacer(Modifier.height(12.dp))
+            Button(enabled = !saving && name.trim().length >= 2, onClick = {
+                saving = true
+                scope.launch {
+                    try {
+                        db.collection("users").document(userId).update(
+                            mapOf("name" to name.trim(), "bio" to bio.trim(), "location" to location.trim())
+                        ).await()
+                        status = "Profile saved"
+                    } catch (e: Exception) { status = e.localizedMessage ?: "Could not save profile" }
+                    finally { saving = false }
+                }
+            }) { if (saving) CircularProgressIndicator(Modifier.size(18.dp)) else Text("Save profile") }
+            if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.weight(1f))
+        OutlinedButton(onClick = onLogout) { Text("Sign out") }
     }
 }
