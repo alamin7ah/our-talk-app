@@ -170,6 +170,24 @@ private fun NativeLogin(onSignedIn: (String, String) -> Unit) {
         }
         Spacer(Modifier.height(10.dp))
         OutlinedTextField(password, { password = it; error = "" }, Modifier.fillMaxWidth(), label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+        if (!signup) {
+            TextButton(onClick = {
+                if (identifier.isBlank()) { error = "Enter your username or email first."; return@TextButton }
+                loading = true
+                scope.launch {
+                    try {
+                        val raw = identifier.trim()
+                        val profile = if (raw.contains("@")) null else if (raw.matches(Regex("[+0-9() .-]{7,24}"))) {
+                            db.collection("users").whereEqualTo("phone", raw).limit(1).get().await().documents.firstOrNull()
+                        } else db.collection("users").document(raw).get().await().takeIf { it.exists() }
+                        val resetEmail = if (raw.contains("@")) raw else profile?.getString("email")
+                        if (resetEmail.isNullOrBlank()) error = "Could not find an email for this account."
+                        else { auth.sendPasswordResetEmail(resetEmail).await(); error = "Password reset link sent to " + resetEmail }
+                    } catch (e: Exception) { error = e.localizedMessage ?: "Could not send reset email." }
+                    finally { loading = false }
+                }
+            }, enabled = !loading) { Text("Forgot password?") }
+        }
         if (error.isNotBlank()) {
             Spacer(Modifier.height(8.dp))
             Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
