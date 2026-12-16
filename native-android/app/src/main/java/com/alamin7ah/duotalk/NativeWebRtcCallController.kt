@@ -3,6 +3,14 @@ package com.alamin7ah.duotalk
 import android.content.Context
 import org.webrtc.*
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.auth.FirebaseAuth
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.google.firebase.firestore.ListenerRegistration
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.CoroutineScope
@@ -136,7 +144,7 @@ class NativeWebRtcCallController(
         val ref = db.collection("callSessions").document(callId)
         ref.set(
             mapOf(
-                "callId" to callId, "callerId" to userId, "callerName" to userId,
+                "callId" to callId, "callerId" to userId, "callerName" to (db.collection("users").document(userId).get().await().getString("name") ?: userId),
                 "receiverId" to receiverId, "receiverName" to receiverName,
                 "mode" to if (video) "Video Call" else "Audio Call",
                 "status" to "preparing", "createdAt" to System.currentTimeMillis()
@@ -151,6 +159,7 @@ class NativeWebRtcCallController(
             com.google.firebase.firestore.SetOptions.merge()
         ).await()
         listen(callId)
+        notifyGateway("call", callId)
         onStatus("Ringing…")
         return callId
     }
