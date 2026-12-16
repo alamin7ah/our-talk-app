@@ -71,7 +71,8 @@ import java.util.Locale
 private data class NativeThread(
     val id: String, val name: String, val preview: String, val time: Long,
     val groupId: String? = null, val photoUrl: String = "",
-    val followersCount: Int = 0, val followersCountVisible: Boolean = true
+    val followersCount: Int = 0, val followersCountVisible: Boolean = true,
+    val online: Boolean = false
 )
 @Composable
 internal fun NativeAvatar(name: String, photoUrl: String, size: Dp, modifier: Modifier = Modifier) {
@@ -137,12 +138,12 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
         val result = mutableListOf<NativeThread>()
         ids.filter { it !in archived }.forEach { id ->
             val p = db.collection("users").document(id).get().await()
-            if (p.exists()) result.add(NativeThread(id, p.getString("name") ?: id, recent[id]?.first ?: "Tap to start chatting", recent[id]?.second ?: 0L, photoUrl = p.getString("photoURL") ?: ""))
+            if (p.exists()) result.add(NativeThread(id, p.getString("name") ?: id, recent[id]?.first ?: "Tap to start chatting", recent[id]?.second ?: 0L, photoUrl = p.getString("photoURL") ?: "", online = p.getBoolean("online") == true))
         }
         val groupSnap = db.collection("groups").whereArrayContains("memberIds", userId).get().await()
         groupSnap.documents.forEach { group ->
             val threadId = "group_" + group.id
-            if (threadId !in archived) result.add(NativeThread(threadId, group.getString("name") ?: "Group", group.getString("lastMessage") ?: "Group conversation", group.getLong("lastMessageAt") ?: 0L, group.id, group.getString("photoURL") ?: ""))
+            if (threadId !in archived) result.add(NativeThread(threadId, group.getString("name") ?: "Group", group.getString("lastMessage") ?: "Group conversation", group.getLong("lastMessageAt") ?: 0L, group.id, group.getString("photoURL") ?: "", online = false))
         }
         threads = result.sortedByDescending { it.time }
         loading = false
@@ -338,7 +339,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
                     LazyColumn {
                         items(threads.filter { it.name.contains(search, true) || it.id.contains(search, true) }, key = { it.id }) { thread ->
                             Row(Modifier.fillMaxWidth().combinedClickable(onClick = { active = thread }, onLongClick = { selectedThreadForMenu = thread }).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                NativeAvatar(thread.name, thread.photoUrl, 50.dp)
+                                NativeAvatar(thread.name, thread.photoUrl, 50.dp, online = thread.online)
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(thread.name, fontWeight = FontWeight.SemiBold)
@@ -606,9 +607,9 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") }
-            NativeAvatar(peer.name, peer.photoUrl, 38.dp)
+            NativeAvatar(peer.name, peer.photoUrl, 38.dp, online = peer.online)
             Spacer(Modifier.width(8.dp))
-            Column { Text(peer.name, fontWeight = FontWeight.Bold); Text("@" + peer.id, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Column { Text(peer.name, fontWeight = FontWeight.Bold); Text(if (peer.online) "Online" else "@" + peer.id, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         HorizontalDivider()
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp))
@@ -847,7 +848,8 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
                     NativeThread(
                         id, doc.getString("name") ?: id, doc.getString("bio") ?: "Duo Talk member",
                         doc.getLong("createdAt") ?: 0L, photoUrl = doc.getString("photoURL") ?: "",
-                        followersCount = followers, followersCountVisible = doc.getBoolean("followersCountVisible") ?: true
+                        followersCount = followers, followersCountVisible = doc.getBoolean("followersCountVisible") ?: true,
+                        online = doc.getBoolean("online") == true
                     )
                 }
             }.sortedBy { it.name.lowercase() }
@@ -865,7 +867,7 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
         else LazyColumn {
             items(people.filter { it.name.contains(query, true) || it.id.contains(query, true) }, key = { it.id }) { person ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                    NativeAvatar(person.name, person.photoUrl, 44.dp)
+                    NativeAvatar(person.name, person.photoUrl, 44.dp, online = person.online)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(person.name, fontWeight = FontWeight.SemiBold)
