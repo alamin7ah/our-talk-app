@@ -49,6 +49,9 @@ class MainActivity : ComponentActivity() {
     private var pendingIncomingCallId by mutableStateOf<String?>(null)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7001)
+        }
         val options = FirebaseOptions.Builder()
             .setApiKey("AIzaSyAQEKQRnBsBWdaQ72dy0o325mMGdfwO8t4")
             .setApplicationId("1:601502509760:android:abe3062f943e87e60c5b25")
