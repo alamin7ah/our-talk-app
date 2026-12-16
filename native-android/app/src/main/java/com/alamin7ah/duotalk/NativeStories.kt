@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.tasks.await
 import java.io.ByteArrayOutputStream
 
@@ -88,6 +89,12 @@ internal fun NativeStories(userId: String) {
     }
 
     LaunchedEffect(userId) { runCatching { refresh() }.onFailure { loading = false; status = it.localizedMessage ?: "Stories unavailable" } }
+    LaunchedEffect(selected?.id) {
+        if (selected != null) {
+            delay(5000)
+            selected = null
+        }
+    }
     var pendingImage by remember { mutableStateOf("") }
     var pendingCaption by remember { mutableStateOf("") }
     var showComposer by remember { mutableStateOf(false) }
