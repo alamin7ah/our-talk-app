@@ -71,6 +71,7 @@ internal fun NativeCallUi(userId: String, peerId: String, peerName: String, vide
                 onEnd()
             }
         } else if (status == "Call ended") {
+            context.stopService(Intent(context, DuoTalkCallForegroundService::class.java))
             delay(1200)
             onEnd()
         }
