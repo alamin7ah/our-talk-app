@@ -129,8 +129,13 @@ private fun DuoTalkNativeApp(incomingCallId: String?, onIncomingHandled: () -> U
 
 @Composable
 private fun NativeLogin(onSignedIn: (String, String) -> Unit) {
+    var signup by remember { mutableStateOf(false) }
     var identifier by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var newUserId by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
@@ -139,48 +144,101 @@ private fun NativeLogin(onSignedIn: (String, String) -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
 
     Column(
-        Modifier.fillMaxSize().background(Color(0xFFF7F9FC)).padding(horizontal = 26.dp),
+        Modifier.fillMaxSize().background(Color(0xFFF7F9FC)).padding(horizontal = 26.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
+        Spacer(Modifier.height(30.dp))
         Box(Modifier.size(76.dp).background(DuoBlue, CircleShape), contentAlignment = Alignment.Center) {
             Icon(Icons.Default.Chat, null, tint = Color.White, modifier = Modifier.size(38.dp))
         }
         Spacer(Modifier.height(18.dp))
         Text("Duo Talk", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Color(0xFF101828))
-        Text("Stay connected, always.", color = Color(0xFF667085))
-        Spacer(Modifier.height(34.dp))
-        OutlinedTextField(identifier, { identifier = it; error = "" }, Modifier.fillMaxWidth(), label = { Text("User ID or Email") }, singleLine = true)
-        Spacer(Modifier.height(12.dp))
+        Text(if (signup) "Create your Duo Talk account" else "Stay connected, always.", color = Color(0xFF667085))
+        Spacer(Modifier.height(28.dp))
+        if (signup) {
+            OutlinedTextField(name, { name = it; error = "" }, Modifier.fillMaxWidth(), label = { Text("Display name") }, singleLine = true)
+            Spacer(Modifier.height(9.dp))
+            OutlinedTextField(email, { email = it; error = "" }, Modifier.fillMaxWidth(), label = { Text("Email") }, singleLine = true)
+            Spacer(Modifier.height(9.dp))
+            OutlinedTextField(phone, { phone = it; error = "" }, Modifier.fillMaxWidth(), label = { Text("Phone number") }, singleLine = true)
+            Spacer(Modifier.height(9.dp))
+            OutlinedTextField(newUserId, { newUserId = it; error = "" }, Modifier.fillMaxWidth(), label = { Text("Choose username") }, singleLine = true)
+        } else {
+            OutlinedTextField(identifier, { identifier = it; error = "" }, Modifier.fillMaxWidth(), label = { Text("Username, email or phone") }, singleLine = true)
+        }
+        Spacer(Modifier.height(10.dp))
         OutlinedTextField(password, { password = it; error = "" }, Modifier.fillMaxWidth(), label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
         if (error.isNotBlank()) {
             Spacer(Modifier.height(8.dp))
             Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(18.dp))
         Button(
             onClick = {
-                if (identifier.isBlank() || password.length < 6) { error = "Enter your User ID/email and password."; return@Button }
-                loading = true
-                error = ""
-                scope.launch {
-                    try {
-                        val payload = JSONObject().put("identifier", identifier.trim()).put("password", password)
-                        val body = payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
-                        val request = Request.Builder().url("https://duotalk-notifications.alamin-7ah.workers.dev/auth/login").post(body).build()
-                        val response = withContext(Dispatchers.IO) { client.newCall(request).execute().use { it.code to it.body?.string().orEmpty() } }
-                        val json = JSONObject(response.second)
-                        if (response.first !in 200..299 || !json.has("customToken")) error = json.optString("error", "Wrong User ID or Password")
-                        else {
-                            auth.signInWithCustomToken(json.getString("customToken")).await()
-                            val uid = auth.currentUser?.uid.orEmpty()
-                            val snap = db.collection("users").whereEqualTo("uid", uid).limit(1).get().await()
-                            val profile = snap.documents.firstOrNull()
-                            if (profile == null) { auth.signOut(); error = "Account profile not found." }
-                            else onSignedIn(profile.getString("name").orEmpty(), profile.getString("userId") ?: profile.id)
-                        }
-                    } catch (e: Exception) { error = e.localizedMessage ?: "Login failed. Please try again." }
-                    finally { loading = false }
+                if (!signup) {
+                    if (identifier.isBlank() || password.length < 6) { error = "Enter your username/email/phone and password."; return@Button }
+                    loading = true
+                    error = ""
+                    scope.launch {
+                        try {
+                            val payload = JSONObject().put("identifier", identifier.trim()).put("password", password)
+                            val body = payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+                            val request = Request.Builder().url("https://duotalk-notifications.alamin-7ah.workers.dev/auth/login").post(body).build()
+                            val response = withContext(Dispatchers.IO) { client.newCall(request).execute().use { it.code to it.body?.string().orEmpty() } }
+                            val json = JSONObject(response.second)
+                            if (response.first !in 200..299 || !json.has("customToken")) error = json.optString("error", "Wrong User ID or Password")
+                            else {
+                                auth.signInWithCustomToken(json.getString("customToken")).await()
+                                val uid = auth.currentUser?.uid.orEmpty()
+                                val profile = db.collection("users").whereEqualTo("uid", uid).limit(1).get().await().documents.firstOrNull()
+                                if (profile == null) { auth.signOut(); error = "Account profile not found." }
+                                else onSignedIn(profile.getString("name").orEmpty(), profile.getString("userId") ?: profile.id)
+                            }
+                        } catch (e: Exception) { error = e.localizedMessage ?: "Login failed. Please try again." }
+                        finally { loading = false }
+                    }
+                } else {
+                    val cleanId = newUserId.trim()
+                    if (name.trim().length < 2 || !email.trim().contains("@") || phone.trim().length < 7 || !cleanId.matches(Regex("[A-Za-z0-9._-]{3,40}")) || password.length < 6) {
+                        error = "Check your name, email, phone, username and password (6+ characters)."
+                        return@Button
+                    }
+                    loading = true
+                    error = ""
+                    scope.launch {
+                        try {
+                            val availabilityBody = JSONObject().put("userId", cleanId).toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+                            val availabilityRequest = Request.Builder().url("https://duotalk-notifications.alamin-7ah.workers.dev/auth/availability").post(availabilityBody).build()
+                            val availabilityResponse = withContext(Dispatchers.IO) { client.newCall(availabilityRequest).execute().use { it.code to it.body?.string().orEmpty() } }
+                            val availability = JSONObject(availabilityResponse.second)
+                            if (availabilityResponse.first !in 200..299 || !availability.optBoolean("usernameAvailable", false)) {
+                                error = availability.optString("error", "That username is already taken.")
+                            } else {
+                                val credential = auth.createUserWithEmailAndPassword(email.trim().lowercase(), password).await()
+                                val now = System.currentTimeMillis()
+                                db.collection("users").document(cleanId).set(mapOf(
+                                    "uid" to credential.user!!.uid, "userId" to cleanId, "name" to name.trim(),
+                                    "email" to email.trim().lowercase(), "phone" to phone.trim(), "photoURL" to "",
+                                    "bio" to "Hello! I'm using Duo Talk", "gender" to "Male", "dob" to "Jan 1, 2000",
+                                    "location" to "Bangladesh", "following" to emptyList<String>(), "online" to true,
+                                    "lastSeenAt" to now, "createdAt" to now
+                                )).await()
+                                val idToken = credential.user!!.getIdToken(true).await().token
+                                val claimBody = JSONObject().put("userId", cleanId).toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+                                val claimRequest = Request.Builder().url("https://duotalk-notifications.alamin-7ah.workers.dev/auth/claim")
+                                    .header("Authorization", "Bearer " + idToken).post(claimBody).build()
+                                val claimResponse = withContext(Dispatchers.IO) { client.newCall(claimRequest).execute().use { it.code to it.body?.string().orEmpty() } }
+                                val claim = JSONObject(claimResponse.second)
+                                if (claimResponse.first !in 200..299 || !claim.has("customToken")) error = claim.optString("error", "Could not finish account setup.")
+                                else {
+                                    auth.signInWithCustomToken(claim.getString("customToken")).await()
+                                    onSignedIn(name.trim(), cleanId)
+                                }
+                            }
+                        } catch (e: Exception) { error = e.localizedMessage ?: "Registration failed." }
+                        finally { loading = false }
+                    }
                 }
             },
             enabled = !loading,
@@ -188,10 +246,14 @@ private fun NativeLogin(onSignedIn: (String, String) -> Unit) {
             shape = RoundedCornerShape(14.dp)
         ) {
             if (loading) CircularProgressIndicator(Modifier.size(21.dp), color = Color.White, strokeWidth = 2.dp)
-            else Text("Continue", fontWeight = FontWeight.SemiBold)
+            else Text(if (signup) "Create account" else "Continue", fontWeight = FontWeight.SemiBold)
         }
-        Spacer(Modifier.height(14.dp))
-        Text("Your existing Duo Talk account and Firebase data are used.", color = Color(0xFF667085), fontSize = 12.sp)
+        TextButton(onClick = { signup = !signup; error = "" }) {
+            Text(if (signup) "Already have an account? Sign in" else "Create a new account")
+        }
+        Spacer(Modifier.height(18.dp))
+        Text("Your Duo Talk account and Firebase data stay connected.", color = Color(0xFF667085), fontSize = 12.sp)
+        Spacer(Modifier.height(30.dp))
     }
 }
 
