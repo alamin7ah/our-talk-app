@@ -13,18 +13,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 </head>
 <body>
-  <section id="startupSplash" class="startup-splash" aria-label="Loading Duo Talk">
-    <div class="startup-brand">
-      <img src="logo.png" alt="" width="102" height="98" />
-      <div class="startup-brand-title"><span>Duo</span> <strong>Talk</strong></div>
-      <div class="startup-loader" role="status" aria-label="Loading">
-        <i style="--dot-angle:0deg;--dot-delay:0ms"></i><i style="--dot-angle:45deg;--dot-delay:90ms"></i>
-        <i style="--dot-angle:90deg;--dot-delay:180ms"></i><i style="--dot-angle:135deg;--dot-delay:270ms"></i>
-        <i style="--dot-angle:180deg;--dot-delay:360ms"></i><i style="--dot-angle:225deg;--dot-delay:450ms"></i>
-        <i style="--dot-angle:270deg;--dot-delay:540ms"></i><i style="--dot-angle:315deg;--dot-delay:630ms"></i>
-      </div>
-    </div>
-  </section>
   <div id="appToast" class="app-toast hidden"></div>
 
   <!-- AUTH SCREEN -->
@@ -1305,20 +1293,9 @@
         }
       };
 
-      const startupMinimum = new Promise(resolve => setTimeout(resolve, 1600));
-      let startupSplashFinished = false;
-      async function finishStartupSplash() {
-        if (startupSplashFinished) return;
-        await startupMinimum;
-        if (startupSplashFinished) return;
-        startupSplashFinished = true;
-        if ($("startupSplash")) $("startupSplash").classList.add("hidden");
-      }
-
       function showAuthView() {
         if ($("mainAppShell")) $("mainAppShell").classList.add("hidden");
         if ($("authScreen")) $("authScreen").classList.remove("hidden");
-        finishStartupSplash();
       }
 
       function switchTab(targetId) {
@@ -1399,8 +1376,6 @@
         if ($("authScreen")) $("authScreen").classList.add("hidden");
         if ($("mainAppShell")) $("mainAppShell").classList.remove("hidden");
         switchTab("viewHome");
-        finishStartupSplash();
-
         setTimeout(() => {
           requestSystemNotificationIfNotAllowed();
           callNativeBridge("registerFcmToken", []);
