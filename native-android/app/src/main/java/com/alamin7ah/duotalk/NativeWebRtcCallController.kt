@@ -248,7 +248,40 @@ class NativeWebRtcCallController(
         if (id.isNotBlank()) {
             runCatching {
                 val doc = db.collection("callSessions").document(id).get().await()
-                val wasAnswered = doc.getLong("answeredAt") != null
+                val data = doc.data ?: emptyMap<String, Any>()
+                val caller = data["callerId"] as? String ?: userId
+                val receiver = data["receiverId"] as? String ?: peerId
+                val mode = data["mode"] as? String ?: "Audio Call"
+                val answeredAt = data["answeredAt"] as? Number
+                val wasAnswered = answeredAt != null
+                val now = System.currentTimeMillis()
+                val duration = if (answeredAt != null) ((now - answeredAt.toLong()) / 1000L).coerceAtLeast(0L) else 0L
+                val video = mode.contains("video", true)
+                val label = if (video) "Video call" else "Audio call"
+                val durationLabel = String.format("%02d:%02d", duration / 60, duration % 60)
+                val logText = if (wasAnswered) label + " • " + durationLabel else "Missed " + label.lowercase()
+                val callerProfile = db.collection("users").document(caller).get().await()
+                val receiverProfile = db.collection("users").document(receiver).get().await()
+                val roomKey = listOf(caller, receiver).sorted().joinToString("__")
+                val callLog = mapOf(
+                    "id" to id, "roomKey" to roomKey, "callerId" to caller,
+                    "callerName" to (callerProfile.getString("name") ?: caller),
+                    "receiverId" to receiver, "receiverName" to (receiverProfile.getString("name") ?: receiver),
+                    "mode" to mode, "status" to if (wasAnswered) "connected" else "missed",
+                    "durationSec" to duration, "logText" to logText,
+                    "time" to java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(java.util.Date(now)),
+                    "createdAt" to now
+                )
+                db.collection("callLogs").document(id).set(callLog, com.google.firebase.firestore.SetOptions.merge()).await()
+                val callMessage = mapOf(
+                    "id" to "callmsg_" + id, "roomKey" to roomKey, "senderId" to caller,
+                    "senderName" to (callerProfile.getString("name") ?: caller), "receiverId" to receiver,
+                    "kind" to "call_log", "text" to logText, "callMode" to mode,
+                    "callStatus" to if (wasAnswered) "connected" else "missed",
+                    "durationSec" to duration, "time" to callLog["time"], "createdAt" to now,
+                    "deletedFor" to emptyList<String>(), "deletedForEveryone" to false
+                )
+                db.collection("messages").document("callmsg_" + id).set(callMessage, com.google.firebase.firestore.SetOptions.merge()).await()
                 db.collection("callSessions").document(id).set(
                     mapOf("status" to "ended", "endedAt" to System.currentTimeMillis()),
                     com.google.firebase.firestore.SetOptions.merge()
