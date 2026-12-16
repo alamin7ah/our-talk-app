@@ -309,8 +309,8 @@ private fun NativeLogin(onSignedIn: (String, String) -> Unit) {
 }
 
 @Composable
-private fun NativeHome(name: String, userId: String, dark: Boolean, incomingCallId: String?, openPeerId: String?, openGroupId: String?, redialPeerId: String?, openCalls: Boolean, onIncomingHandled: () -> Unit, onTheme: () -> Unit, onLogout: () -> Unit) {
-    NativeMainHome(name, userId, dark, incomingCallId, openPeerId, openGroupId, redialPeerId, openCalls, onIncomingHandled, onTheme, onLogout)
+private fun NativeHome(name: String, userId: String, dark: Boolean, incomingCallId: String?, openPeerId: String?, openGroupId: String?, redialPeerId: String?, openCalls: Boolean, replyPeerId: String?, replyGroupId: String?, replyText: String?, onIncomingHandled: () -> Unit, onTheme: () -> Unit, onLogout: () -> Unit) {
+    NativeMainHome(name, userId, dark, incomingCallId, openPeerId, openGroupId, redialPeerId, openCalls, replyPeerId, replyGroupId, replyText, onIncomingHandled, onTheme, onLogout)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
