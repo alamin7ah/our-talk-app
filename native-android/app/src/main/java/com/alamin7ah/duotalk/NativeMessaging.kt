@@ -20,6 +20,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -94,7 +97,8 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
         }
         val groupSnap = db.collection("groups").whereArrayContains("memberIds", userId).get().await()
         groupSnap.documents.forEach { group ->
-            result.add(NativeThread("group_" + group.id, group.getString("name") ?: "Group", group.getString("lastMessage") ?: "Group conversation", group.getLong("lastMessageAt") ?: 0L, group.id))
+            val threadId = "group_" + group.id
+            if (threadId !in archived) result.add(NativeThread(threadId, group.getString("name") ?: "Group", group.getString("lastMessage") ?: "Group conversation", group.getLong("lastMessageAt") ?: 0L, group.id))
         }
         threads = result.sortedByDescending { it.time }
         loading = false
@@ -191,6 +195,12 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
         onDispose { l1.remove(); l2.remove() }
     }
     DisposableEffect(userId) {
+        val groups = db.collection("groups").whereArrayContains("memberIds", userId).addSnapshotListener { _, _ ->
+            scope.launch { runCatching { refresh() } }
+        }
+        onDispose { groups.remove() }
+    }
+    DisposableEffect(userId) {
         val calls = db.collection("callSessions").whereEqualTo("receiverId", userId).addSnapshotListener { snap, _ ->
             val ringing = snap?.documents?.firstOrNull { it.getString("status") == "ringing" }
             if (ringing != null && callingPeer == null && incomingPrompt == null) {
@@ -251,7 +261,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
             NavigationBar {
                 labels.forEachIndexed { index, label ->
                     NavigationBarItem(selected = tab == index, onClick = { tab = index },
-                        icon = { Icon(if (index == 0) Icons.Default.Chat else Icons.Default.Chat, label) },
+                        icon = { Icon(when (index) { 0 -> Icons.Default.Chat; 1 -> Icons.Default.Call; 2 -> Icons.Default.Explore; else -> Icons.Default.Person }, label) },
                         label = { Text(label) })
                 }
             }
