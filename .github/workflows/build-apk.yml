@@ -36,7 +36,7 @@ jobs:
           const html = fs.readFileSync('index.html', 'utf8');
           const css = fs.readFileSync('style.css', 'utf8');
           const native = fs.readFileSync('android/app/src/main/java/com/alamin7ah/duotalk/MainActivity.java', 'utf8');
-          const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)].map(match => match[1]).filter(code => code.trim());
+          const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(match => match[1]).filter(code => code.trim());
           const vm = require('vm');
           scripts.forEach((code, index) => {
             try { new vm.Script(code, { filename: 'inline-script-' + index + '.js' }); }
