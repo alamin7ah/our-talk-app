@@ -45,7 +45,7 @@ private data class NativeLine(val id: String, val sender: String, val text: Stri
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun NativeMainHome(name: String, userId: String, dark: Boolean, onTheme: () -> Unit, onLogout: () -> Unit) {
+internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomingCallId: String?, onIncomingHandled: () -> Unit, onTheme: () -> Unit, onLogout: () -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
     val scope = rememberCoroutineScope()
     var tab by remember { mutableIntStateOf(0) }
@@ -53,6 +53,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, onTheme
     var active by remember { mutableStateOf<NativeThread?>(null) }
     var callingPeer by remember { mutableStateOf<NativeThread?>(null) }
     var callingVideo by remember { mutableStateOf(false) }
+    var pendingIncomingId by remember { mutableStateOf<String?>(incomingCallId) }
     var search by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
 
@@ -87,6 +88,18 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, onTheme
         loading = false
     }
 
+    LaunchedEffect(incomingCallId, userId) {
+        if (!incomingCallId.isNullOrBlank()) {
+            pendingIncomingId = incomingCallId
+            runCatching {
+                val call = db.collection("callSessions").document(incomingCallId).get().await()
+                val callerId = call.getString("callerId") ?: return@runCatching
+                val profile = db.collection("users").document(callerId).get().await()
+                callingPeer = NativeThread(callerId, profile.getString("name") ?: callerId, "Incoming call", call.getLong("createdAt") ?: 0L)
+                callingVideo = (call.getString("mode") ?: "").contains("video", true)
+            }
+        }
+    }
     LaunchedEffect(userId) {
         runCatching { refresh() }.onFailure { loading = false }
         runCatching {
@@ -102,7 +115,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, onTheme
         onDispose { l1.remove(); l2.remove() }
     }
     if (callingPeer != null) {
-        NativeCallUi(userId, callingPeer!!.id, callingPeer!!.name, callingVideo) { callingPeer = null }
+        NativeCallUi(userId, callingPeer!!.id, callingPeer!!.name, callingVideo, pendingIncomingId) { callingPeer = null; pendingIncomingId = null; onIncomingHandled() }
         return
     }
     if (active != null) {
