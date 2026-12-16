@@ -54,6 +54,9 @@ class MainActivity : ComponentActivity() {
     private var pendingOpenGroupId by mutableStateOf<String?>(null)
     private var pendingRedialPeerId by mutableStateOf<String?>(null)
     private var pendingOpenCalls by mutableStateOf(false)
+    private var pendingReplyPeerId by mutableStateOf<String?>(null)
+    private var pendingReplyGroupId by mutableStateOf<String?>(null)
+    private var pendingReplyText by mutableStateOf<String?>(null)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -73,8 +76,8 @@ class MainActivity : ComponentActivity() {
         window.navigationBarColor = android.graphics.Color.rgb(255,255,255)
         window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         handleNativeIntent(intent)
-        setContent { DuoTalkNativeApp(pendingIncomingCallId, pendingOpenPeerId, pendingOpenGroupId, pendingRedialPeerId, pendingOpenCalls) {
-            pendingIncomingCallId = null; pendingOpenPeerId = null; pendingOpenGroupId = null; pendingRedialPeerId = null; pendingOpenCalls = false
+        setContent { DuoTalkNativeApp(pendingIncomingCallId, pendingOpenPeerId, pendingOpenGroupId, pendingRedialPeerId, pendingOpenCalls, pendingReplyPeerId, pendingReplyGroupId, pendingReplyText) {
+            pendingIncomingCallId = null; pendingOpenPeerId = null; pendingOpenGroupId = null; pendingRedialPeerId = null; pendingOpenCalls = false; pendingReplyPeerId = null; pendingReplyGroupId = null; pendingReplyText = null
         } }
     }
     override fun onNewIntent(intent: android.content.Intent) {
@@ -91,12 +94,17 @@ class MainActivity : ComponentActivity() {
             }
             "com.alamin7ah.duotalk.PUSH_OPEN_CALLS" -> pendingOpenCalls = true
             "com.alamin7ah.duotalk.PUSH_REDIAL" -> pendingRedialPeerId = intent.getStringExtra("peerUid")
+            "com.alamin7ah.duotalk.PUSH_REPLY" -> {
+                pendingReplyPeerId = intent.getStringExtra("peerUid")
+                pendingReplyGroupId = intent.getStringExtra("groupId")?.takeIf { it.isNotBlank() }
+                pendingReplyText = intent.getStringExtra("duotalk_reply_text")
+            }
         }
     }
 }
 
 @Composable
-private fun DuoTalkNativeApp(incomingCallId: String?, openPeerId: String?, openGroupId: String?, redialPeerId: String?, openCalls: Boolean, onIncomingHandled: () -> Unit) {
+private fun DuoTalkNativeApp(incomingCallId: String?, openPeerId: String?, openGroupId: String?, redialPeerId: String?, openCalls: Boolean, replyPeerId: String?, replyGroupId: String?, replyText: String?, onIncomingHandled: () -> Unit) {
     val auth = remember { FirebaseAuth.getInstance() }
     var signedIn by remember { mutableStateOf(auth.currentUser != null) }
     var sessionLoading by remember { mutableStateOf(auth.currentUser != null) }
@@ -138,6 +146,9 @@ private fun DuoTalkNativeApp(incomingCallId: String?, openPeerId: String?, openG
                     openGroupId = openGroupId,
                     redialPeerId = redialPeerId,
                     openCalls = openCalls,
+                    replyPeerId = replyPeerId,
+                    replyGroupId = replyGroupId,
+                    replyText = replyText,
                     onIncomingHandled = onIncomingHandled,
                     onTheme = { dark = !dark },
                     onLogout = { auth.signOut(); signedIn = false; displayName = ""; userId = "" }
