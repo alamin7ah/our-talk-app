@@ -14,6 +14,9 @@ android {
         targetSdk = 35
         versionCode = 69
         versionName = "2.0.0-native"
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     buildFeatures { compose = true }
