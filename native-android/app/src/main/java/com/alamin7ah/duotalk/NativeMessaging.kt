@@ -489,27 +489,56 @@ private fun NativeCalls(myId: String, onOpen: (NativeThread) -> Unit, onCall: (N
 private fun NativeProfile(userId: String, fallbackName: String, onLogout: () -> Unit, padding: PaddingValues) {
     val db = remember { FirebaseFirestore.getInstance() }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var name by remember { mutableStateOf(fallbackName) }
     var bio by remember { mutableStateOf("") }
     var location by remember { mutableStateOf("") }
+    var gender by remember { mutableStateOf("Male") }
+    var dob by remember { mutableStateOf("") }
+    var photoUrl by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scope.launch {
+            saving = true
+            runCatching {
+                val photo = withContext(Dispatchers.IO) { compressNativePhoto(context, uri) }
+                db.collection("users").document(userId).update("photoURL", photo).await()
+                photoUrl = photo
+                status = "Profile photo updated"
+            }.onFailure { status = it.localizedMessage ?: "Could not update photo" }
+            saving = false
+        }
+    }
     LaunchedEffect(userId) {
         runCatching {
             val p = db.collection("users").document(userId).get().await()
             name = p.getString("name") ?: fallbackName
             bio = p.getString("bio") ?: ""
             location = p.getString("location") ?: ""
+            gender = p.getString("gender") ?: "Male"
+            dob = p.getString("dob") ?: ""
+            photoUrl = p.getString("photoURL") ?: ""
         }
         loading = false
     }
     Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
         Text("Your profile", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(16.dp))
-        Box(Modifier.size(76.dp).background(Color(0xFFE7F0FF), CircleShape), contentAlignment = Alignment.Center) {
-            Text(name.take(1).uppercase(), color = Color(0xFF1877F2), fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        val avatar = remember(photoUrl) {
+            runCatching {
+                if (photoUrl.startsWith("data:image/")) {
+                    val bytes = Base64.decode(photoUrl.substringAfter(","), Base64.DEFAULT)
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                } else null
+            }.getOrNull()
         }
+        Box(Modifier.size(84.dp).background(Color(0xFFE7F0FF), CircleShape), contentAlignment = Alignment.Center) {
+            if (avatar != null) Image(avatar, null, Modifier.fillMaxSize())
+            else Text(name.take(1).uppercase(), color = Color(0xFF1877F2), fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        }
+        TextButton(onClick = { photoPicker.launch("image/*") }, enabled = !saving) { Text("Change profile photo") }
         Text("@" + userId, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(16.dp))
         if (loading) CircularProgressIndicator()
@@ -519,13 +548,17 @@ private fun NativeProfile(userId: String, fallbackName: String, onLogout: () -> 
             OutlinedTextField(bio, { bio = it }, Modifier.fillMaxWidth(), label = { Text("Bio") }, minLines = 2)
             Spacer(Modifier.height(10.dp))
             OutlinedTextField(location, { location = it }, Modifier.fillMaxWidth(), label = { Text("Location") }, singleLine = true)
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(gender, { gender = it }, Modifier.fillMaxWidth(), label = { Text("Gender") }, singleLine = true)
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(dob, { dob = it }, Modifier.fillMaxWidth(), label = { Text("Date of birth") }, singleLine = true)
             Spacer(Modifier.height(12.dp))
             Button(enabled = !saving && name.trim().length >= 2, onClick = {
                 saving = true
                 scope.launch {
                     try {
                         db.collection("users").document(userId).update(
-                            mapOf("name" to name.trim(), "bio" to bio.trim(), "location" to location.trim())
+                            mapOf("name" to name.trim(), "bio" to bio.trim(), "location" to location.trim(), "gender" to gender.trim(), "dob" to dob.trim())
                         ).await()
                         status = "Profile saved"
                     } catch (e: Exception) { status = e.localizedMessage ?: "Could not save profile" }
