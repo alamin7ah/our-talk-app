@@ -521,6 +521,9 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
     var selectedMessage by remember { mutableStateOf<NativeLine?>(null) }
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var showGroupMembers by remember { mutableStateOf(false) }
+    var groupMemberRows by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    var groupAdmin by remember { mutableStateOf(false) }
     var showAttachmentMenu by remember { mutableStateOf(false) }
     var isRecording by remember { mutableStateOf(false) }
     var playingMessageId by remember { mutableStateOf<String?>(null) }
@@ -649,7 +652,22 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") }
             NativeAvatar(peer.name, peer.photoUrl, 38.dp, online = peer.online)
             Spacer(Modifier.width(8.dp))
-            Column { Text(peer.name, fontWeight = FontWeight.Bold); Text(if (peer.online) "Online" else "@" + peer.id, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Column(Modifier.weight(1f)) { Text(peer.name, fontWeight = FontWeight.Bold); Text(if (peer.groupId != null) "Group conversation" else if (peer.online) "Online" else "@" + peer.id, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (peer.groupId != null) IconButton(onClick = {
+                scope.launch {
+                    runCatching {
+                        val group = db.collection("groups").document(peer.groupId).get().await()
+                        val ids = (group.get("memberIds") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+                        val admins = (group.get("adminIds") as? List<*>)?.filterIsInstance<String>() ?: listOfNotNull(group.getString("creatorId"))
+                        groupAdmin = userId in admins
+                        groupMemberRows = ids.map { id ->
+                            val profile = db.collection("users").document(id).get().await()
+                            id to (profile.getString("name") ?: id)
+                        }
+                        showGroupMembers = true
+                    }.onFailure { error = it.localizedMessage ?: "Could not load group members" }
+                }
+            }) { Icon(Icons.Default.Group, "Group members") }
         }
         HorizontalDivider()
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp))
@@ -804,6 +822,36 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
             }
         }
     }
+    if (showGroupMembers) AlertDialog(
+        onDismissRequest = { showGroupMembers = false },
+        title = { Text(peer.name + " • Members") },
+        text = {
+            Column(Modifier.heightIn(max = 360.dp)) {
+                if (groupMemberRows.isEmpty()) Text("No members found.")
+                else LazyColumn {
+                    items(groupMemberRows, key = { it.first }) { member ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(member.second, fontWeight = FontWeight.SemiBold)
+                                Text("@" + member.first, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (groupAdmin && member.first != userId) TextButton(onClick = {
+                                scope.launch {
+                                    runCatching {
+                                        db.collection("groups").document(peer.groupId!!).update(
+                                            mapOf("memberIds" to FieldValue.arrayRemove(member.first), "updatedAt" to System.currentTimeMillis())
+                                        ).await()
+                                        groupMemberRows = groupMemberRows.filterNot { it.first == member.first }
+                                    }.onFailure { error = it.localizedMessage ?: "Could not remove member" }
+                                }
+                            }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { showGroupMembers = false }) { Text("Done") } }
+    )
     if (selectedMessage != null) {
         val message = selectedMessage!!
         AlertDialog(
