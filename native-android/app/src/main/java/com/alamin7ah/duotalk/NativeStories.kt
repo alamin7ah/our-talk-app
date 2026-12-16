@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.io.ByteArrayOutputStream
 
-private data class NativeStory(val id: String, val name: String, val image: String, val caption: String, val mine: Boolean)
+private data class NativeStory(val id: String, val name: String, val image: String, val caption: String, val mine: Boolean, val archived: Boolean = false)
 
 @Composable
 internal fun NativeStories(userId: String) {
@@ -81,7 +81,7 @@ internal fun NativeStories(userId: String) {
                 .orderBy("archivedAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
                 .limit(40).get().await().documents.mapNotNull { doc ->
                     val image = doc.getString("image").orEmpty()
-                    if (image.isBlank()) null else NativeStory(doc.id, "Archived story", image, doc.getString("caption").orEmpty(), true)
+                    if (image.isBlank()) null else NativeStory(doc.id, "Archived story", image, doc.getString("caption").orEmpty(), true, true)
                 }
         }.getOrElse { emptyList() }
         loading = false
@@ -156,7 +156,10 @@ internal fun NativeStories(userId: String) {
             if (archivedStories.isEmpty()) Text("No archived stories yet.")
             else LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(archivedStories, key = { it.id }) { story ->
-                    Column(Modifier.width(150.dp)) {
+                    Column(Modifier.width(150.dp).clickable {
+                        showArchive = false
+                        selected = story
+                    }) {
                         val bytes = remember(story.image) {
                             runCatching { Base64.decode(story.image.substringAfter(","), Base64.DEFAULT) }.getOrNull()
                         }
@@ -234,7 +237,17 @@ internal fun NativeStories(userId: String) {
             },
             confirmButton = {
                 Row {
-                    if (story.mine) {
+                    if (story.archived) {
+                        TextButton(onClick = {
+                            scope.launch {
+                                runCatching {
+                                    db.collection("users").document(userId).collection("storyArchive").document(story.id).delete().await()
+                                    archivedStories = archivedStories.filterNot { it.id == story.id }
+                                }.onFailure { status = it.localizedMessage ?: "Could not delete archived story" }
+                                selected = null
+                            }
+                        }) { Text("Delete from archive", color = MaterialTheme.colorScheme.error) }
+                    } else if (story.mine) {
                         TextButton(onClick = {
                             scope.launch {
                                 runCatching {
