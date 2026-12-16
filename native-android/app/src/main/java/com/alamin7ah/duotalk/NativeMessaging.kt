@@ -113,6 +113,8 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
     val chatNamePrefs = remember { context.getSharedPreferences("duotalk_chat_preferences", 0) }
     var tab by remember { mutableIntStateOf(if (openCalls) 2 else 0) }
     var threads by remember { mutableStateOf<List<NativeThread>>(emptyList()) }
+    var archivedThreads by remember { mutableStateOf<List<NativeThread>>(emptyList()) }
+    var showArchivedChats by remember { mutableStateOf(false) }
     var active by remember { mutableStateOf<NativeThread?>(null) }
     var showCreateGroup by remember { mutableStateOf(false) }
     var selectedThreadForMenu by remember { mutableStateOf<NativeThread?>(null) }
@@ -154,16 +156,22 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
             if (recent[peer] == null || time > recent[peer]!!.second) recent[peer] = preview to time
         }
         val result = mutableListOf<NativeThread>()
-        ids.filter { it !in archived }.forEach { id ->
+        val archivedResult = mutableListOf<NativeThread>()
+        ids.forEach { id ->
             val p = db.collection("users").document(id).get().await()
-            if (p.exists()) result.add(NativeThread(id, p.getString("name") ?: id, recent[id]?.first ?: "Tap to start chatting", recent[id]?.second ?: 0L, photoUrl = p.getString("photoURL") ?: "", online = p.getBoolean("online") == true))
+            if (p.exists()) {
+                val item = NativeThread(id, p.getString("name") ?: id, recent[id]?.first ?: "Tap to start chatting", recent[id]?.second ?: 0L, photoUrl = p.getString("photoURL") ?: "", online = p.getBoolean("online") == true)
+                if (id in archived) archivedResult.add(item) else result.add(item)
+            }
         }
         val groupSnap = db.collection("groups").whereArrayContains("memberIds", userId).get().await()
         groupSnap.documents.forEach { group ->
             val threadId = "group_" + group.id
-            if (threadId !in archived) result.add(NativeThread(threadId, group.getString("name") ?: "Group", group.getString("lastMessage") ?: "Group conversation", group.getLong("lastMessageAt") ?: 0L, group.id, group.getString("photoURL") ?: "", online = false))
+            val item = NativeThread(threadId, group.getString("name") ?: "Group", group.getString("lastMessage") ?: "Group conversation", group.getLong("lastMessageAt") ?: 0L, group.id, group.getString("photoURL") ?: "", online = false)
+            if (threadId in archived) archivedResult.add(item) else result.add(item)
         }
         threads = result.sortedByDescending { it.time }
+        archivedThreads = archivedResult.sortedByDescending { it.time }
         loading = false
     }
 
@@ -339,7 +347,11 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
         when (tab) {
             0 -> Column(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp)) {
                 NativeStories(userId)
-                TextButton(onClick = { showCreateGroup = true }) { Text("＋ New group") }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { showCreateGroup = true }) { Text("＋ New group") }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { showArchivedChats = true }) { Text("Archived (${archivedThreads.size})") }
+                }
                 OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), placeholder = { Text("Search chats") }, singleLine = true)
                 if (loading) Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 else if (threads.isEmpty()) EmptyNative("No chats yet", "Your existing conversations will appear here.")
@@ -397,6 +409,39 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
             else -> NativeProfile(userId, name, onLogout, pad)
         }
     }
+    if (showArchivedChats) AlertDialog(
+        onDismissRequest = { showArchivedChats = false },
+        title = { Text("Archived chats") },
+        text = {
+            if (archivedThreads.isEmpty()) Text("No archived chats.")
+            else LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                items(archivedThreads, key = { it.id }) { thread ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        NativeAvatar(thread.name, thread.photoUrl, 40.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f).clickable {
+                            showArchivedChats = false
+                            active = thread
+                        }) {
+                            Text(thread.name, fontWeight = FontWeight.SemiBold)
+                            Text(thread.preview, fontSize = 11.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        TextButton(onClick = {
+                            scope.launch {
+                                runCatching {
+                                    db.collection("users").document(userId).update("archivedChats", FieldValue.arrayRemove(thread.id)).await()
+                                    archivedThreads = archivedThreads.filterNot { it.id == thread.id }
+                                    threads = (threads + thread).sortedByDescending { it.time }
+                                }.onFailure { }
+                            }
+                        }) { Text("Unarchive") }
+                    }
+                    HorizontalDivider()
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { showArchivedChats = false }) { Text("Close") } }
+    )
     if (showCreateGroup) NativeCreateGroupDialog(userId, onDismiss = { showCreateGroup = false }, onCreated = { group ->
         showCreateGroup = false
         active = group
