@@ -8,6 +8,9 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.tasks.await
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -17,11 +20,13 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 internal fun NativeIncomingCallPrompt(name: String, userId: String, video: Boolean, onAnswer: () -> Unit, onDecline: () -> Unit) {
+    var photoUrl by remember(userId) { mutableStateOf("") }
+    LaunchedEffect(userId) {
+        runCatching { photoUrl = FirebaseFirestore.getInstance().collection("users").document(userId).get().await().getString("photoURL").orEmpty() }
+    }
     Column(Modifier.fillMaxSize().background(Color(0xFF080B0A)).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.weight(1f))
-        Box(Modifier.size(112.dp).background(Color(0xFF1877F2), CircleShape), contentAlignment = Alignment.Center) {
-            Text(name.take(1).uppercase(), color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.Bold)
-        }
+        NativeAvatar(name, photoUrl, 112.dp)
         Spacer(Modifier.height(24.dp))
         Text(name, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Text("@" + userId, color = Color.White.copy(alpha = .65f))

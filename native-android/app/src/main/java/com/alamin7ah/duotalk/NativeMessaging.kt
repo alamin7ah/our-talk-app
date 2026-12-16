@@ -71,7 +71,7 @@ private data class NativeThread(
     val followersCount: Int = 0, val followersCountVisible: Boolean = true
 )
 @Composable
-private fun NativeAvatar(name: String, photoUrl: String, size: Dp) {
+internal fun NativeAvatar(name: String, photoUrl: String, size: Dp) {
     val bitmap = remember(photoUrl) {
         runCatching {
             if (photoUrl.startsWith("data:image/")) {

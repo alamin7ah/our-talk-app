@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import org.webrtc.SurfaceViewRenderer
 import org.webrtc.VideoTrack
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
@@ -38,6 +40,7 @@ internal fun NativeCallUi(userId: String, peerId: String, peerName: String, vide
     var muted by remember { mutableStateOf(false) }
     var speaker by remember { mutableStateOf(video) }
     var elapsedSeconds by remember { mutableIntStateOf(0) }
+    var peerPhoto by remember { mutableStateOf("") }
     var remoteTrack by remember { mutableStateOf<VideoTrack?>(null) }
     var localTrack by remember { mutableStateOf<VideoTrack?>(null) }
     var remoteView by remember { mutableStateOf<SurfaceViewRenderer?>(null) }
@@ -63,6 +66,9 @@ internal fun NativeCallUi(userId: String, peerId: String, peerName: String, vide
         }
     }
 
+    LaunchedEffect(peerId) {
+        runCatching { peerPhoto = FirebaseFirestore.getInstance().collection("users").document(peerId).get().await().getString("photoURL").orEmpty() }
+    }
     LaunchedEffect(peerId, video, incomingCallId) {
         val requested = if (video) arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA) else arrayOf(Manifest.permission.RECORD_AUDIO)
         permissionLauncher.launch(requested)
@@ -113,9 +119,7 @@ internal fun NativeCallUi(userId: String, peerId: String, peerName: String, vide
             }
         } else {
             Spacer(Modifier.weight(1f))
-            Box(Modifier.size(126.dp).background(Color(0xFF1877F2), CircleShape), contentAlignment = Alignment.Center) {
-                Text(peerName.take(1).uppercase(), color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.Bold)
-            }
+            NativeAvatar(peerName, peerPhoto, 126.dp)
             Spacer(Modifier.weight(1f))
         }
         Text(if (status == "Connected") "${elapsedSeconds / 60}:${(elapsedSeconds % 60).toString().padStart(2, '0')}" else status, color = Color.White.copy(alpha = .85f), fontSize = 14.sp)
