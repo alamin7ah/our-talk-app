@@ -1217,25 +1217,14 @@
       }
 
       // v1.4.4 navigation model: each opened page adds one browser-history entry.
-      function pushNavClose(fn, isActive = null) {
+      function pushNavClose(fn) {
         if (typeof fn !== "function") return;
-        navStack.push({ close: fn, isActive: typeof isActive === "function" ? isActive : () => true });
+        navStack.push(fn);
         if (!isPoppingState) {
-          try { history.pushState({ duoStack: navStack.length, t: Date.now() }, ""); } catch {}
+          try {
+            history.pushState({ duoStack: navStack.length, t: Date.now() }, "");
+          } catch {}
         }
-      }
-
-      function closeTopNav() {
-        while (navStack.length) {
-          const entry = navStack.pop();
-          if (!entry || typeof entry.close !== "function") continue;
-          let active = true;
-          try { active = typeof entry.isActive !== "function" || entry.isActive(); } catch { active = false; }
-          if (!active) continue;
-          try { entry.close(); } catch (error) { console.warn("DuoTalk Back close failed:", error); }
-          return true;
-        }
-        return false;
       }
 
       window.DuoCore = {
@@ -1447,16 +1436,28 @@
       // Native Android Back button/gesture: same history-based navigation as v1.4.4.
       window.DuoHandleNativeBack = function () {
         const activeTab = document.querySelector(".tab-panel.active");
-        if (typeof window.DuoAdminBack === "function" && window.DuoAdminBack()) return true;
         const hasSubPage = navStack.length > 0 || (activeTab && activeTab.id !== "viewHome");
         if (!hasSubPage) return false;
-        try { history.back(); return true; } catch { return false; }
+        try {
+          history.back();
+          return true;
+        } catch {
+          return false;
+        }
       };
 
       window.addEventListener("popstate", () => {
         isPoppingState = true;
         try {
-          let handled = closeTopNav();
+          let handled = false;
+          while (navStack.length > 0 && !handled) {
+            const topFn = navStack.pop();
+            if (typeof topFn === "function") {
+              topFn();
+              handled = true;
+            }
+          }
+
           if (!handled) {
             const activeTab = document.querySelector(".tab-panel.active");
             if (activeTab && activeTab.id !== "viewHome") {
@@ -1464,7 +1465,11 @@
               handled = true;
             }
           }
-          try { history.pushState({ duoGuard: true, t: Date.now() }, ""); } catch {}
+
+          try {
+            history.pushState({ duoGuard: true, t: Date.now() }, "");
+          } catch {}
+
           if (!handled) {
             homeExitCount += 1;
             if (homeExitCount === 1) {
