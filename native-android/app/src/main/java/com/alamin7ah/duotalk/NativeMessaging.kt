@@ -1,0 +1,218 @@
+package com.alamin7ah.duotalk
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.Query
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private data class NativeThread(val id: String, val name: String, val preview: String, val time: Long)
+private data class NativeLine(val id: String, val sender: String, val text: String, val time: Long)
+
+@Composable
+internal fun NativeMainHome(name: String, userId: String, dark: Boolean, onTheme: () -> Unit, onLogout: () -> Unit) {
+    val db = remember { FirebaseFirestore.getInstance() }
+    val scope = rememberCoroutineScope()
+    var tab by remember { mutableIntStateOf(0) }
+    var threads by remember { mutableStateOf<List<NativeThread>>(emptyList()) }
+    var active by remember { mutableStateOf<NativeThread?>(null) }
+    var search by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(true) }
+
+    suspend fun refresh() {
+        val profile = db.collection("users").document(userId).get().await()
+        val archived = (profile.get("archivedChats") as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet()
+        val ids = linkedSetOf<String>()
+        (profile.get("chatList") as? List<*>)?.filterIsInstance<String>()?.forEach { if (it != userId) ids.add(it) }
+        val sent = db.collection("messages").whereEqualTo("senderId", userId).get().await()
+        val received = db.collection("messages").whereEqualTo("receiverId", userId).get().await()
+        val recent = mutableMapOf<String, Pair<String, Long>>()
+        (sent.documents + received.documents).forEach { doc ->
+            val sender = doc.getString("senderId") ?: return@forEach
+            val receiver = doc.getString("receiverId") ?: return@forEach
+            val peer = if (sender == userId) receiver else sender
+            if (peer.isBlank() || peer == userId) return@forEach
+            ids.add(peer)
+            val time = doc.getLong("createdAt") ?: 0L
+            val preview = doc.getString("text")?.takeIf { it.isNotBlank() } ?: "Message"
+            if (recent[peer] == null || time > recent[peer]!!.second) recent[peer] = preview to time
+        }
+        val result = mutableListOf<NativeThread>()
+        ids.filter { it !in archived }.forEach { id ->
+            val p = db.collection("users").document(id).get().await()
+            if (p.exists()) result.add(NativeThread(id, p.getString("name") ?: id, recent[id]?.first ?: "Tap to start chatting", recent[id]?.second ?: 0L))
+        }
+        threads = result.sortedByDescending { it.time }
+        loading = false
+    }
+
+    LaunchedEffect(userId) { runCatching { refresh() }.onFailure { loading = false } }
+    DisposableEffect(userId) {
+        val l1 = db.collection("messages").whereEqualTo("senderId", userId).addSnapshotListener { _, _ -> scope.launch { runCatching { refresh() } } }
+        val l2 = db.collection("messages").whereEqualTo("receiverId", userId).addSnapshotListener { _, _ -> scope.launch { runCatching { refresh() } } }
+        onDispose { l1.remove(); l2.remove() }
+    }
+    if (active != null) {
+        NativeThreadScreen(userId, active!!, { active = null })
+        return
+    }
+    val labels = listOf("Chats", "Calls", "Discover", "Profile")
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(if (tab == 0) "Duo Talk" else labels[tab], fontWeight = FontWeight.Bold) },
+                actions = { TextButton(onClick = onTheme) { Text(if (dark) "Light" else "Dark") } }
+            )
+        },
+        bottomBar = {
+            NavigationBar {
+                labels.forEachIndexed { index, label ->
+                    NavigationBarItem(selected = tab == index, onClick = { tab = index },
+                        icon = { Icon(if (index == 0) Icons.Default.Chat else Icons.Default.Chat, label) },
+                        label = { Text(label) })
+                }
+            }
+        }
+    ) { pad ->
+        when (tab) {
+            0 -> Column(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp)) {
+                OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), placeholder = { Text("Search chats") }, singleLine = true)
+                if (loading) Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                else if (threads.isEmpty()) EmptyNative("No chats yet", "Your existing conversations will appear here.")
+                else LazyColumn {
+                    items(threads.filter { it.name.contains(search, true) || it.id.contains(search, true) }, key = { it.id }) { thread ->
+                        Row(Modifier.fillMaxWidth().clickable { active = thread }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(50.dp).background(Color(0xFFE7F0FF), CircleShape), contentAlignment = Alignment.Center) {
+                                Text(thread.name.take(1).uppercase(), color = Color(0xFF1877F2), fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(thread.name, fontWeight = FontWeight.SemiBold)
+                                Text(thread.preview, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                            }
+                        }
+                        HorizontalDivider()
+                    }
+                }
+            }
+            1 -> EmptyNative("Calls", "Native audio and video calling is being migrated.")
+            2 -> EmptyNative("Discover", "People discovery is being migrated.")
+            else -> Column(Modifier.fillMaxSize().padding(pad).padding(20.dp)) {
+                Text(name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("@" + userId, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(16.dp))
+                OutlinedButton(onClick = onLogout) { Text("Sign out") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NativeThreadScreen(userId: String, peer: NativeThread, onBack: () -> Unit) {
+    val db = remember { FirebaseFirestore.getInstance() }
+    val scope = rememberCoroutineScope()
+    val room = remember(userId, peer.id) { listOf(userId, peer.id).sorted().joinToString("__") }
+    var messages by remember { mutableStateOf<List<NativeLine>>(emptyList()) }
+    var draft by remember { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+
+    DisposableEffect(room) {
+        val registration: ListenerRegistration = db.collection("messages").whereEqualTo("roomKey", room)
+            .orderBy("createdAt", Query.Direction.ASCENDING).addSnapshotListener { snap, ex ->
+                if (ex != null) error = ex.localizedMessage ?: "Unable to load messages"
+                else messages = snap?.documents.orEmpty().mapNotNull { doc ->
+                    if (doc.getBoolean("deletedForEveryone") == true) return@mapNotNull null
+                    if ((doc.get("deletedFor") as? List<*>)?.contains(userId) == true) return@mapNotNull null
+                    NativeLine(doc.id, doc.getString("senderId") ?: "", doc.getString("text") ?: "", doc.getLong("createdAt") ?: 0L)
+                }
+            }
+        onDispose { registration.remove() }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") }
+            Column { Text(peer.name, fontWeight = FontWeight.Bold); Text("@" + peer.id, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        HorizontalDivider()
+        if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp))
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(12.dp), contentPadding = PaddingValues(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(messages, key = { it.id }) { msg ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (msg.sender == userId) Arrangement.End else Arrangement.Start) {
+                    Column(Modifier.widthIn(max = 290.dp).background(if (msg.sender == userId) Color(0xFF1877F2) else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(17.dp)).padding(12.dp)) {
+                        Text(msg.text, color = if (msg.sender == userId) Color.White else MaterialTheme.colorScheme.onSurface)
+                        if (msg.time > 0) Text(SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(msg.time)), fontSize = 10.sp, color = if (msg.sender == userId) Color.White.copy(alpha = .7f) else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(draft, { draft = it; error = "" }, Modifier.weight(1f), placeholder = { Text("Message") }, maxLines = 4, shape = RoundedCornerShape(24.dp))
+            IconButton(enabled = draft.isNotBlank() && !sending, onClick = {
+                val text = draft.trim()
+                if (text.isEmpty()) return@IconButton
+                sending = true
+                scope.launch {
+                    try {
+                        val now = System.currentTimeMillis()
+                        val id = "m_" + now + "_" + (1000..9999).random()
+                        val senderName = FirebaseAuth.getInstance().currentUser?.displayName ?: userId
+                        val data = hashMapOf<String, Any?>(
+                            "id" to id, "roomKey" to room, "senderId" to userId, "senderName" to senderName,
+                            "receiverId" to peer.id, "kind" to "text", "text" to text,
+                            "deliveryStatus" to "sent", "deliveredAt" to null, "seenAt" to null,
+                            "deletedFor" to emptyList<String>(), "deletedForEveryone" to false,
+                            "editedAt" to null, "time" to SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(now)),
+                            "createdAt" to now
+                        )
+                        db.collection("messages").document(id).set(data).await()
+                        db.collection("users").document(userId).set(
+                            mapOf("chatList" to FieldValue.arrayUnion(peer.id)),
+                            com.google.firebase.firestore.SetOptions.merge()
+                        ).await()
+                        draft = ""
+                    } catch (e: Exception) { error = e.localizedMessage ?: "Message could not be sent" }
+                    finally { sending = false }
+                }
+            }) {
+                if (sending) CircularProgressIndicator(Modifier.size(20.dp)) else Icon(Icons.Default.Send, "Send", tint = Color(0xFF1877F2))
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyNative(title: String, subtitle: String) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(26.dp)) {
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+            Spacer(Modifier.height(6.dp))
+            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
