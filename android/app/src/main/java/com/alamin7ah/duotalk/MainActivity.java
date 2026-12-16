@@ -13,7 +13,6 @@ import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
-import android.graphics.drawable.ColorDrawable;
 import android.media.AudioAttributes;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
@@ -34,7 +33,6 @@ import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
-import androidx.activity.OnBackPressedCallback;
 import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
@@ -81,38 +79,6 @@ public class MainActivity extends BridgeActivity {
     private int previousVolumeControlStream = -1;
     private boolean callAudioActive = false;
     private boolean callSpeakerOn = false;
-    private OnBackPressedCallback duoBackPressedCallback;
-    private boolean nativeBackDispatchPending = false;
-
-    private void dispatchNativeBackToWebApp(final int attempt) {
-        if (this.bridge == null || this.bridge.getWebView() == null) {
-            if (attempt < 24) {
-                ringbackHandler.postDelayed(() -> dispatchNativeBackToWebApp(attempt + 1), 100);
-            } else {
-                nativeBackDispatchPending = false;
-                finish();
-            }
-            return;
-        }
-
-        this.bridge.getWebView().evaluateJavascript(
-                "(function(){try{if(typeof window.DuoHandleNativeBack!=='function')return 'pending';return window.DuoHandleNativeBack()?'handled':'exit';}catch(e){return 'pending';}})()",
-                value -> {
-                    if ("\"handled\"".equals(value)) {
-                        nativeBackDispatchPending = false;
-                    } else if ("\"exit\"".equals(value)) {
-                        nativeBackDispatchPending = false;
-                        if (duoBackPressedCallback != null) duoBackPressedCallback.setEnabled(false);
-                        finish();
-                    } else if (attempt < 24) {
-                        ringbackHandler.postDelayed(() -> dispatchNativeBackToWebApp(attempt + 1), 100);
-                    } else {
-                        nativeBackDispatchPending = false;
-                        Log.e("DuoTalkBack", "Web Back handler did not become ready; keeping app open");
-                    }
-                }
-        );
-    }
 
     private final BroadcastReceiver callActionReceiver = new BroadcastReceiver() {
         @Override
@@ -172,29 +138,26 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
+    // Route Android system Back through the same in-app page stack.
+    @Override
+    public void onBackPressed() {
+        if (this.bridge != null && this.bridge.getWebView() != null) {
+            this.bridge.getWebView().evaluateJavascript(
+                    "(function(){return (typeof window.DuoHandleNativeBack==='function' && window.DuoHandleNativeBack()) ? 'handled' : 'exit';})()",
+                    value -> {
+                        if (!"\"handled\"".equals(value)) {
+                            MainActivity.super.onBackPressed();
+                        }
+                    }
+            );
+            return;
+        }
+        super.onBackPressed();
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
-        // Register with AndroidX so both gesture and button Back enter the same
-        // handler instead of relying on the legacy Activity.onBackPressed override.
-        duoBackPressedCallback = new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                if (nativeBackDispatchPending) return;
-                nativeBackDispatchPending = true;
-                dispatchNativeBackToWebApp(0);
-            }
-        };
-        getOnBackPressedDispatcher().addCallback(this, duoBackPressedCallback);
-
-        // Keep the activity and WebView surface on the branded splash color while
-        // Chromium is creating/drawing the first page, avoiding a black flash.
-        getWindow().setBackgroundDrawable(new ColorDrawable(Color.rgb(245, 250, 255)));
-        if (this.bridge != null && this.bridge.getWebView() != null) {
-            this.bridge.getWebView().setBackgroundColor(Color.rgb(245, 250, 255));
-        }
-
 
         Window window = getWindow();
         WindowCompat.setDecorFitsSystemWindows(window, false);
