@@ -286,7 +286,7 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
         HorizontalDivider()
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp))
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(12.dp), contentPadding = PaddingValues(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(messages, key = { it.id }) { msg ->
+            items(messages.sortedBy { it.time }, key = { it.id }) { msg ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (msg.sender == userId) Arrangement.End else Arrangement.Start) {
                     Column(Modifier.widthIn(max = 290.dp).background(if (msg.sender == userId) Color(0xFF1877F2) else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(17.dp)).padding(12.dp)) {
                         if (msg.kind == "image" && msg.photoData.isNotBlank()) {
