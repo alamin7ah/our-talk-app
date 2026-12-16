@@ -253,7 +253,17 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
             items(messages, key = { it.id }) { msg ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (msg.sender == userId) Arrangement.End else Arrangement.Start) {
                     Column(Modifier.widthIn(max = 290.dp).background(if (msg.sender == userId) Color(0xFF1877F2) else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(17.dp)).padding(12.dp)) {
-                        Text(msg.text, color = if (msg.sender == userId) Color.White else MaterialTheme.colorScheme.onSurface)
+                        if (msg.kind == "image" && msg.photoData.isNotBlank()) {
+                            val bitmap = remember(msg.photoData) {
+                                runCatching {
+                                    val payload = msg.photoData.substringAfter(",", msg.photoData)
+                                    val bytes = Base64.decode(payload, Base64.DEFAULT)
+                                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                                }.getOrNull()
+                            }
+                            if (bitmap != null) Image(bitmap, null, Modifier.widthIn(max = 250.dp).heightIn(max = 320.dp))
+                        }
+                        if (msg.text.isNotBlank()) Text(msg.text, color = if (msg.sender == userId) Color.White else MaterialTheme.colorScheme.onSurface)
                         if (msg.time > 0) Text(SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(msg.time)), fontSize = 10.sp, color = if (msg.sender == userId) Color.White.copy(alpha = .7f) else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
