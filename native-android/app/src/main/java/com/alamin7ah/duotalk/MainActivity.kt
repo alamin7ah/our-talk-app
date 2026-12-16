@@ -82,6 +82,27 @@ class MainActivity : ComponentActivity() {
             pendingIncomingCallId = null; pendingOpenPeerId = null; pendingOpenGroupId = null; pendingRedialPeerId = null; pendingOpenCalls = false; pendingReplyPeerId = null; pendingReplyGroupId = null; pendingReplyText = null
         } }
     }
+    override fun onStart() {
+        super.onStart()
+        updatePresence(true)
+    }
+
+    override fun onStop() {
+        updatePresence(false)
+        super.onStop()
+    }
+
+    private fun updatePresence(online: Boolean) {
+        val id = getSharedPreferences("duotalk_native_session", 0).getString("userId", "").orEmpty()
+        if (id.isBlank()) return
+        runCatching {
+            FirebaseFirestore.getInstance().collection("users").document(id).set(
+                mapOf("online" to online, "lastSeenAt" to System.currentTimeMillis()),
+                com.google.firebase.firestore.SetOptions.merge()
+            )
+        }
+    }
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -133,8 +154,12 @@ private fun DuoTalkNativeApp(incomingCallId: String?, openPeerId: String?, openG
                     userId = profile.getString("userId") ?: profile.id
                     prefs.edit().putString("displayName", displayName).putString("userId", userId).apply()
                     signedIn = true
-                } else if (userId.isBlank()) {
+                } else {
+                    prefs.edit().remove("userId").remove("displayName").apply()
+                    userId = ""
+                    displayName = ""
                     signedIn = false
+                    auth.signOut()
                 }
             } catch (_: Exception) {
                 val cachedId = prefs.getString("userId", "").orEmpty()
@@ -150,6 +175,7 @@ private fun DuoTalkNativeApp(incomingCallId: String?, openPeerId: String?, openG
             sessionLoading = false
             userId = ""
             displayName = ""
+            prefs.edit().remove("userId").remove("displayName").apply()
         }
     }
     MaterialTheme(
@@ -174,6 +200,10 @@ private fun DuoTalkNativeApp(incomingCallId: String?, openPeerId: String?, openG
                     onIncomingHandled = onIncomingHandled,
                     onTheme = { dark = !dark; prefs.edit().putBoolean("darkMode", dark).apply() },
                     onLogout = {
+                        FirebaseFirestore.getInstance().collection("users").document(userId).set(
+                            mapOf("online" to false, "lastSeenAt" to System.currentTimeMillis()),
+                            com.google.firebase.firestore.SetOptions.merge()
+                        )
                         prefs.edit().remove("userId").remove("displayName").apply()
                         auth.signOut()
                         signedIn = false
@@ -187,6 +217,10 @@ private fun DuoTalkNativeApp(incomingCallId: String?, openPeerId: String?, openG
                     userId = id
                     prefs.edit().putString("displayName", name).putString("userId", id).apply()
                     signedIn = true
+                    FirebaseFirestore.getInstance().collection("users").document(id).set(
+                        mapOf("online" to true, "lastSeenAt" to System.currentTimeMillis()),
+                        com.google.firebase.firestore.SetOptions.merge()
+                    )
                 })
             }
         }
