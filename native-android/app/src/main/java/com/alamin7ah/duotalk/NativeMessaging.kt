@@ -297,42 +297,61 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
-    var result by remember { mutableStateOf<NativeThread?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("Search for a Duo Talk username.") }
+    var people by remember { mutableStateOf<List<NativeThread>>(emptyList()) }
+    var following by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var blocked by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var loading by remember { mutableStateOf(true) }
+    var message by remember { mutableStateOf("") }
+
+    LaunchedEffect(myId) {
+        runCatching {
+            val me = db.collection("users").document(myId).get().await()
+            following = (me.get("following") as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet()
+            blocked = (me.get("blockedUsers") as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet()
+            val all = db.collection("users").limit(100).get().await()
+            people = all.documents.mapNotNull { doc ->
+                val id = doc.getString("userId") ?: doc.id
+                if (id == myId || id in blocked || (doc.get("blockedUsers") as? List<*>)?.contains(myId) == true) null
+                else NativeThread(id, doc.getString("name") ?: id, doc.getString("bio") ?: "Duo Talk member", doc.getLong("createdAt") ?: 0L)
+            }.sortedBy { it.name.lowercase() }
+        }.onFailure { message = it.localizedMessage ?: "Could not load people" }
+        loading = false
+    }
+
     Column(Modifier.fillMaxSize().padding(18.dp)) {
-        Text("Find people", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Discover people", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(query, { query = it; result = null }, Modifier.fillMaxWidth(), label = { Text("Username") }, singleLine = true)
-        Spacer(Modifier.height(8.dp))
-        Button(enabled = query.trim().length >= 3 && !busy, onClick = {
-            busy = true
-            message = ""
-            scope.launch {
-                try {
-                    val id = query.trim().removePrefix("@")
-                    val doc = db.collection("users").document(id).get().await()
-                    result = if (doc.exists() && id != myId) NativeThread(id, doc.getString("name") ?: id, "Start a conversation", 0L) else null
-                    if (result == null) message = "No user found with that username."
-                } catch (e: Exception) { message = e.localizedMessage ?: "Search failed." }
-                finally { busy = false }
-            }
-        }) { if (busy) CircularProgressIndicator(Modifier.size(18.dp)) else Text("Search") }
-        Spacer(Modifier.height(14.dp))
-        if (result != null) {
-            val person = result!!
-            Row(Modifier.fillMaxWidth().clickable { onOpen(person) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(48.dp).background(Color(0xFFE7F0FF), CircleShape), contentAlignment = Alignment.Center) {
-                    Text(person.name.take(1).uppercase(), color = Color(0xFF1877F2), fontWeight = FontWeight.Bold)
+        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search name or username") }, singleLine = true)
+        Spacer(Modifier.height(12.dp))
+        if (loading) CircularProgressIndicator()
+        else if (people.isEmpty()) Text(message.ifBlank { "No people found." }, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else LazyColumn {
+            items(people.filter { it.name.contains(query, true) || it.id.contains(query, true) }, key = { it.id }) { person ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(44.dp).background(Color(0xFFE7F0FF), CircleShape), contentAlignment = Alignment.Center) {
+                        Text(person.name.take(1).uppercase(), color = Color(0xFF1877F2), fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(person.name, fontWeight = FontWeight.SemiBold)
+                        Text("@" + person.id, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                    }
+                    TextButton(onClick = {
+                        val wasFollowing = person.id in following
+                        scope.launch {
+                            runCatching {
+                                val value = if (wasFollowing) FieldValue.arrayRemove(person.id) else FieldValue.arrayUnion(person.id)
+                                db.collection("users").document(myId).update("following", value).await()
+                                following = if (wasFollowing) following - person.id else following + person.id
+                            }.onFailure { message = it.localizedMessage ?: "Follow update failed" }
+                        }
+                    }) { Text(if (person.id in following) "Following" else "Follow") }
+                    TextButton(onClick = { onOpen(person) }) { Text("Chat") }
                 }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(person.name, fontWeight = FontWeight.SemiBold)
-                    Text("@" + person.id, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                TextButton(onClick = { onOpen(person) }) { Text("Message") }
+                HorizontalDivider()
             }
-        } else Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (message.isNotBlank() && people.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
     }
 }
 
