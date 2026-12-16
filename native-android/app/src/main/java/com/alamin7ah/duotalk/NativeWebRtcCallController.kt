@@ -332,14 +332,20 @@ class NativeWebRtcCallController(
     }
 
     fun isFrontFacing(): Boolean = frontFacing
-    fun switchCamera(onFacingChanged: (Boolean) -> Unit) {
-        val camera = capturer ?: return
+    fun switchCamera(onFacingChanged: (Boolean) -> Unit, onError: (String) -> Unit = {}) {
+        val camera = capturer
+        if (camera == null) {
+            onError("Camera is not ready yet.")
+            return
+        }
         camera.switchCamera(object : CameraVideoCapturer.CameraSwitchHandler {
             override fun onCameraSwitchDone(isFrontCamera: Boolean) {
                 frontFacing = isFrontCamera
                 onFacingChanged(isFrontCamera)
             }
-            override fun onCameraSwitchError(errorDescription: String) { }
+            override fun onCameraSwitchError(errorDescription: String) {
+                onError(errorDescription.ifBlank { "This device could not switch cameras." })
+            }
         })
     }
     fun setSpeaker(enabled: Boolean) { audioManager.isSpeakerphoneOn = enabled }
