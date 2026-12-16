@@ -24,6 +24,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
+import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.text.SimpleDateFormat
@@ -71,7 +72,15 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, onTheme
         loading = false
     }
 
-    LaunchedEffect(userId) { runCatching { refresh() }.onFailure { loading = false } }
+    LaunchedEffect(userId) {
+        runCatching { refresh() }.onFailure { loading = false }
+        runCatching {
+            val token = FirebaseMessaging.getInstance().token.await()
+            db.collection("users").document(userId).collection("private").document("push")
+                .set(mapOf("fcmTokens" to FieldValue.arrayUnion(token), "updatedAt" to System.currentTimeMillis()),
+                    com.google.firebase.firestore.SetOptions.merge()).await()
+        }
+    }
     DisposableEffect(userId) {
         val l1 = db.collection("messages").whereEqualTo("senderId", userId).addSnapshotListener { _, _ -> scope.launch { runCatching { refresh() } } }
         val l2 = db.collection("messages").whereEqualTo("receiverId", userId).addSnapshotListener { _, _ -> scope.launch { runCatching { refresh() } } }
