@@ -1216,9 +1216,13 @@
         window.addEventListener("online", () => setMyPresence(true));
       }
 
+      // v1.4.4 navigation model: each opened page adds one browser-history entry.
       function pushNavClose(fn, isActive = null) {
         if (typeof fn !== "function") return;
         navStack.push({ close: fn, isActive: typeof isActive === "function" ? isActive : () => true });
+        if (!isPoppingState) {
+          try { history.pushState({ duoStack: navStack.length, t: Date.now() }, ""); } catch {}
+        }
       }
 
       function closeTopNav() {
@@ -1271,7 +1275,8 @@
         },
         pushNavClose,
         backNav() {
-          return closeTopNav();
+          if (!navStack.length) return false;
+          try { history.back(); return true; } catch { return false; }
         }
       };
 
@@ -1439,32 +1444,13 @@
         history.pushState({ duoGuard: true }, "");
       } catch {}
 
-      // Keep one root browser-history guard. In-app Back is handled by one
-      // stack so native Back, page Back buttons and browser popstate stay aligned.
+      // Native Android Back button/gesture: same history-based navigation as v1.4.4.
       window.DuoHandleNativeBack = function () {
         const activeTab = document.querySelector(".tab-panel.active");
         if (typeof window.DuoAdminBack === "function" && window.DuoAdminBack()) return true;
-        const overlays = [...document.querySelectorAll(".modal-backdrop:not(.hidden), .clt-overlay:not(.hidden)")];
-        if (overlays.length) {
-          overlays[overlays.length - 1].classList.add("hidden");
-          homeExitCount = 0;
-          return true;
-        }
-        if (closeTopNav()) { homeExitCount = 0; return true; }
-        if (activeTab && activeTab.id !== "viewHome") {
-          switchTab("viewHome");
-          homeExitCount = 0;
-          return true;
-        }
-        homeExitCount += 1;
-        if (homeExitCount === 1) {
-          window.DuoCore.showToast("Press Back again to exit");
-          clearTimeout(window.DuoCore._exitTimer);
-          window.DuoCore._exitTimer = setTimeout(() => { homeExitCount = 0; }, 2200);
-          return true;
-        }
-        homeExitCount = 0;
-        return false;
+        const hasSubPage = navStack.length > 0 || (activeTab && activeTab.id !== "viewHome");
+        if (!hasSubPage) return false;
+        try { history.back(); return true; } catch { return false; }
       };
 
       window.addEventListener("popstate", () => {
@@ -1479,9 +1465,7 @@
             }
           }
           try { history.pushState({ duoGuard: true, t: Date.now() }, ""); } catch {}
-          if (handled) {
-            homeExitCount = 0;
-          } else {
+          if (!handled) {
             homeExitCount += 1;
             if (homeExitCount === 1) {
               window.DuoCore.showToast("Press Back again to exit");
@@ -1489,7 +1473,10 @@
               window.DuoCore._exitTimer = setTimeout(() => { homeExitCount = 0; }, 2200);
             } else {
               homeExitCount = 0;
+              try { history.go(-2); } catch {}
             }
+          } else {
+            homeExitCount = 0;
           }
         } finally {
           setTimeout(() => { isPoppingState = false; }, 40);
