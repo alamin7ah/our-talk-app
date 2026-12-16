@@ -52,6 +52,8 @@ class MainActivity : ComponentActivity() {
     private var pendingIncomingCallId by mutableStateOf<String?>(null)
     private var pendingOpenPeerId by mutableStateOf<String?>(null)
     private var pendingOpenGroupId by mutableStateOf<String?>(null)
+    private var pendingRedialPeerId by mutableStateOf<String?>(null)
+    private var pendingOpenCalls by mutableStateOf(false)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -71,8 +73,8 @@ class MainActivity : ComponentActivity() {
         window.navigationBarColor = android.graphics.Color.rgb(255,255,255)
         window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         handleNativeIntent(intent)
-        setContent { DuoTalkNativeApp(pendingIncomingCallId, pendingOpenPeerId, pendingOpenGroupId) {
-            pendingIncomingCallId = null; pendingOpenPeerId = null; pendingOpenGroupId = null
+        setContent { DuoTalkNativeApp(pendingIncomingCallId, pendingOpenPeerId, pendingOpenGroupId, pendingRedialPeerId, pendingOpenCalls) {
+            pendingIncomingCallId = null; pendingOpenPeerId = null; pendingOpenGroupId = null; pendingRedialPeerId = null; pendingOpenCalls = false
         } }
     }
     override fun onNewIntent(intent: android.content.Intent) {
@@ -87,6 +89,8 @@ class MainActivity : ComponentActivity() {
                 pendingOpenPeerId = intent.getStringExtra("senderUid")
                 pendingOpenGroupId = intent.getStringExtra("groupId")?.takeIf { it.isNotBlank() }
             }
+            "com.alamin7ah.duotalk.PUSH_OPEN_CALLS" -> pendingOpenCalls = true
+            "com.alamin7ah.duotalk.PUSH_REDIAL" -> pendingRedialPeerId = intent.getStringExtra("peerUid")
         }
     }
 }
