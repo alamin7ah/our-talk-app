@@ -153,7 +153,7 @@ class NativeWebRtcCallController(
         peer = createPeer()
         prepareMedia(video)
         val offer = suspendOffer(peer!!)
-        peer!!.setLocalDescription(NoopSdpObserver, offer)
+        suspendSetLocal(peer!!, offer)
         ref.set(
             mapOf("status" to "ringing", "offer" to mapOf("type" to offer.type.canonicalForm(), "sdp" to offer.description)),
             com.google.firebase.firestore.SetOptions.merge()
@@ -183,7 +183,7 @@ class NativeWebRtcCallController(
         suspendSetRemote(peer!!, offer)
         flushQueuedIce()
         val answer = suspendAnswer(peer!!)
-        peer!!.setLocalDescription(NoopSdpObserver, answer)
+        suspendSetLocal(peer!!, answer)
         ref.set(
             mapOf(
                 "status" to "accepted",
@@ -342,6 +342,15 @@ class NativeWebRtcCallController(
                 override fun onCreateFailure(error: String) { cont.resumeWith(Result.failure(IllegalStateException(error))) }
             }, MediaConstraints())
         }
+
+    private suspend fun suspendSetLocal(pc: PeerConnection, desc: SessionDescription) {
+        kotlinx.coroutines.suspendCancellableCoroutine<Unit> { cont ->
+            pc.setLocalDescription(object : SdpObserver by NoopSdpObserver {
+                override fun onSetSuccess() { cont.resume(Unit) {} }
+                override fun onSetFailure(error: String) { cont.resumeWith(Result.failure(IllegalStateException(error))) }
+            }, desc)
+        }
+    }
 
     private suspend fun suspendSetRemote(pc: PeerConnection, desc: SessionDescription) {
         kotlinx.coroutines.suspendCancellableCoroutine<Unit> { cont ->
