@@ -741,6 +741,16 @@ private fun NativeProfile(userId: String, fallbackName: String, onLogout: () -> 
     var loading by remember { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
+    var followersCount by remember { mutableIntStateOf(0) }
+    var followingCount by remember { mutableIntStateOf(0) }
+    var friendsPrivate by remember { mutableStateOf(false) }
+    var followingPrivate by remember { mutableStateOf(false) }
+    var followersCountVisible by remember { mutableStateOf(true) }
+    var followingCountVisible by remember { mutableStateOf(true) }
+    var showSettings by remember { mutableStateOf(false) }
+    val settingsPrefs = remember { context.getSharedPreferences("duotalk_native_preferences", 0) }
+    var callNotifications by remember { mutableStateOf(settingsPrefs.getBoolean("callNotifications", true)) }
+    var messageNotifications by remember { mutableStateOf(settingsPrefs.getBoolean("messageNotifications", true)) }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) scope.launch {
             saving = true
@@ -762,6 +772,22 @@ private fun NativeProfile(userId: String, fallbackName: String, onLogout: () -> 
             gender = p.getString("gender") ?: "Male"
             dob = p.getString("dob") ?: ""
             photoUrl = p.getString("photoURL") ?: ""
+            val followingList = (p.get("following") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+            followingCount = followingList.size
+            friendsPrivate = p.getBoolean("friendsListPrivate") ?: false
+            followingPrivate = p.getBoolean("followingListPrivate") ?: false
+            followersCountVisible = p.getBoolean("followersCountVisible") ?: true
+            followingCountVisible = p.getBoolean("followingCountVisible") ?: true
+            val realFollowers = db.collection("users").whereArrayContains("following", userId).get().await().size()
+            var offset = 0L
+            runCatching {
+                val controls = db.collection("adminUserControls").document(userId).get().await()
+                val expiry = (controls.get("premiumExpiresAt") as? Number)?.toLong() ?: 0L
+                val premiumActive = controls.getBoolean("premium") == true && (expiry == 0L || expiry > System.currentTimeMillis())
+                val customOffset = (controls.get("customFollowerOffset") as? Number)?.toLong() ?: 0L
+                if (premiumActive && customOffset > 0L) offset = customOffset
+            }
+            followersCount = (realFollowers.toLong() + offset).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         }
         loading = false
     }
@@ -782,6 +808,11 @@ private fun NativeProfile(userId: String, fallbackName: String, onLogout: () -> 
         }
         TextButton(onClick = { photoPicker.launch("image/*") }, enabled = !saving) { Text("Change profile photo") }
         Text("@" + userId, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            Text("Followers: " + if (followersCountVisible) followersCount.toString() else "Private", fontWeight = FontWeight.SemiBold)
+            Text("Following: " + if (followingCountVisible) followingCount.toString() else "Private", fontWeight = FontWeight.SemiBold)
+        }
+        TextButton(onClick = { showSettings = true }) { Text("Settings & privacy") }
         Spacer(Modifier.height(16.dp))
         if (loading) CircularProgressIndicator()
         else {
@@ -812,4 +843,56 @@ private fun NativeProfile(userId: String, fallbackName: String, onLogout: () -> 
         Spacer(Modifier.weight(1f))
         OutlinedButton(onClick = onLogout) { Text("Sign out") }
     }
+    if (showSettings) AlertDialog(
+        onDismissRequest = { showSettings = false },
+        title = { Text("Settings & privacy") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text("Friends list private"); Text("Hide your friends list", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Switch(checked = friendsPrivate, onCheckedChange = { value ->
+                        friendsPrivate = value
+                        scope.launch { runCatching { db.collection("users").document(userId).set(mapOf("friendsListPrivate" to value), com.google.firebase.firestore.SetOptions.merge()).await() } }
+                    })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text("Following list private"); Text("Hide who you follow", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Switch(checked = followingPrivate, onCheckedChange = { value ->
+                        followingPrivate = value
+                        scope.launch { runCatching { db.collection("users").document(userId).set(mapOf("followingListPrivate" to value), com.google.firebase.firestore.SetOptions.merge()).await() } }
+                    })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text("Show followers count") }
+                    Switch(checked = followersCountVisible, onCheckedChange = { value ->
+                        followersCountVisible = value
+                        scope.launch { runCatching { db.collection("users").document(userId).set(mapOf("followersCountVisible" to value), com.google.firebase.firestore.SetOptions.merge()).await() } }
+                    })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text("Show following count") }
+                    Switch(checked = followingCountVisible, onCheckedChange = { value ->
+                        followingCountVisible = value
+                        scope.launch { runCatching { db.collection("users").document(userId).set(mapOf("followingCountVisible" to value), com.google.firebase.firestore.SetOptions.merge()).await() } }
+                    })
+                }
+                HorizontalDivider()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text("Call notifications") }
+                    Switch(checked = callNotifications, onCheckedChange = { value ->
+                        callNotifications = value
+                        settingsPrefs.edit().putBoolean("callNotifications", value).apply()
+                    })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text("Message notifications") }
+                    Switch(checked = messageNotifications, onCheckedChange = { value ->
+                        messageNotifications = value
+                        settingsPrefs.edit().putBoolean("messageNotifications", value).apply()
+                    })
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Done") }
+    )
 }

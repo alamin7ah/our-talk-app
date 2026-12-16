@@ -45,6 +45,13 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
         Map<String, String> data = remoteMessage.getData();
         String type = data.get("type");
         if (type == null) return;
+        android.content.SharedPreferences preferences = getSharedPreferences("duotalk_native_preferences", MODE_PRIVATE);
+        if ("message".equals(type) && !preferences.getBoolean("messageNotifications", true)) return;
+        if ("call".equals(type) && !preferences.getBoolean("callNotifications", true)) return;
+        if ("call_cancel".equals(type) && !preferences.getBoolean("callNotifications", true)) {
+            NotificationManagerCompat.from(this).cancel(CALL_ID);
+            return;
+        }
         if (("call".equals(type) || "message".equals(type)) && isAppForeground() && isScreenInteractive() && !isDeviceLocked()) return;
         ensureChannels();
         String title = safe(data.get("senderName"), "New message");
