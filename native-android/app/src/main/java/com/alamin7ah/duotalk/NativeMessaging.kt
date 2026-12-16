@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -365,6 +366,8 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
     val room = remember(userId, peer.id, peer.groupId) { peer.groupId?.let { "group_" + it } ?: listOf(userId, peer.id).sorted().joinToString("__") }
     var messages by remember { mutableStateOf<List<NativeLine>>(emptyList()) }
     var draft by remember { mutableStateOf("") }
+    var editingMessageId by remember { mutableStateOf<String?>(null) }
+    var selectedMessage by remember { mutableStateOf<NativeLine?>(null) }
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -430,7 +433,7 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(12.dp), contentPadding = PaddingValues(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(messages.sortedBy { it.time }, key = { it.id }) { msg ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (msg.sender == userId) Arrangement.End else Arrangement.Start) {
-                    Column(Modifier.widthIn(max = 290.dp).background(if (msg.sender == userId) Color(0xFF1877F2) else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(17.dp)).padding(12.dp)) {
+                    Column(Modifier.widthIn(max = 290.dp).combinedClickable(onClick = {}, onLongClick = { selectedMessage = msg }).background(if (msg.sender == userId) Color(0xFF1877F2) else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(17.dp)).padding(12.dp)) {
                         if (msg.kind == "image" && msg.photoData.isNotBlank()) {
                             val bitmap = remember(msg.photoData) {
                                 runCatching {
@@ -461,6 +464,12 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
                 scope.launch {
                     try {
                         val now = System.currentTimeMillis()
+                        if (editingMessageId != null) {
+                            db.collection("messages").document(editingMessageId!!).update(mapOf("text" to text, "editedAt" to now)).await()
+                            draft = ""
+                            editingMessageId = null
+                            return@launch
+                        }
                         val id = "m_" + now + "_" + (1000..9999).random()
                         val senderName = ownName
                         val data = hashMapOf<String, Any?>(
@@ -502,6 +511,40 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
                 if (sending) CircularProgressIndicator(Modifier.size(20.dp)) else Icon(Icons.Default.Send, "Send", tint = Color(0xFF1877F2))
             }
         }
+    }
+    if (selectedMessage != null) {
+        val message = selectedMessage!!
+        AlertDialog(
+            onDismissRequest = { selectedMessage = null },
+            title = { Text("Message options") },
+            text = { Text(if (message.sender == userId) "Manage your message." else "Remove this message from your chat.") },
+            confirmButton = {
+                Row {
+                    if (message.sender == userId && message.kind == "text") TextButton(onClick = {
+                        draft = message.text
+                        editingMessageId = message.id
+                        selectedMessage = null
+                    }) { Text("Edit") }
+                    TextButton(onClick = {
+                        scope.launch {
+                            runCatching {
+                                db.collection("messages").document(message.id).update("deletedFor", FieldValue.arrayUnion(userId)).await()
+                            }.onFailure { error = it.localizedMessage ?: "Could not delete message" }
+                        }
+                        selectedMessage = null
+                    }) { Text("Delete for me") }
+                    if (message.sender == userId) TextButton(onClick = {
+                        scope.launch {
+                            runCatching {
+                                db.collection("messages").document(message.id).update("deletedForEveryone", true).await()
+                            }.onFailure { error = it.localizedMessage ?: "Could not delete message" }
+                        }
+                        selectedMessage = null
+                    }) { Text("Delete for everyone") }
+                }
+            },
+            dismissButton = { TextButton(onClick = { selectedMessage = null }) { Text("Cancel") } }
+        )
     }
 }
 
