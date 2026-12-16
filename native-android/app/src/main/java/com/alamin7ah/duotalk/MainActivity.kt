@@ -50,6 +50,8 @@ private val DuoGreen = Color(0xFF20D68A)
 
 class MainActivity : ComponentActivity() {
     private var pendingIncomingCallId by mutableStateOf<String?>(null)
+    private var pendingOpenPeerId by mutableStateOf<String?>(null)
+    private var pendingOpenGroupId by mutableStateOf<String?>(null)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -68,13 +70,24 @@ class MainActivity : ComponentActivity() {
         window.statusBarColor = android.graphics.Color.rgb(255,255,255)
         window.navigationBarColor = android.graphics.Color.rgb(255,255,255)
         window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-        if (intent?.action == "com.alamin7ah.duotalk.PUSH_ANSWER") pendingIncomingCallId = intent.getStringExtra("callId")
-        setContent { DuoTalkNativeApp(pendingIncomingCallId) { pendingIncomingCallId = null } }
+        handleNativeIntent(intent)
+        setContent { DuoTalkNativeApp(pendingIncomingCallId, pendingOpenPeerId, pendingOpenGroupId) {
+            pendingIncomingCallId = null; pendingOpenPeerId = null; pendingOpenGroupId = null
+        } }
     }
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.action == "com.alamin7ah.duotalk.PUSH_ANSWER") pendingIncomingCallId = intent.getStringExtra("callId")
+        handleNativeIntent(intent)
+    }
+    private fun handleNativeIntent(intent: android.content.Intent?) {
+        when (intent?.action) {
+            "com.alamin7ah.duotalk.PUSH_ANSWER" -> pendingIncomingCallId = intent.getStringExtra("callId")
+            "com.alamin7ah.duotalk.PUSH_OPEN_MESSAGE" -> {
+                pendingOpenPeerId = intent.getStringExtra("senderUid")
+                pendingOpenGroupId = intent.getStringExtra("groupId")?.takeIf { it.isNotBlank() }
+            }
+        }
     }
 }
 
