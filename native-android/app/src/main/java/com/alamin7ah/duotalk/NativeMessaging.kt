@@ -111,6 +111,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
     var incomingPromptId by remember { mutableStateOf<String?>(null) }
     var search by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
+    var refreshing by remember { mutableStateOf(false) }
 
     suspend fun refresh() {
         val profile = db.collection("users").document(userId).get().await()
@@ -320,17 +321,29 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
                 OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), placeholder = { Text("Search chats") }, singleLine = true)
                 if (loading) Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 else if (threads.isEmpty()) EmptyNative("No chats yet", "Your existing conversations will appear here.")
-                else LazyColumn {
-                    items(threads.filter { it.name.contains(search, true) || it.id.contains(search, true) }, key = { it.id }) { thread ->
-                        Row(Modifier.fillMaxWidth().combinedClickable(onClick = { active = thread }, onLongClick = { selectedThreadForMenu = thread }).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            NativeAvatar(thread.name, thread.photoUrl, 50.dp)
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(thread.name, fontWeight = FontWeight.SemiBold)
-                                Text(thread.preview, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                            }
+                else androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+                    isRefreshing = refreshing,
+                    onRefresh = {
+                        scope.launch {
+                            refreshing = true
+                            runCatching { refresh() }
+                            refreshing = false
                         }
-                        HorizontalDivider()
+                    },
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                ) {
+                    LazyColumn {
+                        items(threads.filter { it.name.contains(search, true) || it.id.contains(search, true) }, key = { it.id }) { thread ->
+                            Row(Modifier.fillMaxWidth().combinedClickable(onClick = { active = thread }, onLongClick = { selectedThreadForMenu = thread }).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                NativeAvatar(thread.name, thread.photoUrl, 50.dp)
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(thread.name, fontWeight = FontWeight.SemiBold)
+                                    Text(thread.preview, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                }
+                            }
+                            HorizontalDivider()
+                        }
                     }
                 }
             }
