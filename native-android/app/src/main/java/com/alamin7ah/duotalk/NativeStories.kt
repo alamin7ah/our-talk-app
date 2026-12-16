@@ -7,6 +7,7 @@ import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import coil.compose.AsyncImage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -126,7 +127,8 @@ internal fun NativeStories(userId: String) {
                         }.getOrNull()
                     }
                     Box(Modifier.size(62.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = .15f), CircleShape).padding(3.dp), contentAlignment = Alignment.Center) {
-                        if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize().clip(CircleShape))
+                        if (story.image.startsWith("https://")) AsyncImage(model = story.image, contentDescription = "${story.name} story", modifier = Modifier.fillMaxSize().clip(CircleShape))
+                        else if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize().clip(CircleShape))
                         else Text(story.name.take(1).uppercase(), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     }
                     Text(if (story.mine) "Your story" else story.name, fontSize = 11.sp, maxLines = 1)
@@ -184,7 +186,8 @@ internal fun NativeStories(userId: String) {
                 }
                 val bitmap = remember(bytes) { bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (bitmap != null) Image(bitmap, null, Modifier.fillMaxWidth().heightIn(max = 420.dp).clip(RoundedCornerShape(14.dp)))
+                    if (story.image.startsWith("https://")) AsyncImage(model = story.image, contentDescription = "${story.name} story", modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).clip(RoundedCornerShape(14.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                    else if (bitmap != null) Image(bitmap, null, Modifier.fillMaxWidth().heightIn(max = 420.dp).clip(RoundedCornerShape(14.dp)))
                     if (story.caption.isNotBlank()) Text(story.caption, Modifier.padding(top = 8.dp))
                 }
             },
