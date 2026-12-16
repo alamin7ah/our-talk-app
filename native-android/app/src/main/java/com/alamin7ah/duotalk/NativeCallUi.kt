@@ -24,6 +24,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import org.webrtc.SurfaceViewRenderer
 import org.webrtc.VideoTrack
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 @Composable
 internal fun NativeCallUi(userId: String, peerId: String, peerName: String, video: Boolean, incomingCallId: String? = null, onEnd: () -> Unit) {
@@ -57,6 +58,18 @@ internal fun NativeCallUi(userId: String, peerId: String, peerName: String, vide
     LaunchedEffect(peerId, video, incomingCallId) {
         val requested = if (video) arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA) else arrayOf(Manifest.permission.RECORD_AUDIO)
         permissionLauncher.launch(requested)
+    }
+    LaunchedEffect(status) {
+        if (status == "Ringing…") {
+            delay(45000)
+            if (status == "Ringing…") {
+                runCatching { engine.endCall() }
+                onEnd()
+            }
+        } else if (status == "Call ended") {
+            delay(1200)
+            onEnd()
+        }
     }
     DisposableEffect(engine) { onDispose { engine.dispose() } }
     DisposableEffect(remoteTrack, remoteView) {
