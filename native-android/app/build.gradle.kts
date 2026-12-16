@@ -37,6 +37,7 @@ dependencies {
     implementation("com.google.firebase:firebase-firestore:25.1.1")
     implementation("com.google.firebase:firebase-messaging:24.1.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("org.webrtc:google-webrtc:1.0.32006")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
 }
