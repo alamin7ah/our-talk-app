@@ -41,6 +41,7 @@ internal fun NativeCallUi(userId: String, peerId: String, peerName: String, vide
     var speaker by remember { mutableStateOf(video) }
     var elapsedSeconds by remember { mutableIntStateOf(0) }
     var peerPhoto by remember { mutableStateOf("") }
+    var frontCamera by remember { mutableStateOf(true) }
     var remoteTrack by remember { mutableStateOf<VideoTrack?>(null) }
     var localTrack by remember { mutableStateOf<VideoTrack?>(null) }
     var remoteView by remember { mutableStateOf<SurfaceViewRenderer?>(null) }
@@ -59,6 +60,7 @@ internal fun NativeCallUi(userId: String, peerId: String, peerName: String, vide
                 runCatching {
                     if (incomingCallId.isNullOrBlank()) engine.startOutgoing(peerId, peerName, video) else engine.acceptIncoming(incomingCallId, video)
                     localTrack = engine.localVideoTrack()
+                    frontCamera = engine.isFrontFacing()
                     engine.setSpeaker(speaker)
                     ContextCompat.startForegroundService(context, Intent(context, DuoTalkCallForegroundService::class.java).putExtra("video", video))
                 }.onFailure { status = it.localizedMessage ?: "Could not start call" }
@@ -115,12 +117,13 @@ internal fun NativeCallUi(userId: String, peerId: String, peerName: String, vide
         if (video) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 AndroidView(factory = { ctx -> SurfaceViewRenderer(ctx).also { it.init(engine.eglContext(), null); it.setEnableHardwareScaler(true); remoteView = it } }, modifier = Modifier.fillMaxSize())
-                AndroidView(factory = { ctx -> SurfaceViewRenderer(ctx).also { it.init(engine.eglContext(), null); it.setEnableHardwareScaler(true); it.setMirror(true); localView = it } }, modifier = Modifier.align(Alignment.BottomEnd).size(width = 112.dp, height = 160.dp))
+                AndroidView(factory = { ctx -> SurfaceViewRenderer(ctx).also { it.init(engine.eglContext(), null); it.setEnableHardwareScaler(true); it.setMirror(frontCamera); localView = it } }, modifier = Modifier.align(Alignment.BottomEnd).size(width = 112.dp, height = 160.dp))
             }
         } else {
-            Spacer(Modifier.weight(1f))
-            NativeAvatar(peerName, peerPhoto, 126.dp)
-            Spacer(Modifier.weight(1f))
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                NativeAvatar(peerName, peerPhoto, 250.dp, Modifier.alpha(.13f))
+                NativeAvatar(peerName, peerPhoto, 126.dp)
+            }
         }
         Text(if (status == "Connected") "${elapsedSeconds / 60}:${(elapsedSeconds % 60).toString().padStart(2, '0')}" else status, color = Color.White.copy(alpha = .85f), fontSize = 14.sp)
         Spacer(Modifier.height(28.dp))
@@ -131,7 +134,7 @@ internal fun NativeCallUi(userId: String, peerId: String, peerName: String, vide
             FilledTonalIconButton(onClick = { speaker = !speaker; engine.setSpeaker(speaker) }) {
                 Icon(if (speaker) Icons.Default.VolumeUp else Icons.Default.VolumeOff, "Speaker")
             }
-            if (video) FilledTonalIconButton(onClick = { engine.switchCamera() }) {
+            if (video) FilledTonalIconButton(onClick = { engine.switchCamera { facing -> frontCamera = facing; localView?.setMirror(facing) } }) {
                 Icon(Icons.Default.Cameraswitch, "Switch camera")
             }
             FloatingActionButton(onClick = {

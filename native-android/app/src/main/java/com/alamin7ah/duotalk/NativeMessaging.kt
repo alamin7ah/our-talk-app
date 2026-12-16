@@ -71,7 +71,7 @@ private data class NativeThread(
     val followersCount: Int = 0, val followersCountVisible: Boolean = true
 )
 @Composable
-internal fun NativeAvatar(name: String, photoUrl: String, size: Dp) {
+internal fun NativeAvatar(name: String, photoUrl: String, size: Dp, modifier: Modifier = Modifier) {
     val bitmap = remember(photoUrl) {
         runCatching {
             if (photoUrl.startsWith("data:image/")) {
@@ -80,7 +80,7 @@ internal fun NativeAvatar(name: String, photoUrl: String, size: Dp) {
             } else null
         }.getOrNull()
     }
-    Box(Modifier.size(size).clip(CircleShape).background(Color(0xFFE7F0FF)), contentAlignment = Alignment.Center) {
+    Box(modifier.size(size).clip(CircleShape).background(Color(0xFFE7F0FF)), contentAlignment = Alignment.Center) {
         if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize())
         else Text(name.take(1).uppercase(), color = Color(0xFF1877F2), fontWeight = FontWeight.Bold)
     }

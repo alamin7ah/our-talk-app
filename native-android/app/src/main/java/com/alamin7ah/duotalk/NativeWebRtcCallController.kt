@@ -49,6 +49,7 @@ class NativeWebRtcCallController(
     private var peerId: String = ""
     private var outgoing = false
     private var historyRecorded = false
+    private var frontFacing = true
     private val queuedIce = mutableListOf<IceCandidate>()
     private val seenIce = mutableSetOf<String>()
 
@@ -134,6 +135,7 @@ class NativeWebRtcCallController(
             val device = enumerator.deviceNames.firstOrNull { enumerator.isFrontFacing(it) }
                 ?: enumerator.deviceNames.firstOrNull()
             if (device != null) {
+                frontFacing = enumerator.isFrontFacing(device)
                 capturer = enumerator.createCapturer(device, null)
                 if (capturer != null) {
                     source = factory.createVideoSource(false)
@@ -329,7 +331,17 @@ class NativeWebRtcCallController(
         }
     }
 
-    fun switchCamera() { capturer?.switchCamera(null) }
+    fun isFrontFacing(): Boolean = frontFacing
+    fun switchCamera(onFacingChanged: (Boolean) -> Unit) {
+        val camera = capturer ?: return
+        camera.switchCamera(object : CameraVideoCapturer.CameraSwitchHandler {
+            override fun onCameraSwitchDone(isFrontCamera: Boolean) {
+                frontFacing = isFrontCamera
+                onFacingChanged(isFrontCamera)
+            }
+            override fun onCameraSwitchError(errorDescription: String) { }
+        })
+    }
     fun setSpeaker(enabled: Boolean) { audioManager.isSpeakerphoneOn = enabled }
     fun setMuted(muted: Boolean) { localAudio?.setEnabled(!muted) }
     fun setCameraEnabled(enabled: Boolean) { localVideo?.setEnabled(enabled) }
