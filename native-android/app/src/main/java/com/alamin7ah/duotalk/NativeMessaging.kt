@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
@@ -63,7 +64,27 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private data class NativeThread(val id: String, val name: String, val preview: String, val time: Long, val groupId: String? = null)
+private data class NativeThread(
+    val id: String, val name: String, val preview: String, val time: Long,
+    val groupId: String? = null, val photoUrl: String = "",
+    val followersCount: Int = 0, val followersCountVisible: Boolean = true
+)
+@Composable
+private fun NativeAvatar(name: String, photoUrl: String, size: Dp) {
+    val bitmap = remember(photoUrl) {
+        runCatching {
+            if (photoUrl.startsWith("data:image/")) {
+                val bytes = Base64.decode(photoUrl.substringAfter(","), Base64.DEFAULT)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+            } else null
+        }.getOrNull()
+    }
+    Box(Modifier.size(size).clip(CircleShape).background(Color(0xFFE7F0FF)), contentAlignment = Alignment.Center) {
+        if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize())
+        else Text(name.take(1).uppercase(), color = Color(0xFF1877F2), fontWeight = FontWeight.Bold)
+    }
+}
+
 private data class NativeLine(
     val id: String, val sender: String, val text: String, val time: Long,
     val kind: String = "text", val photoData: String = "", val delivery: String = "sent",
@@ -111,12 +132,12 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
         val result = mutableListOf<NativeThread>()
         ids.filter { it !in archived }.forEach { id ->
             val p = db.collection("users").document(id).get().await()
-            if (p.exists()) result.add(NativeThread(id, p.getString("name") ?: id, recent[id]?.first ?: "Tap to start chatting", recent[id]?.second ?: 0L))
+            if (p.exists()) result.add(NativeThread(id, p.getString("name") ?: id, recent[id]?.first ?: "Tap to start chatting", recent[id]?.second ?: 0L, photoUrl = p.getString("photoURL") ?: ""))
         }
         val groupSnap = db.collection("groups").whereArrayContains("memberIds", userId).get().await()
         groupSnap.documents.forEach { group ->
             val threadId = "group_" + group.id
-            if (threadId !in archived) result.add(NativeThread(threadId, group.getString("name") ?: "Group", group.getString("lastMessage") ?: "Group conversation", group.getLong("lastMessageAt") ?: 0L, group.id))
+            if (threadId !in archived) result.add(NativeThread(threadId, group.getString("name") ?: "Group", group.getString("lastMessage") ?: "Group conversation", group.getLong("lastMessageAt") ?: 0L, group.id, group.getString("photoURL") ?: ""))
         }
         threads = result.sortedByDescending { it.time }
         loading = false
@@ -301,9 +322,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
                 else LazyColumn {
                     items(threads.filter { it.name.contains(search, true) || it.id.contains(search, true) }, key = { it.id }) { thread ->
                         Row(Modifier.fillMaxWidth().combinedClickable(onClick = { active = thread }, onLongClick = { selectedThreadForMenu = thread }).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(50.dp).background(Color(0xFFE7F0FF), CircleShape), contentAlignment = Alignment.Center) {
-                                Text(thread.name.take(1).uppercase(), color = Color(0xFF1877F2), fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                            }
+                            NativeAvatar(thread.name, thread.photoUrl, 50.dp)
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(thread.name, fontWeight = FontWeight.SemiBold)
@@ -570,6 +589,8 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") }
+            NativeAvatar(peer.name, peer.photoUrl, 38.dp)
+            Spacer(Modifier.width(8.dp))
             Column { Text(peer.name, fontWeight = FontWeight.Bold); Text("@" + peer.id, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         HorizontalDivider()
@@ -789,10 +810,29 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
             following = (me.get("following") as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet()
             blocked = (me.get("blockedUsers") as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet()
             val all = db.collection("users").limit(100).get().await()
+            val followingByUser = all.documents.associate { doc ->
+                val id = doc.getString("userId") ?: doc.id
+                id to ((doc.get("following") as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet())
+            }
+            val realCounts = mutableMapOf<String, Int>()
+            followingByUser.values.forEach { ids -> ids.forEach { id -> realCounts[id] = (realCounts[id] ?: 0) + 1 } }
+            val adminDocs = runCatching { db.collection("adminUserControls").get().await().documents }.getOrElse { emptyList() }
+            val adminById = adminDocs.associateBy { it.id }
             people = all.documents.mapNotNull { doc ->
                 val id = doc.getString("userId") ?: doc.id
                 if (id == myId || id in blocked || (doc.get("blockedUsers") as? List<*>)?.contains(myId) == true) null
-                else NativeThread(id, doc.getString("name") ?: id, doc.getString("bio") ?: "Duo Talk member", doc.getLong("createdAt") ?: 0L)
+                else {
+                    val controls = adminById[id]
+                    val expiry = (controls?.get("premiumExpiresAt") as? Number)?.toLong() ?: 0L
+                    val premiumActive = controls?.getBoolean("premium") == true && (expiry == 0L || expiry > System.currentTimeMillis())
+                    val offset = if (premiumActive) ((controls?.get("customFollowerOffset") as? Number)?.toLong() ?: 0L).coerceAtLeast(0L) else 0L
+                    val followers = ((realCounts[id] ?: 0).toLong() + offset).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                    NativeThread(
+                        id, doc.getString("name") ?: id, doc.getString("bio") ?: "Duo Talk member",
+                        doc.getLong("createdAt") ?: 0L, photoUrl = doc.getString("photoURL") ?: "",
+                        followersCount = followers, followersCountVisible = doc.getBoolean("followersCountVisible") ?: true
+                    )
+                }
             }.sortedBy { it.name.lowercase() }
         }.onFailure { message = it.localizedMessage ?: "Could not load people" }
         loading = false
@@ -808,13 +848,13 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
         else LazyColumn {
             items(people.filter { it.name.contains(query, true) || it.id.contains(query, true) }, key = { it.id }) { person ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(44.dp).background(Color(0xFFE7F0FF), CircleShape), contentAlignment = Alignment.Center) {
-                        Text(person.name.take(1).uppercase(), color = Color(0xFF1877F2), fontWeight = FontWeight.Bold)
-                    }
+                    NativeAvatar(person.name, person.photoUrl, 44.dp)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(person.name, fontWeight = FontWeight.SemiBold)
                         Text("@" + person.id, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                        if (person.preview.isNotBlank()) Text(person.preview, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, maxLines = 1)
+                        if (person.followersCountVisible) Text(person.followersCount.toString() + " followers", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                     }
                     TextButton(onClick = {
                         val wasFollowing = person.id in following
