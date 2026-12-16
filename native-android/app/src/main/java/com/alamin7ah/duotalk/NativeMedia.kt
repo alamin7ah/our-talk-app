@@ -20,10 +20,10 @@ internal fun compressNativePhoto(context: Context, uri: Uri): String {
         resized.compress(Bitmap.CompressFormat.JPEG, quality, out)
         bytes = out.toByteArray()
         quality -= 8
-    } while (bytes.size > 560000 && quality >= 38)
+    } while (bytes.size > 350000 && quality >= 38)
     if (resized !== original) resized.recycle()
     original.recycle()
-    require(bytes.size <= 700000) { "Photo is too large. Choose a smaller image." }
+    require(bytes.size <= 400000) { "Photo is too large. Choose a smaller image." }
     return "data:image/jpeg;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
 }
 
