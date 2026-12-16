@@ -54,6 +54,8 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
     var callingPeer by remember { mutableStateOf<NativeThread?>(null) }
     var callingVideo by remember { mutableStateOf(false) }
     var pendingIncomingId by remember { mutableStateOf<String?>(incomingCallId) }
+    var incomingPrompt by remember { mutableStateOf<NativeThread?>(null) }
+    var incomingPromptId by remember { mutableStateOf<String?>(null) }
     var search by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
 
@@ -117,20 +119,40 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
     DisposableEffect(userId) {
         val calls = db.collection("callSessions").whereEqualTo("receiverId", userId).addSnapshotListener { snap, _ ->
             val ringing = snap?.documents?.firstOrNull { it.getString("status") == "ringing" }
-            if (ringing != null && callingPeer == null) {
+            if (ringing != null && callingPeer == null && incomingPrompt == null) {
                 val id = ringing.id
                 scope.launch {
                     runCatching {
                         val callerId = ringing.getString("callerId") ?: return@runCatching
                         val profile = db.collection("users").document(callerId).get().await()
-                        pendingIncomingId = id
-                        callingPeer = NativeThread(callerId, profile.getString("name") ?: callerId, "Incoming call", ringing.getLong("createdAt") ?: 0L)
+                        incomingPromptId = id
+                        incomingPrompt = NativeThread(callerId, profile.getString("name") ?: callerId, "Incoming call", ringing.getLong("createdAt") ?: 0L)
                         callingVideo = (ringing.getString("mode") ?: "").contains("video", true)
                     }
                 }
             }
         }
         onDispose { calls.remove() }
+    }
+    if (incomingPrompt != null) {
+        NativeIncomingCallPrompt(incomingPrompt!!.name, incomingPrompt!!.id, callingVideo,
+            onAnswer = { callingPeer = incomingPrompt; pendingIncomingId = incomingPromptId; incomingPrompt = null; incomingPromptId = null },
+            onDecline = {
+                val id = incomingPromptId
+                scope.launch {
+                    if (!id.isNullOrBlank()) runCatching {
+                        db.collection("callSessions").document(id).set(mapOf("status" to "declined", "endedAt" to System.currentTimeMillis()), com.google.firebase.firestore.SetOptions.merge()).await()
+                        val token = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
+                        if (!token.isNullOrBlank()) withContext(Dispatchers.IO) {
+                            val payload = JSONObject().put("kind", "call_cancel").put("documentId", id).toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+                            val request = Request.Builder().url("https://duotalk-notifications.alamin-7ah.workers.dev/notify").header("Authorization", "Bearer " + token).post(payload).build()
+                            OkHttpClient().newCall(request).execute().close()
+                        }
+                    }
+                    incomingPrompt = null; incomingPromptId = null
+                }
+            })
+        return
     }
     if (callingPeer != null) {
         NativeCallUi(userId, callingPeer!!.id, callingPeer!!.name, callingVideo, pendingIncomingId) { callingPeer = null; pendingIncomingId = null; onIncomingHandled() }
