@@ -338,7 +338,7 @@ class NativeWebRtcCallController(
     private suspend fun suspendAnswer(pc: PeerConnection): SessionDescription =
         kotlinx.coroutines.suspendCancellableCoroutine { cont ->
             pc.createAnswer(object : SdpObserver by NoopSdpObserver {
-                override fun onCreateSuccess(desc: SessionDescription) { cont.resume(desc) {} }
+                override fun onCreateSuccess(desc: SessionDescription) { cont.resumeWith(Result.success(desc)) }
                 override fun onCreateFailure(error: String) { cont.resumeWith(Result.failure(IllegalStateException(error))) }
             }, MediaConstraints())
         }
@@ -355,7 +355,7 @@ class NativeWebRtcCallController(
     private suspend fun suspendSetRemote(pc: PeerConnection, desc: SessionDescription) {
         kotlinx.coroutines.suspendCancellableCoroutine<Unit> { cont ->
             pc.setRemoteDescription(object : SdpObserver by NoopSdpObserver {
-                override fun onSetSuccess() { cont.resume(Unit) {} }
+                override fun onSetSuccess() { cont.resumeWith(Result.success(Unit)) }
                 override fun onSetFailure(error: String) { cont.resumeWith(Result.failure(IllegalStateException(error))) }
             }, desc)
         }
