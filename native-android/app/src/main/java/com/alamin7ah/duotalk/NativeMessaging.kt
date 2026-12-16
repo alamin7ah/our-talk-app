@@ -571,6 +571,10 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
     var editingMessageId by remember { mutableStateOf<String?>(null) }
     var replyingMessage by remember { mutableStateOf<NativeLine?>(null) }
     var selectedMessage by remember { mutableStateOf<NativeLine?>(null) }
+    var showForwardDialog by remember { mutableStateOf(false) }
+    var forwardingMessage by remember { mutableStateOf<NativeLine?>(null) }
+    var forwardTargets by remember { mutableStateOf<List<NativeThread>>(emptyList()) }
+    var forwardLoading by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var showChatSettings by remember { mutableStateOf(false) }
@@ -955,6 +959,74 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
         },
         dismissButton = { TextButton(onClick = { showChatSettings = false }) { Text("Close") } }
     )
+    if (showForwardDialog) AlertDialog(
+        onDismissRequest = { showForwardDialog = false; forwardingMessage = null },
+        title = { Text("Forward message") },
+        text = {
+            Column(Modifier.heightIn(max = 420.dp)) {
+                if (forwardLoading) CircularProgressIndicator()
+                else if (forwardTargets.isEmpty()) Text("No contacts available.")
+                else LazyColumn {
+                    items(forwardTargets, key = { it.id }) { target ->
+                        Row(Modifier.fillMaxWidth().clickable {
+                            val original = forwardingMessage
+                            if (original != null) scope.launch {
+                                runCatching {
+                                    val originalDoc = db.collection("messages").document(original.id).get().await()
+                                    val source = originalDoc.data ?: error("Original message no longer exists")
+                                    val now = System.currentTimeMillis()
+                                    val newId = "fw_" + now + "_" + (1000..9999).random()
+                                    val copied = HashMap<String, Any?>(source)
+                                    copied["id"] = newId
+                                    copied["roomKey"] = listOf(userId, target.id).sorted().joinToString("__")
+                                    copied["senderId"] = userId
+                                    copied["senderName"] = ownName
+                                    copied["receiverId"] = target.id
+                                    copied["isGroup"] = false
+                                    copied["groupId"] = null
+                                    copied["groupName"] = ""
+                                    copied["deliveryStatus"] = "sent"
+                                    copied["deliveredAt"] = null
+                                    copied["seenAt"] = null
+                                    copied["deletedFor"] = emptyList<String>()
+                                    copied["deletedForEveryone"] = false
+                                    copied["editedAt"] = null
+                                    copied["forwardedFrom"] = original.id
+                                    copied["time"] = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(now))
+                                    copied["createdAt"] = now
+                                    validateNativeChatAccess(db, userId, target)
+                                    db.collection("messages").document(newId).set(copied).await()
+                                    db.collection("users").document(userId).set(
+                                        mapOf("chatList" to FieldValue.arrayUnion(target.id)),
+                                        com.google.firebase.firestore.SetOptions.merge()
+                                    ).await()
+                                    val token = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
+                                    if (!token.isNullOrBlank()) withContext(Dispatchers.IO) {
+                                        val body = JSONObject().put("kind", "message").put("documentId", newId).toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+                                        val request = Request.Builder().url("https://duotalk-notifications.alamin-7ah.workers.dev/notify").header("Authorization", "Bearer " + token).post(body).build()
+                                        OkHttpClient().newCall(request).execute().close()
+                                    }
+                                    error = "Forwarded to @${target.id}"
+                                    showForwardDialog = false
+                                    forwardingMessage = null
+                                    refresh()
+                                }.onFailure { error = it.localizedMessage ?: "Could not forward message" }
+                            }
+                        }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            NativeAvatar(target.name, target.photoUrl, 38.dp, online = target.online)
+                            Spacer(Modifier.width(10.dp))
+                            Column {
+                                Text(target.name, fontWeight = FontWeight.SemiBold)
+                                Text("@${target.id}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        HorizontalDivider()
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { showForwardDialog = false; forwardingMessage = null }) { Text("Cancel") } }
+    )
     if (showGroupMembers) AlertDialog(
         onDismissRequest = { showGroupMembers = false },
         title = { Text(peer.name + " • Members") },
@@ -1002,6 +1074,26 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
                         } else error = "This message has no copyable text"
                         selectedMessage = null
                     }) { Text("Copy") }
+                    TextButton(onClick = {
+                        forwardingMessage = message
+                        selectedMessage = null
+                        showForwardDialog = true
+                        forwardLoading = true
+                        scope.launch {
+                            runCatching {
+                                val snap = db.collection("users").limit(150).get().await()
+                                forwardTargets = snap.documents.mapNotNull { doc ->
+                                    val id = doc.getString("userId") ?: doc.id
+                                    if (id == userId) null else NativeThread(
+                                        id, doc.getString("name") ?: id, "", 0L,
+                                        photoUrl = doc.getString("photoURL") ?: "",
+                                        online = doc.getBoolean("online") == true
+                                    )
+                                }
+                            }.onFailure { error = it.localizedMessage ?: "Could not load forward targets" }
+                            forwardLoading = false
+                        }
+                    }) { Text("Forward") }
                     if (message.sender != userId) TextButton(onClick = {
                         scope.launch {
                             runCatching {
