@@ -20,6 +20,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
@@ -947,6 +948,7 @@ private fun NativeProfile(userId: String, fallbackName: String, onLogout: () -> 
     var gender by remember { mutableStateOf("Male") }
     var dob by remember { mutableStateOf("") }
     var photoUrl by remember { mutableStateOf("") }
+    var coverUrl by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
@@ -972,6 +974,18 @@ private fun NativeProfile(userId: String, fallbackName: String, onLogout: () -> 
             saving = false
         }
     }
+    val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scope.launch {
+            saving = true
+            runCatching {
+                val cover = withContext(Dispatchers.IO) { compressNativePhoto(context, uri) }
+                db.collection("users").document(userId).update("coverURL", cover).await()
+                coverUrl = cover
+                status = "Cover photo updated"
+            }.onFailure { status = it.localizedMessage ?: "Could not update cover photo" }
+            saving = false
+        }
+    }
     LaunchedEffect(userId) {
         runCatching {
             val p = db.collection("users").document(userId).get().await()
@@ -981,6 +995,7 @@ private fun NativeProfile(userId: String, fallbackName: String, onLogout: () -> 
             gender = p.getString("gender") ?: "Male"
             dob = p.getString("dob") ?: ""
             photoUrl = p.getString("photoURL") ?: ""
+            coverUrl = p.getString("coverURL") ?: ""
             val followingList = (p.get("following") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
             followingCount = followingList.size
             friendsPrivate = p.getBoolean("friendsListPrivate") ?: false
@@ -1003,6 +1018,17 @@ private fun NativeProfile(userId: String, fallbackName: String, onLogout: () -> 
     Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
         Text("Your profile", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(16.dp))
+        val coverBitmap = remember(coverUrl) {
+            runCatching {
+                if (coverUrl.startsWith("data:image/")) {
+                    val bytes = Base64.decode(coverUrl.substringAfter(","), Base64.DEFAULT)
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                } else null
+            }.getOrNull()
+        }
+        if (coverBitmap != null) Image(coverBitmap, null, Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(16.dp)), contentScale = ContentScale.Crop)
+        else Box(Modifier.fillMaxWidth().height(110.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) { Text("Cover photo", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        TextButton(onClick = { coverPicker.launch("image/*") }, enabled = !saving) { Text("Change cover photo") }
         val avatar = remember(photoUrl) {
             runCatching {
                 if (photoUrl.startsWith("data:image/")) {
