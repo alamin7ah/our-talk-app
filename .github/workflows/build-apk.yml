@@ -44,7 +44,8 @@ jobs:
           if (!scripts.length) throw new Error('No inline scripts found');
           if (!html.includes('function closeTopNav()')) throw new Error('Unified Back manager is missing');
           if (!html.includes('navStack.push({ close: fn')) throw new Error('Navigation entries are not tracked');
-          if (!/history\\.pushState\\(\\{ duoStack: navStack.length/.test(html)) throw new Error('v1.4.4 history-based navigation is missing');\n          if (!/history\\.back\\(\\); return true;/.test(html)) throw new Error('History-based page Back dispatch is missing');
+          if (!/history\.pushState\(\{ duoStack: navStack.length/.test(html)) throw new Error('v1.4.4 history-based navigation is missing');
+          if (!/history\.back\(\); return true;/.test(html)) throw new Error('History-based page Back dispatch is missing');
           if (/startupSplash|finishStartupSplash|startup-splash/.test(html + css)) throw new Error('Custom startup splash has not been fully removed');
           if (!native.includes('public void onBackPressed()')) throw new Error('Native Back dispatcher is missing');
           if (native.includes('OnBackPressedCallback') || native.includes('dispatchNativeBackToWebApp')) throw new Error('New AndroidX Back dispatcher unexpectedly remains');
