@@ -48,7 +48,7 @@ import java.util.Date
 import java.util.Locale
 
 private data class NativeThread(val id: String, val name: String, val preview: String, val time: Long, val groupId: String? = null)
-private data class NativeLine(val id: String, val sender: String, val text: String, val time: Long, val kind: String = "text", val photoData: String = "")
+private data class NativeLine(val id: String, val sender: String, val text: String, val time: Long, val kind: String = "text", val photoData: String = "", val delivery: String = "sent")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -306,7 +306,7 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
                     if (senderId != userId && doc.getLong("seenAt") == null) {
                         doc.reference.update(mapOf("deliveryStatus" to "seen", "deliveredAt" to (doc.getLong("deliveredAt") ?: System.currentTimeMillis()), "seenAt" to System.currentTimeMillis()))
                     }
-                    NativeLine(doc.id, senderId, doc.getString("text") ?: "", doc.getLong("createdAt") ?: 0L, doc.getString("kind") ?: "text", doc.getString("photoData") ?: "")
+                    NativeLine(doc.id, senderId, doc.getString("text") ?: "", doc.getLong("createdAt") ?: 0L, doc.getString("kind") ?: "text", doc.getString("photoData") ?: "", doc.getString("deliveryStatus") ?: "sent")
                 }
             }
         onDispose { registration.remove() }
@@ -334,7 +334,11 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
                             if (bitmap != null) Image(bitmap, null, Modifier.widthIn(max = 250.dp).heightIn(max = 320.dp))
                         }
                         if (msg.text.isNotBlank()) Text(msg.text, color = if (msg.sender == userId) Color.White else MaterialTheme.colorScheme.onSurface)
-                        if (msg.time > 0) Text(SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(msg.time)), fontSize = 10.sp, color = if (msg.sender == userId) Color.White.copy(alpha = .7f) else MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (msg.time > 0) {
+                            val clock = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(msg.time))
+                            val tick = if (msg.sender == userId) if (msg.delivery == "seen") "  ✓✓" else if (msg.delivery == "delivered") "  ✓✓" else "  ✓" else ""
+                            Text(clock + tick, fontSize = 10.sp, color = if (msg.sender == userId && msg.delivery == "seen") Color(0xFF8FD3FF) else if (msg.sender == userId) Color.White.copy(alpha = .7f) else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }
