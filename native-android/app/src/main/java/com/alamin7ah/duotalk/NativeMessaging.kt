@@ -272,7 +272,11 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
                 else messages = snap?.documents.orEmpty().mapNotNull { doc ->
                     if (doc.getBoolean("deletedForEveryone") == true) return@mapNotNull null
                     if ((doc.get("deletedFor") as? List<*>)?.contains(userId) == true) return@mapNotNull null
-                    NativeLine(doc.id, doc.getString("senderId") ?: "", doc.getString("text") ?: "", doc.getLong("createdAt") ?: 0L, doc.getString("kind") ?: "text", doc.getString("photoData") ?: "")
+                    val senderId = doc.getString("senderId") ?: ""
+                    if (senderId != userId && doc.getLong("seenAt") == null) {
+                        doc.reference.update(mapOf("deliveryStatus" to "seen", "deliveredAt" to (doc.getLong("deliveredAt") ?: System.currentTimeMillis()), "seenAt" to System.currentTimeMillis()))
+                    }
+                    NativeLine(doc.id, senderId, doc.getString("text") ?: "", doc.getLong("createdAt") ?: 0L, doc.getString("kind") ?: "text", doc.getString("photoData") ?: "")
                 }
             }
         onDispose { registration.remove() }
