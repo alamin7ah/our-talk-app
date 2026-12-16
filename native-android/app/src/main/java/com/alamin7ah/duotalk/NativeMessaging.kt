@@ -77,7 +77,8 @@ private data class NativeThread(
     val groupId: String? = null, val photoUrl: String = "",
     val followersCount: Int = 0, val followersCountVisible: Boolean = true,
     val online: Boolean = false, val followingCount: Int = 0,
-    val friendsCount: Int = 0, val followingCountVisible: Boolean = true
+    val friendsCount: Int = 0, val followingCountVisible: Boolean = true,
+    val verified: Boolean = false
 )
 @Composable
 internal fun NativeAvatar(name: String, photoUrl: String, size: Dp, modifier: Modifier = Modifier, online: Boolean = false) {
@@ -1073,7 +1074,8 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
                         online = doc.getBoolean("online") == true,
                         followingCount = followingByUser[id]?.size ?: 0,
                         friendsCount = (followingByUser[id] ?: emptySet()).count { followedId -> followingByUser[followedId]?.contains(id) == true },
-                        followingCountVisible = doc.getBoolean("followingCountVisible") ?: true
+                        followingCountVisible = doc.getBoolean("followingCountVisible") ?: true,
+                        verified = adminById[id]?.getBoolean("verified") ?: (id == "alamin_7ah" || id == "priya_moni62")
                     )
                 }
             }.sortedBy { it.name.lowercase() }
@@ -1094,7 +1096,10 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
                     NativeAvatar(person.name, person.photoUrl, 44.dp, modifier = Modifier.clickable { selectedProfile = person }, online = person.online)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(person.name, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { selectedProfile = person })
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(person.name, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { selectedProfile = person })
+                            if (person.verified) Text(" ✓", color = Color(0xFF20A4F3), fontWeight = FontWeight.Bold)
+                        }
                         Text("@" + person.id, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                         if (person.preview.isNotBlank()) Text(person.preview, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, maxLines = 1)
                         if (person.followersCountVisible) Text(person.followersCount.toString() + " followers", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
@@ -1121,7 +1126,7 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
         val person = selectedProfile!!
         AlertDialog(
             onDismissRequest = { selectedProfile = null },
-            title = { Text(person.name) },
+            title = { Text(person.name + if (person.verified) " ✓" else "", color = if (person.verified) Color(0xFF20A4F3) else MaterialTheme.colorScheme.onSurface) },
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     NativeAvatar(person.name, person.photoUrl, 76.dp, online = person.online)
