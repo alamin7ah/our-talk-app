@@ -94,7 +94,7 @@ class MainActivity : ComponentActivity() {
 
     private fun updatePresence(online: Boolean) {
         val id = getSharedPreferences("duotalk_native_session", 0).getString("userId", "").orEmpty()
-        if (id.isBlank()) return
+        if (id.isBlank() || FirebaseAuth.getInstance().currentUser == null) return
         runCatching {
             FirebaseFirestore.getInstance().collection("users").document(id).set(
                 mapOf("online" to online, "lastSeenAt" to System.currentTimeMillis()),

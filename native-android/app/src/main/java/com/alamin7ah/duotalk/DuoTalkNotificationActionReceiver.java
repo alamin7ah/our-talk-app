@@ -6,6 +6,9 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.SetOptions;
 import com.google.android.gms.tasks.Tasks;
 import android.net.Uri;
 import android.util.Log;
@@ -14,6 +17,14 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.nio.charset.StandardCharsets;
 
 public class DuoTalkNotificationActionReceiver extends BroadcastReceiver {
@@ -77,6 +88,47 @@ public class DuoTalkNotificationActionReceiver extends BroadcastReceiver {
         if (currentUser == null) throw new IllegalStateException("No active Firebase session");
         String idToken = Tasks.await(currentUser.getIdToken(false)).getToken();
         if (idToken == null || idToken.isEmpty()) throw new IllegalStateException("Firebase session token unavailable");
+
+        try {
+            FirebaseFirestore db = FirebaseFirestore.getInstance();
+            DocumentSnapshot callSnap = Tasks.await(db.collection("callSessions").document(callId).get());
+            Map<String, Object> call = callSnap.getData();
+            if (call != null) {
+                String callerId = String.valueOf(call.get("callerId"));
+                String receiverId = String.valueOf(call.get("receiverId"));
+                String mode = String.valueOf(call.getOrDefault("mode", "Audio Call"));
+                Long answeredAt = call.get("answeredAt") instanceof Number ? ((Number) call.get("answeredAt")).longValue() : null;
+                long now = System.currentTimeMillis();
+                long duration = answeredAt == null ? 0L : Math.max(0L, (now - answeredAt) / 1000L);
+                boolean connected = answeredAt != null;
+                boolean video = mode.toLowerCase(Locale.ROOT).contains("video");
+                String label = video ? "Video call" : "Audio call";
+                String durationLabel = String.format(Locale.getDefault(), "%02d:%02d", duration / 60L, duration % 60L);
+                String logText = connected ? label + " • " + durationLabel : "Missed " + label.toLowerCase(Locale.getDefault());
+                String clock = new SimpleDateFormat("h:mm a", Locale.getDefault()).format(new Date(now));
+                DocumentSnapshot callerProfile = Tasks.await(db.collection("users").document(callerId).get());
+                DocumentSnapshot receiverProfile = Tasks.await(db.collection("users").document(receiverId).get());
+                String callerName = callerProfile.getString("name") == null ? callerId : callerProfile.getString("name");
+                String receiverName = receiverProfile.getString("name") == null ? receiverId : receiverProfile.getString("name");
+                List<String> roomIds = new ArrayList<>(); roomIds.add(callerId); roomIds.add(receiverId); Collections.sort(roomIds);
+                String roomKey = roomIds.get(0) + "__" + roomIds.get(1);
+                Map<String, Object> callLog = new HashMap<>();
+                callLog.put("id", callId); callLog.put("roomKey", roomKey); callLog.put("callerId", callerId);
+                callLog.put("callerName", callerName); callLog.put("receiverId", receiverId); callLog.put("receiverName", receiverName);
+                callLog.put("mode", mode); callLog.put("status", connected ? "connected" : "missed");
+                callLog.put("durationSec", duration); callLog.put("logText", logText); callLog.put("time", clock); callLog.put("createdAt", now);
+                Tasks.await(db.collection("callLogs").document(callId).set(callLog, SetOptions.merge()));
+                Map<String, Object> callMessage = new HashMap<>();
+                callMessage.put("id", "callmsg_" + callId); callMessage.put("roomKey", roomKey); callMessage.put("senderId", callerId);
+                callMessage.put("senderName", callerName); callMessage.put("receiverId", receiverId); callMessage.put("kind", "call_log");
+                callMessage.put("text", logText); callMessage.put("callMode", mode); callMessage.put("callStatus", connected ? "connected" : "missed");
+                callMessage.put("durationSec", duration); callMessage.put("time", clock); callMessage.put("createdAt", now);
+                callMessage.put("deletedFor", new ArrayList<String>()); callMessage.put("deletedForEveryone", false);
+                Tasks.await(db.collection("messages").document("callmsg_" + callId).set(callMessage, SetOptions.merge()));
+            }
+        } catch (Exception historyError) {
+            Log.w(TAG, "Could not write background decline call history", historyError);
+        }
 
         String encodedId = URLEncoder.encode(callId, "UTF-8");
         String firestoreUrl = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID
