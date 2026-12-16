@@ -114,6 +114,24 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
         val l2 = db.collection("messages").whereEqualTo("receiverId", userId).addSnapshotListener { _, _ -> scope.launch { runCatching { refresh() } } }
         onDispose { l1.remove(); l2.remove() }
     }
+    DisposableEffect(userId) {
+        val calls = db.collection("callSessions").whereEqualTo("receiverId", userId).addSnapshotListener { snap, _ ->
+            val ringing = snap?.documents?.firstOrNull { it.getString("status") == "ringing" }
+            if (ringing != null && callingPeer == null) {
+                val id = ringing.id
+                scope.launch {
+                    runCatching {
+                        val callerId = ringing.getString("callerId") ?: return@runCatching
+                        val profile = db.collection("users").document(callerId).get().await()
+                        pendingIncomingId = id
+                        callingPeer = NativeThread(callerId, profile.getString("name") ?: callerId, "Incoming call", ringing.getLong("createdAt") ?: 0L)
+                        callingVideo = (ringing.getString("mode") ?: "").contains("video", true)
+                    }
+                }
+            }
+        }
+        onDispose { calls.remove() }
+    }
     if (callingPeer != null) {
         NativeCallUi(userId, callingPeer!!.id, callingPeer!!.name, callingVideo, pendingIncomingId) { callingPeer = null; pendingIncomingId = null; onIncomingHandled() }
         return
