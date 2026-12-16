@@ -1,5 +1,7 @@
 package com.alamin7ah.duotalk;
 
+import com.google.firebase.firestore.FirebaseFirestore;
+
 import android.app.ActivityManager;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
