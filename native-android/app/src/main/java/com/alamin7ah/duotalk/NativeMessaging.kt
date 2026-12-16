@@ -148,7 +148,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, onTheme
                     }
                 }
             }
-            1 -> NativeCalls(userId) { active = it }
+            1 -> NativeCalls(userId, onOpen = { active = it }, onCall = { peer, video -> callingPeer = peer; callingVideo = video })
             2 -> NativeDiscover(userId) { active = it }
             else -> NativeProfile(userId, name, onLogout, pad)
         }
@@ -306,7 +306,7 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
 
 
 @Composable
-private fun NativeCalls(myId: String, onOpen: (NativeThread) -> Unit) {
+private fun NativeCalls(myId: String, onOpen: (NativeThread) -> Unit, onCall: (NativeThread, Boolean) -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
     var calls by remember { mutableStateOf<List<NativeThread>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
