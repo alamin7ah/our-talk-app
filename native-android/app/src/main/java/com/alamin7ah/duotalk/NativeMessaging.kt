@@ -382,6 +382,21 @@ private fun NativeCreateGroupDialog(userId: String, onDismiss: () -> Unit, onCre
     )
 }
 
+private suspend fun validateNativeChatAccess(db: FirebaseFirestore, userId: String, peer: NativeThread) {
+    if (peer.groupId != null) {
+        val group = db.collection("groups").document(peer.groupId).get().await()
+        val members = (group.get("memberIds") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+        require(group.exists() && userId in members) { "You are no longer a member of this group." }
+    } else {
+        val mine = db.collection("users").document(userId).get().await()
+        val other = db.collection("users").document(peer.id).get().await()
+        require(other.exists()) { "This user is no longer available." }
+        val blockedByMe = (mine.get("blockedUsers") as? List<*>)?.contains(peer.id) == true
+        val blockedByPeer = (other.get("blockedUsers") as? List<*>)?.contains(userId) == true
+        require(!blockedByMe && !blockedByPeer) { "Messaging is unavailable because one account has blocked the other." }
+    }
+}
+
 @Composable
 private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThread, onBack: () -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
@@ -398,6 +413,7 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
         if (uri != null) scope.launch {
             sending = true
             try {
+                validateNativeChatAccess(db, userId, peer)
                 val photo = withContext(Dispatchers.IO) { compressNativePhoto(context, uri) }
                 val now = System.currentTimeMillis()
                 val id = "m_" + now + "_" + (1000..9999).random()
@@ -487,6 +503,7 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
                 sending = true
                 scope.launch {
                     try {
+                        validateNativeChatAccess(db, userId, peer)
                         val now = System.currentTimeMillis()
                         if (editingMessageId != null) {
                             db.collection("messages").document(editingMessageId!!).update(mapOf("text" to text, "editedAt" to now)).await()
