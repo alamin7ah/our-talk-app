@@ -228,6 +228,12 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
                 val id = incomingPromptId
                 scope.launch {
                     if (!id.isNullOrBlank()) runCatching {
+                        val callDoc = db.collection("callSessions").document(id).get().await()
+                        val callData = callDoc.data ?: emptyMap<String, Any>()
+                        val caller = callData["callerId"] as? String ?: incomingPrompt?.id ?: return@runCatching
+                        val receiver = callData["receiverId"] as? String ?: userId
+                        val mode = callData["mode"] as? String ?: if (callingVideo) "Video Call" else "Audio Call"
+                        recordNativeCallHistory(db, id, caller, receiver, mode, null)
                         db.collection("callSessions").document(id).set(mapOf("status" to "declined", "endedAt" to System.currentTimeMillis()), com.google.firebase.firestore.SetOptions.merge()).await()
                         val token = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
                         if (!token.isNullOrBlank()) withContext(Dispatchers.IO) {
