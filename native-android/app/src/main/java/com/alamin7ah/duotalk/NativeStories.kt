@@ -48,7 +48,12 @@ internal fun NativeStories(userId: String) {
         if (mine.exists()) {
             val image = mine.getString("image").orEmpty()
             val created = mine.getLong("createdAt") ?: 0L
-            if (image.isNotBlank() && System.currentTimeMillis() - created < 86400000L) {
+            if (image.isNotBlank() && System.currentTimeMillis() - created >= 86400000L) {
+                val storyId = mine.getString("storyId") ?: "story_" + created
+                db.collection("users").document(userId).collection("storyArchive").document(storyId)
+                    .set((mine.data ?: emptyMap()) + mapOf("storyId" to storyId, "archivedAt" to (created + 86400000L), "archiveReason" to "expired"), com.google.firebase.firestore.SetOptions.merge()).await()
+                db.collection("users").document(userId).collection("myStories").document("active").delete().await()
+            } else if (image.isNotBlank()) {
                 result.add(NativeStory(userId, "Your story", image, mine.getString("caption").orEmpty(), true))
             }
         }
@@ -72,18 +77,19 @@ internal fun NativeStories(userId: String) {
     }
 
     LaunchedEffect(userId) { runCatching { refresh() }.onFailure { loading = false; status = it.localizedMessage ?: "Stories unavailable" } }
+    var pendingImage by remember { mutableStateOf("") }
+    var pendingCaption by remember { mutableStateOf("") }
+    var showComposer by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
-            status = "Uploading story…"
+            status = "Preparing story…"
             runCatching {
-                val bitmap = context.contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it) }
-                    ?: error("Could not read selected image")
-                var width = bitmap.width
-                var height = bitmap.height
-                val scale = minOf(1f, 1280f / maxOf(width, height))
-                width = (width * scale).toInt().coerceAtLeast(1)
-                height = (height * scale).toInt().coerceAtLeast(1)
+                val stream = context.contentResolver.openInputStream(uri) ?: error("Could not read selected image")
+                val bitmap = stream.use { BitmapFactory.decodeStream(it) } ?: error("Could not decode selected image")
+                val scale = minOf(1f, 1280f / maxOf(bitmap.width, bitmap.height))
+                val width = (bitmap.width * scale).toInt().coerceAtLeast(1)
+                val height = (bitmap.height * scale).toInt().coerceAtLeast(1)
                 val resized = Bitmap.createScaledBitmap(bitmap, width, height, true)
                 var quality = 78
                 var bytes: ByteArray
@@ -93,16 +99,13 @@ internal fun NativeStories(userId: String) {
                     bytes = output.toByteArray()
                     quality -= 8
                 } while (bytes.size > 560000 && quality >= 38)
-                val dataUrl = "data:image/jpeg;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
-                val now = System.currentTimeMillis()
-                db.collection("users").document(userId).collection("myStories").document("active").set(
-                    mapOf("storyId" to "story_" + now, "image" to dataUrl, "caption" to "", "name" to (db.collection("users").document(userId).get().await().getString("name") ?: userId), "createdAt" to now, "timeLabel" to "Just now")
-                ).await()
-                refresh()
-                status = "Story added"
+                pendingImage = "data:image/jpeg;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+                pendingCaption = ""
+                showComposer = true
+                status = ""
                 bitmap.recycle()
                 if (resized !== bitmap) resized.recycle()
-            }.onFailure { status = it.localizedMessage ?: "Story upload failed" }
+            }.onFailure { status = it.localizedMessage ?: "Story image could not be prepared" }
         }
     }
 
@@ -133,6 +136,40 @@ internal fun NativeStories(userId: String) {
         if (status.isNotBlank()) Text(status, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
+    if (showComposer) AlertDialog(
+        onDismissRequest = { showComposer = false; pendingImage = ""; pendingCaption = "" },
+        title = { Text("New story") },
+        text = {
+            Column {
+                val preview = remember(pendingImage) {
+                    runCatching {
+                        val bytes = Base64.decode(pendingImage.substringAfter(","), Base64.DEFAULT)
+                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                    }.getOrNull()
+                }
+                if (preview != null) Image(preview, null, Modifier.fillMaxWidth().heightIn(max = 250.dp).clip(RoundedCornerShape(12.dp)))
+                OutlinedTextField(pendingCaption, { pendingCaption = it }, Modifier.fillMaxWidth(), label = { Text("Caption (optional)") }, maxLines = 3)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = pendingImage.isNotBlank(), onClick = {
+                scope.launch {
+                    runCatching {
+                        val now = System.currentTimeMillis()
+                        val profile = db.collection("users").document(userId).get().await()
+                        db.collection("users").document(userId).collection("myStories").document("active").set(
+                            mapOf("storyId" to "story_" + now, "image" to pendingImage, "caption" to pendingCaption.trim(), "name" to (profile.getString("name") ?: userId), "createdAt" to now, "timeLabel" to "Just now")
+                        ).await()
+                        showComposer = false; pendingImage = ""; pendingCaption = ""
+                        refresh()
+                        status = "Story added"
+                    }.onFailure { status = it.localizedMessage ?: "Story upload failed" }
+                }
+            }) { Text("Publish") }
+        },
+        dismissButton = { TextButton(onClick = { showComposer = false }) { Text("Cancel") } }
+    )
+
     if (selected != null) {
         val story = selected!!
         AlertDialog(
@@ -151,7 +188,34 @@ internal fun NativeStories(userId: String) {
                     if (story.caption.isNotBlank()) Text(story.caption, Modifier.padding(top = 8.dp))
                 }
             },
-            confirmButton = { TextButton(onClick = { selected = null }) { Text("Close") } }
+            confirmButton = {
+                Row {
+                    if (story.mine) {
+                        TextButton(onClick = {
+                            scope.launch {
+                                runCatching {
+                                    val active = db.collection("users").document(userId).collection("myStories").document("active").get().await()
+                                    val data = active.data ?: emptyMap()
+                                    val storyId = active.getString("storyId") ?: "story_" + (active.getLong("createdAt") ?: System.currentTimeMillis())
+                                    db.collection("users").document(userId).collection("storyArchive").document(storyId)
+                                        .set(data + mapOf("storyId" to storyId, "archivedAt" to System.currentTimeMillis(), "archiveReason" to "manual"), com.google.firebase.firestore.SetOptions.merge()).await()
+                                    db.collection("users").document(userId).collection("myStories").document("active").delete().await()
+                                    refresh()
+                                }.onFailure { status = it.localizedMessage ?: "Could not archive story" }
+                                selected = null
+                            }
+                        }) { Text("Archive") }
+                        TextButton(onClick = {
+                            scope.launch {
+                                runCatching { db.collection("users").document(userId).collection("myStories").document("active").delete().await(); refresh() }
+                                    .onFailure { status = it.localizedMessage ?: "Could not delete story" }
+                                selected = null
+                            }
+                        }) { Text("Delete") }
+                    }
+                    TextButton(onClick = { selected = null }) { Text("Close") }
+                }
+            }
         )
     }
 }
