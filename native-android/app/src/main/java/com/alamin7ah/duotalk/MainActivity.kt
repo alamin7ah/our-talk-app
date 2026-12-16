@@ -92,7 +92,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun DuoTalkNativeApp(incomingCallId: String?, onIncomingHandled: () -> Unit) {
+private fun DuoTalkNativeApp(incomingCallId: String?, openPeerId: String?, openGroupId: String?, onIncomingHandled: () -> Unit) {
     val auth = remember { FirebaseAuth.getInstance() }
     var signedIn by remember { mutableStateOf(auth.currentUser != null) }
     var sessionLoading by remember { mutableStateOf(auth.currentUser != null) }
@@ -130,6 +130,8 @@ private fun DuoTalkNativeApp(incomingCallId: String?, onIncomingHandled: () -> U
                     userId = userId,
                     dark = dark,
                     incomingCallId = incomingCallId,
+                    openPeerId = openPeerId,
+                    openGroupId = openGroupId,
                     onIncomingHandled = onIncomingHandled,
                     onTheme = { dark = !dark },
                     onLogout = { auth.signOut(); signedIn = false; displayName = ""; userId = "" }
@@ -290,8 +292,8 @@ private fun NativeLogin(onSignedIn: (String, String) -> Unit) {
 }
 
 @Composable
-private fun NativeHome(name: String, userId: String, dark: Boolean, incomingCallId: String?, onIncomingHandled: () -> Unit, onTheme: () -> Unit, onLogout: () -> Unit) {
-    NativeMainHome(name, userId, dark, incomingCallId, onIncomingHandled, onTheme, onLogout)
+private fun NativeHome(name: String, userId: String, dark: Boolean, incomingCallId: String?, openPeerId: String?, openGroupId: String?, onIncomingHandled: () -> Unit, onTheme: () -> Unit, onLogout: () -> Unit) {
+    NativeMainHome(name, userId, dark, incomingCallId, openPeerId, openGroupId, onIncomingHandled, onTheme, onLogout)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
