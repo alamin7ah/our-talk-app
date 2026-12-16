@@ -27,6 +27,13 @@ import com.google.firebase.firestore.Query
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
 import kotlinx.coroutines.tasks.await
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -88,7 +95,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, onTheme
         onDispose { l1.remove(); l2.remove() }
     }
     if (active != null) {
-        NativeThreadScreen(userId, active!!, { active = null })
+        NativeThreadScreen(userId, name, active!!, { active = null })
         return
     }
     val labels = listOf("Chats", "Calls", "Discover", "Profile")
@@ -143,7 +150,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, onTheme
 }
 
 @Composable
-private fun NativeThreadScreen(userId: String, peer: NativeThread, onBack: () -> Unit) {
+private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThread, onBack: () -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
     val scope = rememberCoroutineScope()
     val room = remember(userId, peer.id) { listOf(userId, peer.id).sorted().joinToString("__") }
@@ -192,7 +199,7 @@ private fun NativeThreadScreen(userId: String, peer: NativeThread, onBack: () ->
                     try {
                         val now = System.currentTimeMillis()
                         val id = "m_" + now + "_" + (1000..9999).random()
-                        val senderName = FirebaseAuth.getInstance().currentUser?.displayName ?: userId
+                        val senderName = ownName
                         val data = hashMapOf<String, Any?>(
                             "id" to id, "roomKey" to room, "senderId" to userId, "senderName" to senderName,
                             "receiverId" to peer.id, "kind" to "text", "text" to text,
@@ -207,6 +214,14 @@ private fun NativeThreadScreen(userId: String, peer: NativeThread, onBack: () ->
                             com.google.firebase.firestore.SetOptions.merge()
                         ).await()
                         draft = ""
+                        val idToken = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
+                        if (!idToken.isNullOrBlank()) withContext(Dispatchers.IO) {
+                            val payload = JSONObject().put("kind", "message").put("documentId", id)
+                            val body = payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+                            val request = Request.Builder().url("https://duotalk-notifications.alamin-7ah.workers.dev/notify")
+                                .header("Authorization", "Bearer " + idToken).post(body).build()
+                            OkHttpClient().newCall(request).execute().close()
+                        }
                     } catch (e: Exception) { error = e.localizedMessage ?: "Message could not be sent" }
                     finally { sending = false }
                 }
