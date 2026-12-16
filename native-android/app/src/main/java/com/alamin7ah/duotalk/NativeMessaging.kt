@@ -422,7 +422,7 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
                     "receiverId" to if (peer.groupId == null) peer.id else "",
                     "isGroup" to (peer.groupId != null), "groupId" to peer.groupId,
                     "groupName" to if (peer.groupId != null) peer.name else "",
-                    "kind" to "image", "text" to "", "photoData" to photo,
+                    "kind" to "photo", "text" to "", "photoData" to photo,
                     "deliveryStatus" to "sent", "deliveredAt" to null, "seenAt" to null,
                     "deletedFor" to emptyList<String>(), "deletedForEveryone" to false,
                     "editedAt" to null, "time" to SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(now)),
@@ -474,7 +474,7 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
             items(messages.sortedBy { it.time }, key = { it.id }) { msg ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (msg.sender == userId) Arrangement.End else Arrangement.Start) {
                     Column(Modifier.widthIn(max = 290.dp).combinedClickable(onClick = {}, onLongClick = { selectedMessage = msg }).background(if (msg.sender == userId) Color(0xFF1877F2) else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(17.dp)).padding(12.dp)) {
-                        if (msg.kind == "image" && msg.photoData.isNotBlank()) {
+                        if (msg.kind == "photo" && msg.photoData.isNotBlank()) {
                             val bitmap = remember(msg.photoData) {
                                 runCatching {
                                     val payload = msg.photoData.substringAfter(",", msg.photoData)
