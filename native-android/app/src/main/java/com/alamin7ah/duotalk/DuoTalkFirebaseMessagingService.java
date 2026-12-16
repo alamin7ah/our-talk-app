@@ -78,7 +78,7 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
             sendBroadcast(cancelled);
             NotificationManagerCompat.from(this).cancel(CALL_ID);
             if (!(isAppForeground() && isScreenInteractive() && !isDeviceLocked())) {
-                showMissedCall(title, body, senderUid, callId, null);
+                showMissedCallIfActuallyMissed(title, body, senderUid, callId, null);
             }
         } else if ("call_end".equals(type)) {
             Intent cancelled = new Intent(IncomingCallActivity.ACTION_CALL_CANCELLED);
@@ -98,7 +98,7 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
                 if (avatar == null) return;
                 if ("call".equals(notificationType)) showCall(notificationTitle, notificationBody, notificationCallId, avatar);
                 else if ("call_cancel".equals(notificationType) && !(isAppForeground() && isScreenInteractive() && !isDeviceLocked())) {
-                    showMissedCall(notificationTitle, notificationBody, notificationSenderUid, notificationCallId, avatar);
+                    showMissedCallIfActuallyMissed(notificationTitle, notificationBody, notificationSenderUid, notificationCallId, avatar);
                 }
                 else if ("message".equals(notificationType)) showMessage(notificationTitle, notificationBody, notificationMessageId, notificationSenderUid, notificationGroupId, avatar);
             }).start();
@@ -207,6 +207,18 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
         if (avatar != null) builder.setLargeIcon(avatar);
         try { NotificationManagerCompat.from(this).notify(CALL_ID, builder.build()); }
         catch (SecurityException error) { Log.w("DuoTalkPush", "Notification permission denied", error); }
+    }
+
+    private void showMissedCallIfActuallyMissed(String title, String body, String senderUid, String callId, Bitmap avatar) {
+        if (callId == null || callId.isEmpty()) return;
+        FirebaseFirestore.getInstance().collection("callSessions").document(callId).get()
+            .addOnSuccessListener(snapshot -> {
+                String status = snapshot.getString("status");
+                if ("declined".equals(status) || "missed".equals(status)) {
+                    showMissedCall(title, body, senderUid, callId, avatar);
+                }
+            })
+            .addOnFailureListener(error -> Log.w(TAG, "Could not verify cancelled call status", error));
     }
 
     private void showMissedCall(String title, String body, String peerUid, String callId, Bitmap avatar) {
