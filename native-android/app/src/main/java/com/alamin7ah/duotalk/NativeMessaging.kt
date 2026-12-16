@@ -33,6 +33,7 @@ import java.util.Locale
 private data class NativeThread(val id: String, val name: String, val preview: String, val time: Long)
 private data class NativeLine(val id: String, val sender: String, val text: String, val time: Long)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NativeMainHome(name: String, userId: String, dark: Boolean, onTheme: () -> Unit, onLogout: () -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
