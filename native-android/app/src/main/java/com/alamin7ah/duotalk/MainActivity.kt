@@ -69,15 +69,29 @@ class MainActivity : ComponentActivity() {
 private fun DuoTalkNativeApp() {
     val auth = remember { FirebaseAuth.getInstance() }
     var signedIn by remember { mutableStateOf(auth.currentUser != null) }
+    var sessionLoading by remember { mutableStateOf(auth.currentUser != null) }
     var displayName by remember { mutableStateOf("") }
     var userId by remember { mutableStateOf("") }
     var dark by remember { mutableStateOf(false) }
+    LaunchedEffect(auth.currentUser?.uid) {
+        val uid = auth.currentUser?.uid
+        if (uid != null) {
+            sessionLoading = true
+            try {
+                val profile = FirebaseFirestore.getInstance().collection("users").whereEqualTo("uid", uid).limit(1).get().await().documents.firstOrNull()
+                if (profile != null) { displayName = profile.getString("name").orEmpty(); userId = profile.getString("userId") ?: profile.id; signedIn = true }
+                else { auth.signOut(); signedIn = false }
+            } catch (_: Exception) { auth.signOut(); signedIn = false }
+            sessionLoading = false
+        } else { signedIn = false; sessionLoading = false }
+    }
     MaterialTheme(
         colorScheme = if (dark) darkColorScheme(primary = DuoGreen, background = DuoDark, surface = Color(0xFF111715))
                       else lightColorScheme(primary = DuoBlue, background = Color(0xFFF7F9FC), surface = Color.White)
     ) {
         Surface(Modifier.fillMaxSize()) {
-            if (signedIn) {
+            if (sessionLoading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            else if (signedIn) {
                 NativeHome(
                     name = displayName.ifBlank { auth.currentUser?.displayName ?: "Duo Talk" },
                     userId = userId,
