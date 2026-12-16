@@ -1,6 +1,6 @@
 name: Build Duo Talk Native Android
 concurrency:
-  group: native-android-build
+  group: native-android-build-v2
   cancel-in-progress: false
 on:
   push:
