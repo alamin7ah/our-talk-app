@@ -51,6 +51,8 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, onTheme
     var tab by remember { mutableIntStateOf(0) }
     var threads by remember { mutableStateOf<List<NativeThread>>(emptyList()) }
     var active by remember { mutableStateOf<NativeThread?>(null) }
+    var callingPeer by remember { mutableStateOf<NativeThread?>(null) }
+    var callingVideo by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
 
@@ -98,6 +100,10 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, onTheme
         val l1 = db.collection("messages").whereEqualTo("senderId", userId).addSnapshotListener { _, _ -> scope.launch { runCatching { refresh() } } }
         val l2 = db.collection("messages").whereEqualTo("receiverId", userId).addSnapshotListener { _, _ -> scope.launch { runCatching { refresh() } } }
         onDispose { l1.remove(); l2.remove() }
+    }
+    if (callingPeer != null) {
+        NativeCallUi(userId, callingPeer!!.id, callingPeer!!.name, callingVideo) { callingPeer = null }
+        return
     }
     if (active != null) {
         NativeThreadScreen(userId, name, active!!, { active = null })
