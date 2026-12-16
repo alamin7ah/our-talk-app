@@ -160,6 +160,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
     ) { pad ->
         when (tab) {
             0 -> Column(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp)) {
+                NativeStories(userId)
                 OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), placeholder = { Text("Search chats") }, singleLine = true)
                 if (loading) Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 else if (threads.isEmpty()) EmptyNative("No chats yet", "Your existing conversations will appear here.")
