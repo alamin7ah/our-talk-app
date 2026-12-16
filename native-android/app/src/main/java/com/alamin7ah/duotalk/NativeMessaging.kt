@@ -19,6 +19,7 @@ import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import coil.compose.AsyncImage
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.draw.clip
@@ -85,7 +86,8 @@ internal fun NativeAvatar(name: String, photoUrl: String, size: Dp, modifier: Mo
         }.getOrNull()
     }
     Box(modifier.size(size).clip(CircleShape).background(Color(0xFFE7F0FF)), contentAlignment = Alignment.Center) {
-        if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize())
+        if (photoUrl.startsWith("https://")) AsyncImage(model = photoUrl, contentDescription = "$name profile photo", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else Text(name.take(1).uppercase(), color = Color(0xFF1877F2), fontWeight = FontWeight.Bold)
         if (online) Box(Modifier.align(Alignment.BottomEnd).size((size.value * .24f).dp).clip(CircleShape).background(Color(0xFF22C55E)).padding(1.dp))
     }
@@ -1041,7 +1043,8 @@ private fun NativeProfile(userId: String, fallbackName: String, onLogout: () -> 
                 } else null
             }.getOrNull()
         }
-        if (coverBitmap != null) Image(coverBitmap, null, Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(16.dp)), contentScale = ContentScale.Crop)
+        if (coverUrl.startsWith("https://")) AsyncImage(model = coverUrl, contentDescription = "Profile cover photo", modifier = Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(16.dp)), contentScale = ContentScale.Crop)
+        else if (coverBitmap != null) Image(coverBitmap, null, Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(16.dp)), contentScale = ContentScale.Crop)
         else Box(Modifier.fillMaxWidth().height(110.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) { Text("Cover photo", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         TextButton(onClick = { coverPicker.launch("image/*") }, enabled = !saving) { Text("Change cover photo") }
         val avatar = remember(photoUrl) {
@@ -1053,7 +1056,8 @@ private fun NativeProfile(userId: String, fallbackName: String, onLogout: () -> 
             }.getOrNull()
         }
         Box(Modifier.size(84.dp).background(Color(0xFFE7F0FF), CircleShape), contentAlignment = Alignment.Center) {
-            if (avatar != null) Image(avatar, null, Modifier.fillMaxSize().clip(CircleShape))
+            if (photoUrl.startsWith("https://")) AsyncImage(model = photoUrl, contentDescription = "Profile photo", modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+            else if (avatar != null) Image(avatar, null, Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
             else Text(name.take(1).uppercase(), color = Color(0xFF1877F2), fontSize = 28.sp, fontWeight = FontWeight.Bold)
         }
         TextButton(onClick = { photoPicker.launch("image/*") }, enabled = !saving) { Text("Change profile photo") }
