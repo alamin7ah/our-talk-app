@@ -2,6 +2,13 @@
 
 package com.alamin7ah.duotalk
 
+import android.util.Base64
+import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -41,7 +48,7 @@ import java.util.Date
 import java.util.Locale
 
 private data class NativeThread(val id: String, val name: String, val preview: String, val time: Long, val groupId: String? = null)
-private data class NativeLine(val id: String, val sender: String, val text: String, val time: Long)
+private data class NativeLine(val id: String, val sender: String, val text: String, val time: Long, val kind: String = "text", val photoData: String = "")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -229,7 +236,7 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
                 else messages = snap?.documents.orEmpty().mapNotNull { doc ->
                     if (doc.getBoolean("deletedForEveryone") == true) return@mapNotNull null
                     if ((doc.get("deletedFor") as? List<*>)?.contains(userId) == true) return@mapNotNull null
-                    NativeLine(doc.id, doc.getString("senderId") ?: "", doc.getString("text") ?: "", doc.getLong("createdAt") ?: 0L)
+                    NativeLine(doc.id, doc.getString("senderId") ?: "", doc.getString("text") ?: "", doc.getLong("createdAt") ?: 0L, doc.getString("kind") ?: "text", doc.getString("photoData") ?: "")
                 }
             }
         onDispose { registration.remove() }
