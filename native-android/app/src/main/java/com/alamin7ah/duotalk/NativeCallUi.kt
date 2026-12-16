@@ -134,7 +134,7 @@ internal fun NativeCallUi(userId: String, peerId: String, peerName: String, vide
             FilledTonalIconButton(onClick = { speaker = !speaker; engine.setSpeaker(speaker) }) {
                 Icon(if (speaker) Icons.Default.VolumeUp else Icons.Default.VolumeOff, "Speaker")
             }
-            if (video) FilledTonalIconButton(onClick = { engine.switchCamera { facing -> frontCamera = facing; localView?.setMirror(facing) } }) {
+            if (video) FilledTonalIconButton(onClick = { engine.switchCamera { facing -> scope.launch { frontCamera = facing; localView?.setMirror(facing) } } }) {
                 Icon(Icons.Default.Cameraswitch, "Switch camera")
             }
             FloatingActionButton(onClick = {
