@@ -993,7 +993,7 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
             confirmButton = {
                 Row {
                     TextButton(onClick = { replyingMessage = message; selectedMessage = null }) { Text("Reply") }
-                    if (message.sender == userId && message.kind == "text") TextButton(onClick = {
+                    if (message.sender == userId && message.kind == "text" && System.currentTimeMillis() - message.time <= 15 * 60 * 1000L) TextButton(onClick = {
                         draft = message.text
                         editingMessageId = message.id
                         selectedMessage = null
