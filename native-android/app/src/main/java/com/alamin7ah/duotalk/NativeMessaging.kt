@@ -1171,7 +1171,7 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
             val me = db.collection("users").document(myId).get().await()
             following = (me.get("following") as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet()
             blocked = (me.get("blockedUsers") as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet()
-            val all = db.collection("users").limit(100).get().await()
+            val all = db.collection("users").get().await()
             val followingByUser = all.documents.associate { doc ->
                 val id = doc.getString("userId") ?: doc.id
                 id to ((doc.get("following") as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet())
