@@ -37,6 +37,8 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
@@ -154,6 +156,18 @@ private fun DuoTalkNativeApp(incomingCallId: String?, openPeerId: String?, openG
                     displayName = profile.getString("name").orEmpty()
                     userId = profile.getString("userId") ?: profile.id
                     prefs.edit().putString("displayName", displayName).putString("userId", userId).apply()
+                    // Register the current installation token after every authenticated session restore/login.
+                    // onNewToken alone is insufficient when the token was issued before the user signed in.
+                    runCatching {
+                        val token = FirebaseMessaging.getInstance().token.await()
+                        profile.reference.collection("private").document("push").set(
+                            mapOf(
+                                "fcmTokens" to FieldValue.arrayUnion(token),
+                                "updatedAt" to System.currentTimeMillis()
+                            ),
+                            com.google.firebase.firestore.SetOptions.merge()
+                        ).await()
+                    }
                     signedIn = true
                 } else {
                     prefs.edit().remove("userId").remove("displayName").apply()
