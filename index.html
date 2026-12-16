@@ -782,6 +782,14 @@
         </div>
       </div>
 
+      <button type="button" class="cs-clear-btn" id="csArchiveChatBtn" style="margin-top:10px;">
+        <span aria-hidden="true">▣</span>
+        <span>Archive Chat</span>
+      </button>
+      <button type="button" class="cs-clear-btn" id="csClearHistoryAndRemoveBtn" style="margin-top:10px;border-color:rgba(220,38,38,.3);color:#dc2626;">
+        <span aria-hidden="true">⌫</span>
+        <span>Clear Chat History and Remove ID from Chat List</span>
+      </button>
       <button type="button" class="cs-clear-btn" id="csClearHistoryBtn">
         <span aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 17 9-9 4 4-9 9H3zM14 6l4-4 4 4-4 4M5 21h16"/></svg></span>
         <span>Clear Chat History</span>
@@ -4876,6 +4884,10 @@
         }
         renderPeerStatsInChatSettings();
         if ($("csMuteSwitch")) $("csMuteSwitch").checked = isPeerMuted(cleanPeer);
+        if ($("csArchiveChatBtn")) {
+          const isArchived = Array.isArray((core.usersCache.get(core.currentUserId) || {}).archivedChats) && (core.usersCache.get(core.currentUserId) || {}).archivedChats.map(core.sanitizeId).includes(cleanPeer);
+          $("csArchiveChatBtn").querySelector("span:last-child").textContent = isArchived ? "Unarchive Chat" : "Archive Chat";
+        }
         if ($("csNicknameInput")) $("csNicknameInput").value = getPeerNickname(cleanPeer);
         if ($("csNicknameContext")) $("csNicknameContext").textContent = "You: " + (core.currentUserName || getUserDisplayName(core.currentUserId)) + "  •  Chat partner: " + name;
         if ($("csBlockBtn")) $("csBlockBtn").querySelector(".cs-row-label").textContent = isPeerBlocked(cleanPeer) ? "Unblock User" : "Block User";
@@ -5102,6 +5114,66 @@
           callPrivacyMode = modes[(modes.indexOf(callPrivacyMode) + 1) % modes.length];
           $("csCallPrivacyLabel").textContent = `Call Privacy: ${callPrivacyMode}`;
           core.showToast(`Call Privacy set to ${callPrivacyMode}`);
+        });
+      }
+      if ($("csArchiveChatBtn")) {
+        $("csArchiveChatBtn").addEventListener("click", async () => {
+          const peerId = core.sanitizeId(core.activePeerId);
+          const mine = core.usersCache.get(core.currentUserId) || {};
+          if (!peerId || !core.currentUserId || !db) return;
+          const current = Array.isArray(mine.archivedChats) ? mine.archivedChats.map(core.sanitizeId).filter(Boolean) : [];
+          const isArchived = current.includes(peerId);
+          const next = isArchived ? current.filter(id => id !== peerId) : [...new Set([...current, peerId])];
+          const btn = $("csArchiveChatBtn");
+          if (btn) btn.disabled = true;
+          try {
+            await db.collection("users").doc(core.currentUserId).set({ archivedChats: next, updatedAt: Date.now() }, { merge: true });
+            core.usersCache.set(core.currentUserId, { ...mine, archivedChats: next });
+            renderChatListUI();
+            $("chatSettingsScreen").classList.add("hidden");
+            $("inboxScreen").classList.add("hidden");
+            core.showToast(isArchived ? "Chat unarchived" : "Chat archived");
+          } catch (error) {
+            console.error("Archive chat failed:", error);
+            core.showToast("Could not update archive. Please try again.");
+          } finally { if (btn) btn.disabled = false; }
+        });
+      }
+      if ($("csClearHistoryAndRemoveBtn")) {
+        $("csClearHistoryAndRemoveBtn").addEventListener("click", async () => {
+          const peerId = core.sanitizeId(core.activePeerId);
+          const uid = core.currentUserId;
+          const rk = core.getRoomKey(uid, peerId);
+          if (!rk || !peerId || !uid || !db) return;
+          if (!(await window.duoConfirm("Clear this chat history and remove this ID from your chat list? The other person's chat history will not be deleted."))) return;
+          const btn = $("csClearHistoryAndRemoveBtn");
+          if (btn) btn.disabled = true;
+          try {
+            const snap = await db.collection("messages").where("roomKey", "==", rk).get();
+            for (let start = 0; start < snap.docs.length; start += 450) {
+              const batch = db.batch();
+              snap.docs.slice(start, start + 450).forEach(doc => batch.update(doc.ref, { deletedFor: firebase.firestore.FieldValue.arrayUnion(uid) }));
+              await batch.commit();
+            }
+            const mine = core.usersCache.get(uid) || {};
+            const nextChats = (Array.isArray(core.chatListIds) ? core.chatListIds : []).map(core.sanitizeId).filter(id => id && id !== peerId);
+            const nextArchived = (Array.isArray(mine.archivedChats) ? mine.archivedChats : []).map(core.sanitizeId).filter(id => id && id !== peerId);
+            await db.collection("users").doc(uid).set({ chatList: nextChats, archivedChats: nextArchived, updatedAt: Date.now() }, { merge: true });
+            core.chatListIds = nextChats;
+            core.usersCache.set(uid, { ...mine, chatList: nextChats, archivedChats: nextArchived });
+            const cached = core.messagesCache.get(rk) || [];
+            const hidden = cached.map(m => ({ ...m, deletedFor: Array.from(new Set([...(Array.isArray(m.deletedFor) ? m.deletedFor : []), uid])) }));
+            saveLocalMessages(rk, hidden);
+            core.messagesCache.delete(rk);
+            try { localStorage.setItem("duotalk_chats_" + uid, JSON.stringify(nextChats)); } catch {}
+            renderChatListUI();
+            $("chatSettingsScreen").classList.add("hidden");
+            $("inboxScreen").classList.add("hidden");
+            core.showToast("Chat history cleared and ID removed from your chat list");
+          } catch (error) {
+            console.error("Clear history and remove chat failed:", error);
+            core.showToast("Could not remove chat. Please try again.");
+          } finally { if (btn) btn.disabled = false; }
         });
       }
       if ($("csClearHistoryBtn")) {
