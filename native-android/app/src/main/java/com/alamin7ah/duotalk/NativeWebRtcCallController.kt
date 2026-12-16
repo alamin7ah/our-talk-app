@@ -116,7 +116,7 @@ class NativeWebRtcCallController(
         val audioSource = factory.createAudioSource(audioConstraints)
         localAudio = factory.createAudioTrack("duo_audio_$userId", audioSource)
         val stream = factory.createLocalMediaStream("duo_stream_$userId")
-        stream.addTrack(localAudio)
+        stream.addTrack(localAudio!!)
         if (video) {
             val enumerator: CameraEnumerator = Camera2Enumerator(appContext)
             val device = enumerator.deviceNames.firstOrNull { enumerator.isFrontFacing(it) }
@@ -127,8 +127,8 @@ class NativeWebRtcCallController(
                     source = factory.createVideoSource(false)
                     capturer!!.initialize(SurfaceTextureHelper.create("DuoTalkCamera", egl.eglBaseContext), appContext, source!!.capturerObserver)
                     capturer!!.startCapture(1280, 720, 24)
-                    localVideo = factory.createVideoTrack("duo_video_$userId", source)
-                    stream.addTrack(localVideo)
+                    localVideo = factory.createVideoTrack("duo_video_$userId", source!!)
+                    stream.addTrack(localVideo!!)
                 }
             }
         }
