@@ -1,7 +1,7 @@
 name: Build Duo Talk Native Android
 concurrency:
-  group: native-android-${{ github.run_id }}
-  cancel-in-progress: false
+  group: native-android-build
+  cancel-in-progress: true
 on:
   push:
     branches:
