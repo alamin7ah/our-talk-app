@@ -337,10 +337,12 @@ private fun NativeCalls(myId: String, onOpen: (NativeThread) -> Unit, onCall: (N
                         Text(call.name.take(1).uppercase(), color = Color(0xFF1877F2), fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.width(12.dp))
-                    Column {
+                    Column(Modifier.weight(1f)) {
                         Text(call.name, fontWeight = FontWeight.SemiBold)
                         Text(call.preview, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                     }
+                    TextButton(onClick = { onCall(call, false) }) { Text("Audio") }
+                    TextButton(onClick = { onCall(call, true) }) { Text("Video") }
                 }
                 HorizontalDivider()
             }
