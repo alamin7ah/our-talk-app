@@ -198,7 +198,7 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
 
     DisposableEffect(room) {
         val registration: ListenerRegistration = db.collection("messages").whereEqualTo("roomKey", room)
-            .orderBy("createdAt", Query.Direction.ASCENDING).addSnapshotListener { snap, ex ->
+            .addSnapshotListener { snap, ex ->
                 if (ex != null) error = ex.localizedMessage ?: "Unable to load messages"
                 else messages = snap?.documents.orEmpty().mapNotNull { doc ->
                     if (doc.getBoolean("deletedForEveryone") == true) return@mapNotNull null
