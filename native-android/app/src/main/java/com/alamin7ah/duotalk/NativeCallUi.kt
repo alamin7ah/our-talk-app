@@ -1,0 +1,106 @@
+package com.alamin7ah.duotalk
+
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CallEnd
+import androidx.compose.material.icons.filled.Cameraswitch
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import org.webrtc.SurfaceViewRenderer
+import org.webrtc.VideoTrack
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun NativeCallUi(userId: String, peerId: String, peerName: String, video: Boolean, onEnd: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf("Preparing call…") }
+    var muted by remember { mutableStateOf(false) }
+    var remoteTrack by remember { mutableStateOf<VideoTrack?>(null) }
+    var localTrack by remember { mutableStateOf<VideoTrack?>(null) }
+    var remoteView by remember { mutableStateOf<SurfaceViewRenderer?>(null) }
+    var localView by remember { mutableStateOf<SurfaceViewRenderer?>(null) }
+    val engine = remember(userId, peerId) {
+        NativeWebRtcCallController(context, userId, { status = it }, { remoteTrack = it })
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        val audioGranted = grants[Manifest.permission.RECORD_AUDIO] == true
+        val cameraGranted = !video || grants[Manifest.permission.CAMERA] == true
+        if (!audioGranted || !cameraGranted) {
+            status = if (video) "Microphone and camera permission are required." else "Microphone permission is required."
+        } else {
+            scope.launch {
+                runCatching {
+                    engine.startOutgoing(peerId, peerName, video)
+                    localTrack = engine.localVideoTrack()
+                }.onFailure { status = it.localizedMessage ?: "Could not start call" }
+            }
+        }
+    }
+
+    LaunchedEffect(peerId, video) {
+        val requested = if (video) arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA) else arrayOf(Manifest.permission.RECORD_AUDIO)
+        permissionLauncher.launch(requested)
+    }
+    DisposableEffect(engine) { onDispose { engine.dispose() } }
+    DisposableEffect(remoteTrack, remoteView) {
+        if (remoteTrack != null && remoteView != null) remoteTrack?.addSink(remoteView)
+        onDispose { if (remoteTrack != null && remoteView != null) remoteTrack?.removeSink(remoteView) }
+    }
+    DisposableEffect(localTrack, localView) {
+        if (localTrack != null && localView != null) localTrack?.addSink(localView)
+        onDispose { if (localTrack != null && localView != null) localTrack?.removeSink(localView) }
+    }
+
+    Column(Modifier.fillMaxSize().background(Color(0xFF080B0A)).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Spacer(Modifier.height(26.dp))
+        Text(if (video) "Video call" else "Audio call", color = Color.White.copy(alpha = .7f))
+        Text(peerName, color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+        Text("@" + peerId, color = Color.White.copy(alpha = .65f), fontSize = 13.sp)
+        Spacer(Modifier.height(18.dp))
+        if (video) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                AndroidView(factory = { ctx -> SurfaceViewRenderer(ctx).also { it.init(engine.eglContext(), null); it.setEnableHardwareScaler(true); remoteView = it } }, modifier = Modifier.fillMaxSize())
+                AndroidView(factory = { ctx -> SurfaceViewRenderer(ctx).also { it.init(engine.eglContext(), null); it.setEnableHardwareScaler(true); it.setMirror(true); localView = it } }, modifier = Modifier.align(Alignment.BottomEnd).size(width = 112.dp, height = 160.dp))
+            }
+        } else {
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.size(126.dp).background(Color(0xFF1877F2), CircleShape), contentAlignment = Alignment.Center) {
+                Text(peerName.take(1).uppercase(), color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.weight(1f))
+        }
+        Text(status, color = Color.White.copy(alpha = .85f), fontSize = 14.sp)
+        Spacer(Modifier.height(28.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
+            FilledTonalIconButton(onClick = { muted = !muted; engine.setMuted(muted) }) {
+                Icon(if (muted) Icons.Default.MicOff else Icons.Default.Mic, "Mute")
+            }
+            if (video) FilledTonalIconButton(onClick = { engine.switchCamera() }) {
+                Icon(Icons.Default.Cameraswitch, "Switch camera")
+            }
+            FloatingActionButton(onClick = {
+                scope.launch { runCatching { engine.endCall() }; onEnd() }
+            }, containerColor = Color(0xFFE53935), contentColor = Color.White) {
+                Icon(Icons.Default.CallEnd, "End call")
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
