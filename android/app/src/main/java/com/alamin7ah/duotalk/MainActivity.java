@@ -139,15 +139,29 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
-    // Route Android system Back through the same in-app page stack.
+    // Keep the v1.4.4 WebView navigation stack unchanged.
+    // If no page callback is registered, let the existing browser-history
+    // popstate handler process Back before allowing the Activity to exit.
+    private long lastUnhandledBackAt = 0L;
+
     @Override
     public void onBackPressed() {
         if (this.bridge != null && this.bridge.getWebView() != null) {
-            this.bridge.getWebView().evaluateJavascript(
-                    "(function(){return (typeof window.DuoHandleNativeBack==='function' && window.DuoHandleNativeBack()) ? 'handled' : 'exit';})()",
+            final android.webkit.WebView webView = this.bridge.getWebView();
+            webView.evaluateJavascript(
+                    "(function(){return (typeof window.DuoHandleNativeBack==='function' && window.DuoHandleNativeBack()) ? 'handled' : 'fallback';})()",
                     value -> {
-                        if (!"\"handled\"".equals(value)) {
+                        if ("\"handled\"".equals(value)) {
+                            lastUnhandledBackAt = 0L;
+                            return;
+                        }
+                        long now = System.currentTimeMillis();
+                        if (lastUnhandledBackAt > 0L && now - lastUnhandledBackAt <= 2200L) {
+                            lastUnhandledBackAt = 0L;
                             MainActivity.super.onBackPressed();
+                        } else {
+                            lastUnhandledBackAt = now;
+                            webView.evaluateJavascript("history.back();", null);
                         }
                     }
             );
