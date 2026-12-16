@@ -48,6 +48,7 @@ class NativeWebRtcCallController(
     private var callId: String = ""
     private var peerId: String = ""
     private var outgoing = false
+    private var historyRecorded = false
     private val queuedIce = mutableListOf<IceCandidate>()
     private val seenIce = mutableSetOf<String>()
 
@@ -151,6 +152,7 @@ class NativeWebRtcCallController(
         callId = "call_" + System.currentTimeMillis() + "_" + (1000..9999).random()
         peerId = receiverId
         outgoing = true
+        historyRecorded = false
         closed.set(false)
         val ref = db.collection("callSessions").document(callId)
         ref.set(
@@ -179,6 +181,7 @@ class NativeWebRtcCallController(
         cleanupPeer()
         callId = id
         outgoing = false
+        historyRecorded = false
         closed.set(false)
         val ref = db.collection("callSessions").document(id)
         val snap = ref.get().await()
@@ -224,6 +227,18 @@ class NativeWebRtcCallController(
                 }
             }
             if (status == "ended" || status == "declined" || status == "missed") {
+                if (!historyRecorded) {
+                    historyRecorded = true
+                    scope.launch {
+                        runCatching {
+                            val caller = data["callerId"] as? String ?: userId
+                            val receiver = data["receiverId"] as? String ?: peerId
+                            val mode = data["mode"] as? String ?: "Audio Call"
+                            val answeredAt = (data["answeredAt"] as? Number)?.toLong()
+                            recordNativeCallHistory(db, id, caller, receiver, mode, answeredAt)
+                        }
+                    }
+                }
                 onStatus("Call ended")
                 cleanupPeer()
             }
@@ -257,6 +272,7 @@ class NativeWebRtcCallController(
     suspend fun endCall() {
         val id = callId
         if (id.isNotBlank()) {
+            historyRecorded = true
             runCatching {
                 val doc = db.collection("callSessions").document(id).get().await()
                 val data = doc.data ?: emptyMap<String, Any>()
