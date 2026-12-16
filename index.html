@@ -832,6 +832,7 @@
 
   <!-- CALLING SCREEN -->
   <section id="callScreen" class="call-screen hidden">
+    <div id="callAudioBackdrop" class="call-audio-backdrop" aria-hidden="true"></div>
     <div class="corner-shadow top-left" aria-hidden="true"></div>
     <div class="corner-shadow top-right" aria-hidden="true"></div>
     <div class="corner-shadow bottom-left" aria-hidden="true"></div>
@@ -931,7 +932,7 @@
             <circle cx="18" cy="17" r="2.1" />
           </svg>
         </span>
-        <small id="callKeypadText">Switch camera</small>
+        <small id="callKeypadText">Keypad</small>
       </button>
 
       <button type="button" class="call-ctrl-btn video-only-control hidden" id="callBeautyBtn"><span class="call-ctrl-circle" id="callBeautyCircle"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.5 5.5L19 10l-5.5 1.5L12 17l-1.5-5.5L5 10l5.5-1.5L12 3Z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></svg></span><small id="callBeautyText">Beauty</small></button>
@@ -944,7 +945,7 @@
             <circle cx="12" cy="19" r="2.2" />
           </svg>
         </span>
-        <small id="callMoreText">Camera off</small>
+        <small id="callMoreText">Menu</small>
       </button>
     </div>
 
@@ -2281,6 +2282,11 @@
         if (!avatar) return;
         const name = getUserDisplayName(uid);
         avatar.innerHTML = renderAvatarHtml(uid, name);
+        const audioBackdrop = $("callAudioBackdrop");
+        if (audioBackdrop) {
+          const photo = typeof getUserPhotoURL === "function" ? getUserPhotoURL(uid) : "";
+          audioBackdrop.style.backgroundImage = photo ? "linear-gradient(rgba(5,12,28,.62),rgba(5,12,28,.76)),url('" + String(photo).replace(/'/g,"%27") + "')" : "linear-gradient(135deg,#10213b,#071426)";
+        }
         avatar.style.fontSize = "40px";
         avatar.style.fontWeight = "800";
         syncVerifiedTick("callPeerVerifiedTick", uid);
@@ -5409,47 +5415,86 @@
           core.showToast("Camera switching is unavailable in this call.");
           return;
         }
+        const nextFacing = cameraFacingMode === "user" ? "environment" : "user";
+        const preview = $("localCallVideo");
+        const previousBeautyMode = beautyMode;
         let nextStream = null;
+        const baseVideo = { width:{ideal:1280}, height:{ideal:720}, frameRate:{ideal:30,max:30} };
         try {
-          const nextFacing = cameraFacingMode === "user" ? "environment" : "user";
-          const baseVideo = { width:{ideal:1280}, height:{ideal:720}, frameRate:{ideal:30,max:30} };
-          const attempts = [
-            { ...baseVideo, facingMode:{ideal:nextFacing} },
-            { ...baseVideo, facingMode:nextFacing }
-          ];
-          let lastError = null;
-          for (const videoConstraints of attempts) {
-            try {
-              nextStream = await navigator.mediaDevices.getUserMedia({ video:videoConstraints, audio:false });
-              if (nextStream.getVideoTracks().length) break;
-              nextStream.getTracks().forEach(track=>track.stop());
-              nextStream = null;
-            } catch (error) { lastError = error; }
+          // First try switching the active camera track in-place. Android WebView
+          // often refuses a second camera request while the first camera is open.
+          const currentTrack = localCallStream.getVideoTracks()[0];
+          if (!currentTrack) throw new Error("Current camera track is unavailable");
+          if (beautyMode !== "off") {
+            stopBeautyPipeline();
+            beautyMode = "off";
+            await localVideoSender.replaceTrack(currentTrack);
           }
-          if (!nextStream) {
+          try {
+            await currentTrack.applyConstraints({ facingMode:{ exact:nextFacing } });
+            cameraFacingMode = nextFacing;
+            if (preview) {
+              preview.srcObject = localCallStream;
+              preview.classList.remove("camera-off");
+              preview.classList.toggle("is-front-camera", cameraFacingMode === "user");
+            }
+          } catch (constraintError) {
+            // Fallback: select the other physical camera by deviceId. Release the
+            // old camera before opening the new one to avoid CameraInUse failures.
             const devices = await navigator.mediaDevices.enumerateDevices().catch(()=>[]);
             const cameras = devices.filter(device=>device.kind==="videoinput");
+            const currentSettings = currentTrack.getSettings ? currentTrack.getSettings() : {};
+            const currentDeviceId = currentSettings.deviceId || "";
             const preferred = cameras.find(device => {
+              if (device.deviceId === currentDeviceId) return false;
               const label = String(device.label||"").toLowerCase();
-              return nextFacing==="environment" ? /back|rear|environment/.test(label) : /front|user|facetime/.test(label);
-            });
-            if (preferred) nextStream = await navigator.mediaDevices.getUserMedia({video:{...baseVideo,deviceId:{exact:preferred.deviceId}},audio:false});
-            else throw lastError || new Error("No alternate camera found");
+              return nextFacing==="environment"
+                ? /back|rear|environment/.test(label)
+                : /front|user|facetime/.test(label);
+            }) || cameras.find(device => device.deviceId !== currentDeviceId);
+            if (!preferred) throw constraintError;
+            await localVideoSender.replaceTrack(null);
+            localCallStream.removeTrack(currentTrack);
+            currentTrack.stop();
+            try {
+              nextStream = await navigator.mediaDevices.getUserMedia({
+                video:{ ...baseVideo, deviceId:{ exact:preferred.deviceId } },
+                audio:false
+              });
+            } catch (openError) {
+              // Restore the original camera if opening the alternate one fails.
+              const restore = await navigator.mediaDevices.getUserMedia({
+                video: currentDeviceId
+                  ? { ...baseVideo, deviceId:{ exact:currentDeviceId } }
+                  : { ...baseVideo, facingMode:{ ideal:cameraFacingMode } },
+                audio:false
+              }).catch(()=>null);
+              if (restore) {
+                const restoredTrack=restore.getVideoTracks()[0];
+                if (restoredTrack) {
+                  localCallStream.addTrack(restoredTrack);
+                  await localVideoSender.replaceTrack(restoredTrack);
+                  if (preview) preview.srcObject=localCallStream;
+                }
+              }
+              throw openError;
+            }
+            const nextTrack = nextStream.getVideoTracks()[0];
+            if (!nextTrack) throw new Error("Camera track unavailable");
+            await localVideoSender.replaceTrack(nextTrack);
+            localCallStream.addTrack(nextTrack);
+            nextStream.getTracks().filter(item=>item!==nextTrack).forEach(item=>item.stop());
+            nextStream=null;
+            cameraFacingMode=nextFacing;
+            if (preview) preview.srcObject=localCallStream;
           }
-          const track = nextStream.getVideoTracks()[0];
-          if (!track) throw new Error("Camera track unavailable");
-          await localVideoSender.replaceTrack(track);
-          const previousTracks = localCallStream.getVideoTracks();
-          previousTracks.forEach(old=>localCallStream.removeTrack(old));
-          localCallStream.addTrack(track);
-          previousTracks.forEach(old=>old.stop());
-          nextStream.getTracks().filter(item=>item!==track).forEach(item=>item.stop());
-          cameraFacingMode = nextFacing;
-          const preview = $("localCallVideo");
-          if (preview) { preview.srcObject=localCallStream; preview.classList.remove("camera-off"); preview.classList.toggle("is-front-camera", cameraFacingMode === "user"); }
+          if (preview) {
+            preview.classList.remove("camera-off");
+            preview.classList.toggle("is-front-camera", cameraFacingMode === "user");
+          }
           $("localCallAvatarFallback")?.classList.add("hidden");
           isLocalCameraOff=false;
-          if (beautyMode !== "off") await setBeautyMode(beautyMode);
+          if (previousBeautyMode !== "off") await setBeautyMode(previousBeautyMode);
           if (db && activeCallRecordId) {
             const field = isOutgoingCall ? "callerCameraOff" : "receiverCameraOff";
             db.collection("callSessions").doc(activeCallRecordId).set({ [field]: false }, { merge: true }).catch(() => {});
@@ -5728,10 +5773,12 @@
         $("callStatusPill").classList.toggle("hidden", isVideo);
         $("callWaveBars").classList.toggle("hidden", isVideo);
         $("callScreenShareBtn").classList.toggle("hidden", !isVideo);
+        $("callBeautyBtn").classList.toggle("hidden", !isVideo);
         $("callMoreBtn").classList.remove("hidden");
         $("callKeypadBtn").classList.remove("hidden");
-        $("callMoreText").textContent = "Camera off";
-        $("callKeypadText").textContent = "Switch camera";
+        $("callMoreText").textContent = isVideo ? "Camera off" : "Menu";
+        $("callKeypadText").textContent = isVideo ? "Switch camera" : "Keypad";
+        $("callScreen").classList.toggle("audio-call-mode", !isVideo);
         if (isVideo) setCallVideoPrimary("local");
 
         $("callMuteCircle").classList.remove("active-state");
@@ -5845,10 +5892,12 @@
         $("callStatusPill").classList.toggle("hidden", isVideo);
         $("callWaveBars").classList.toggle("hidden", isVideo);
         $("callScreenShareBtn").classList.toggle("hidden", !isVideo);
+        $("callBeautyBtn").classList.toggle("hidden", !isVideo);
         $("callMoreBtn").classList.remove("hidden");
         $("callKeypadBtn").classList.remove("hidden");
-        $("callMoreText").textContent = "Camera off";
-        $("callKeypadText").textContent = "Switch camera";
+        $("callMoreText").textContent = isVideo ? "Camera off" : "Menu";
+        $("callKeypadText").textContent = isVideo ? "Switch camera" : "Keypad";
+        $("callScreen").classList.toggle("audio-call-mode", !isVideo);
         if (isVideo) setCallVideoPrimary("remote");
         $("callScreen").classList.remove("hidden");
         core.pushNavClose(() => endActiveCall(true, true), () => !$("callScreen").classList.contains("hidden"));
@@ -5996,6 +6045,8 @@
         $("callWaveBars").classList.remove("hidden");
         $("callMoreBtn").classList.remove("hidden");
         $("callKeypadBtn").classList.remove("hidden");
+        $("callBeautyBtn")?.classList.add("hidden");
+        $("callScreen").classList.remove("audio-call-mode");
         $("callLocalVideo")?.classList.remove("camera-off");
         if ($("hangupCallBtn")) $("hangupCallBtn").disabled = false;
         isCallEnding = false;
