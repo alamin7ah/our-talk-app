@@ -1,6 +1,8 @@
 package com.alamin7ah.duotalk
 
 import android.Manifest
+import android.content.Intent
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -50,6 +52,7 @@ internal fun NativeCallUi(userId: String, peerId: String, peerName: String, vide
                 runCatching {
                     if (incomingCallId.isNullOrBlank()) engine.startOutgoing(peerId, peerName, video) else engine.acceptIncoming(incomingCallId, video)
                     localTrack = engine.localVideoTrack()
+                    ContextCompat.startForegroundService(context, Intent(context, DuoTalkCallForegroundService::class.java).putExtra("video", video))
                 }.onFailure { status = it.localizedMessage ?: "Could not start call" }
             }
         }
@@ -64,6 +67,7 @@ internal fun NativeCallUi(userId: String, peerId: String, peerName: String, vide
             delay(45000)
             if (status == "Ringing…") {
                 runCatching { engine.endCall() }
+                context.stopService(Intent(context, DuoTalkCallForegroundService::class.java))
                 onEnd()
             }
         } else if (status == "Call ended") {
@@ -109,7 +113,7 @@ internal fun NativeCallUi(userId: String, peerId: String, peerName: String, vide
                 Icon(Icons.Default.Cameraswitch, "Switch camera")
             }
             FloatingActionButton(onClick = {
-                scope.launch { runCatching { engine.endCall() }; onEnd() }
+                scope.launch { runCatching { engine.endCall() }; context.stopService(Intent(context, DuoTalkCallForegroundService::class.java)); onEnd() }
             }, containerColor = Color(0xFFE53935), contentColor = Color.White) {
                 Icon(Icons.Default.CallEnd, "End call")
             }
