@@ -1234,6 +1234,11 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
                                 val value = if (wasFollowing) FieldValue.arrayRemove(person.id) else FieldValue.arrayUnion(person.id)
                                 db.collection("users").document(myId).update("following", value).await()
                                 following = if (wasFollowing) following - person.id else following + person.id
+                                people = people.map { item ->
+                                    if (item.id == person.id) item.copy(
+                                        followersCount = (item.followersCount + (if (wasFollowing) -1 else 1)).coerceAtLeast(0)
+                                    ) else item
+                                }
                             }.onFailure { message = it.localizedMessage ?: "Follow update failed" }
                         }
                     }) { Text(if (person.id in following) "Following" else "Follow") }
