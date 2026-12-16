@@ -1,4 +1,4 @@
-name: Build Duo Talk APK v1.6.2
+name: Build Duo Talk APK v1.6.3
 # Release metadata verified for v1.6.1
 
 on:
@@ -96,7 +96,7 @@ jobs:
         run: |
           sed -i '/^dependencies[[:space:]]*{/a\    implementation "com.google.firebase:firebase-messaging:24.1.0"' android/app/build.gradle
 
-      - name: Force replace app icon and bump version to 1.6.2
+      - name: Force replace app icon and bump version to 1.6.3
         run: |
           if [ -f "icon.png" ]; then
             rm -rf android/app/src/main/res/mipmap-anydpi-v26
@@ -112,8 +112,8 @@ jobs:
 
           GRADLE_FILE="android/app/build.gradle"
           if [ -f "$GRADLE_FILE" ]; then
-            sed -i 's/versionName "[^"]*"/versionName "1.6.2"/' "$GRADLE_FILE"
-            sed -i 's/versionCode [0-9]*/versionCode 67/' "$GRADLE_FILE"
+            sed -i 's/versionName "[^"]*"/versionName "1.6.3"/' "$GRADLE_FILE"
+            sed -i 's/versionCode [0-9]*/versionCode 68/' "$GRADLE_FILE"
           fi
 
           MANIFEST="android/app/src/main/AndroidManifest.xml"
@@ -137,5 +137,5 @@ jobs:
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DuoTalk-Debug-APK-v1.6.2
+          name: DuoTalk-Debug-APK-v1.6.3
           path: android/app/build/outputs/apk/debug/app-debug.apk
