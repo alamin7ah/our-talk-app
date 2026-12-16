@@ -46,6 +46,7 @@ private val DuoDark = Color(0xFF080B0A)
 private val DuoGreen = Color(0xFF20D68A)
 
 class MainActivity : ComponentActivity() {
+    private var pendingIncomingCallId by mutableStateOf<String?>(null)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val options = FirebaseOptions.Builder()
@@ -61,12 +62,18 @@ class MainActivity : ComponentActivity() {
         window.statusBarColor = android.graphics.Color.rgb(255,255,255)
         window.navigationBarColor = android.graphics.Color.rgb(255,255,255)
         window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-        setContent { DuoTalkNativeApp() }
+        if (intent?.action == "com.alamin7ah.duotalk.PUSH_ANSWER") pendingIncomingCallId = intent.getStringExtra("callId")
+        setContent { DuoTalkNativeApp(pendingIncomingCallId) { pendingIncomingCallId = null } }
+    }
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.action == "com.alamin7ah.duotalk.PUSH_ANSWER") pendingIncomingCallId = intent.getStringExtra("callId")
     }
 }
 
 @Composable
-private fun DuoTalkNativeApp() {
+private fun DuoTalkNativeApp(incomingCallId: String?, onIncomingHandled: () -> Unit) {
     val auth = remember { FirebaseAuth.getInstance() }
     var signedIn by remember { mutableStateOf(auth.currentUser != null) }
     var sessionLoading by remember { mutableStateOf(auth.currentUser != null) }
@@ -96,6 +103,8 @@ private fun DuoTalkNativeApp() {
                     name = displayName.ifBlank { auth.currentUser?.displayName ?: "Duo Talk" },
                     userId = userId,
                     dark = dark,
+                    incomingCallId = incomingCallId,
+                    onIncomingHandled = onIncomingHandled,
                     onTheme = { dark = !dark },
                     onLogout = { auth.signOut(); signedIn = false; displayName = ""; userId = "" }
                 )
@@ -175,8 +184,8 @@ private fun NativeLogin(onSignedIn: (String, String) -> Unit) {
 }
 
 @Composable
-private fun NativeHome(name: String, userId: String, dark: Boolean, onTheme: () -> Unit, onLogout: () -> Unit) {
-    NativeMainHome(name, userId, dark, onTheme, onLogout)
+private fun NativeHome(name: String, userId: String, dark: Boolean, incomingCallId: String?, onIncomingHandled: () -> Unit, onTheme: () -> Unit, onLogout: () -> Unit) {
+    NativeMainHome(name, userId, dark, incomingCallId, onIncomingHandled, onTheme, onLogout)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
