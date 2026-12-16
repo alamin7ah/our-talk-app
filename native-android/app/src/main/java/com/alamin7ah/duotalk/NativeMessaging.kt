@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.*
@@ -106,7 +107,7 @@ private data class NativeLine(
 internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomingCallId: String?, openPeerId: String?, openGroupId: String?, redialPeerId: String?, openCalls: Boolean, replyPeerId: String?, replyGroupId: String?, replyText: String?, onIncomingHandled: () -> Unit, onTheme: () -> Unit, onLogout: () -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
     val scope = rememberCoroutineScope()
-    var tab by remember { mutableIntStateOf(if (openCalls) 1 else 0) }
+    var tab by remember { mutableIntStateOf(if (openCalls) 2 else 0) }
     var threads by remember { mutableStateOf<List<NativeThread>>(emptyList()) }
     var active by remember { mutableStateOf<NativeThread?>(null) }
     var showCreateGroup by remember { mutableStateOf(false) }
@@ -163,7 +164,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
     }
 
     LaunchedEffect(openCalls) {
-        if (openCalls) { tab = 1; onIncomingHandled() }
+        if (openCalls) { tab = 2; onIncomingHandled() }
     }
     LaunchedEffect(replyPeerId, replyGroupId, replyText, userId) {
         val reply = replyText?.trim().orEmpty()
@@ -313,7 +314,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
         NativeThreadScreen(userId, name, active!!, { active = null })
         return
     }
-    val labels = listOf("Chats", "Calls", "Discover", "Profile")
+    val labels = listOf("Chats", "Groups", "Calls", "Discover", "Profile")
     Scaffold(
         topBar = {
             TopAppBar(
@@ -325,7 +326,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
             NavigationBar {
                 labels.forEachIndexed { index, label ->
                     NavigationBarItem(selected = tab == index, onClick = { tab = index },
-                        icon = { Icon(when (index) { 0 -> Icons.Default.Chat; 1 -> Icons.Default.Call; 2 -> Icons.Default.Explore; else -> Icons.Default.Person }, label) },
+                        icon = { Icon(when (index) { 0 -> Icons.Default.Chat; 1 -> Icons.Default.Group; 2 -> Icons.Default.Call; 3 -> Icons.Default.Explore; else -> Icons.Default.Person }, label) },
                         label = { Text(label) })
                 }
             }
@@ -364,8 +365,30 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
                     }
                 }
             }
-            1 -> NativeCalls(userId, onOpen = { active = it }, onCall = { peer, video -> callingPeer = peer; callingVideo = video })
-            2 -> NativeDiscover(userId) { active = it }
+            1 -> Column(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Your groups", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { showCreateGroup = true }) { Text("+ New group") }
+                }
+                val groups = threads.filter { it.groupId != null }
+                if (groups.isEmpty()) EmptyNative("No groups yet", "Create a group to start chatting with friends.")
+                else LazyColumn {
+                    items(groups, key = { it.id }) { group ->
+                        Row(Modifier.fillMaxWidth().clickable { active = group }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            NativeAvatar(group.name, group.photoUrl, 46.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(group.name, fontWeight = FontWeight.SemiBold)
+                                Text(group.preview.ifBlank { "Group conversation" }, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, maxLines = 1)
+                            }
+                        }
+                        HorizontalDivider()
+                    }
+                }
+            }
+            2 -> NativeCalls(userId, onOpen = { active = it }, onCall = { peer, video -> callingPeer = peer; callingVideo = video })
+            3 -> NativeDiscover(userId) { active = it }
             else -> NativeProfile(userId, name, onLogout, pad)
         }
     }
