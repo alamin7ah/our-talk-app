@@ -20,6 +20,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -379,7 +380,7 @@ private fun NativeCreateGroupDialog(userId: String, onDismiss: () -> Unit, onCre
     var error by remember { mutableStateOf("") }
     LaunchedEffect(userId) {
         runCatching {
-            val snap = db.collection("users").limit(100).get().await()
+            val snap = db.collection("users").get().await()
             people = snap.documents.mapNotNull { doc ->
                 val id = doc.getString("userId") ?: doc.id
                 if (id == userId) null else NativeThread(id, doc.getString("name") ?: id, "", 0L)
@@ -998,7 +999,7 @@ private fun NativeProfile(userId: String, fallbackName: String, onLogout: () -> 
             }.getOrNull()
         }
         Box(Modifier.size(84.dp).background(Color(0xFFE7F0FF), CircleShape), contentAlignment = Alignment.Center) {
-            if (avatar != null) Image(avatar, null, Modifier.fillMaxSize())
+            if (avatar != null) Image(avatar, null, Modifier.fillMaxSize().clip(CircleShape))
             else Text(name.take(1).uppercase(), color = Color(0xFF1877F2), fontSize = 28.sp, fontWeight = FontWeight.Bold)
         }
         TextButton(onClick = { photoPicker.launch("image/*") }, enabled = !saving) { Text("Change profile photo") }
