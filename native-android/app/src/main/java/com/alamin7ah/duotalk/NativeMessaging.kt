@@ -971,7 +971,7 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
                         Row(Modifier.fillMaxWidth().clickable {
                             val original = forwardingMessage
                             if (original != null) scope.launch {
-                                runCatching {
+                                runCatching<Unit> {
                                     val originalDoc = db.collection("messages").document(original.id).get().await()
                                     val source = originalDoc.data ?: error("Original message no longer exists")
                                     val now = System.currentTimeMillis()
@@ -1009,7 +1009,7 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
                                     error = "Forwarded to @${target.id}"
                                     showForwardDialog = false
                                     forwardingMessage = null
-                                    refresh()
+                                    // The message snapshot listeners refresh the chat list automatically.
                                 }.onFailure { error = it.localizedMessage ?: "Could not forward message" }
                             }
                         }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
