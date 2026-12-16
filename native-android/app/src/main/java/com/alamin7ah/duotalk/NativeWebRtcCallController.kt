@@ -1,6 +1,7 @@
 package com.alamin7ah.duotalk
 
 import android.content.Context
+import android.media.AudioManager
 import org.webrtc.*
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.auth.FirebaseAuth
@@ -28,6 +29,10 @@ class NativeWebRtcCallController(
     private val onRemoteVideo: (VideoTrack?) -> Unit
 ) {
     private val appContext = context.applicationContext
+    private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private var previousAudioMode = AudioManager.MODE_NORMAL
+    private var previousSpeakerState = false
+    private var audioConfigured = false
     private val db = FirebaseFirestore.getInstance()
     private val scope = CoroutineScope(Dispatchers.Main)
     private val closed = AtomicBoolean(false)
@@ -111,6 +116,13 @@ class NativeWebRtcCallController(
     }
 
     private fun prepareMedia(video: Boolean) {
+        if (!audioConfigured) {
+            previousAudioMode = audioManager.mode
+            previousSpeakerState = audioManager.isSpeakerphoneOn
+            audioConfigured = true
+        }
+        audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+        audioManager.isSpeakerphoneOn = video
         val audioConstraints = MediaConstraints()
         val audioSource = factory.createAudioSource(audioConstraints)
         localAudio = factory.createAudioTrack("duo_audio_$userId", audioSource)
@@ -302,6 +314,7 @@ class NativeWebRtcCallController(
     }
 
     fun switchCamera() { capturer?.switchCamera(null) }
+    fun setSpeaker(enabled: Boolean) { audioManager.isSpeakerphoneOn = enabled }
     fun setMuted(muted: Boolean) { localAudio?.setEnabled(!muted) }
     fun setCameraEnabled(enabled: Boolean) { localVideo?.setEnabled(enabled) }
 
@@ -316,6 +329,10 @@ class NativeWebRtcCallController(
         source?.dispose(); source = null
         peer?.close(); peer?.dispose(); peer = null
         queuedIce.clear(); seenIce.clear()
+        if (audioConfigured) {
+            runCatching { audioManager.isSpeakerphoneOn = previousSpeakerState; audioManager.mode = previousAudioMode }
+            audioConfigured = false
+        }
     }
 
     fun dispose() {
