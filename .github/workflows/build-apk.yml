@@ -1,4 +1,4 @@
-name: Build Duo Talk APK v1.6.1
+name: Build Duo Talk APK v1.6.2
 # Release metadata verified for v1.6.1
 
 on:
@@ -29,28 +29,27 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Validate JavaScript and no-splash Back setup
+      - name: Validate JavaScript and v1.4.4 Back navigation
         run: |
           node <<'NODE'
           const fs = require('fs');
           const html = fs.readFileSync('index.html', 'utf8');
           const css = fs.readFileSync('style.css', 'utf8');
           const native = fs.readFileSync('android/app/src/main/java/com/alamin7ah/duotalk/MainActivity.java', 'utf8');
-          const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(match => match[1]).filter(code => code.trim());
+          const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)].map(match => match[1]).filter(code => code.trim());
           const vm = require('vm');
           scripts.forEach((code, index) => {
             try { new vm.Script(code, { filename: 'inline-script-' + index + '.js' }); }
             catch (error) { console.error('Inline script ' + index + ' syntax error:', error.stack); process.exitCode = 1; }
           });
           if (!scripts.length) throw new Error('No inline scripts found');
-          if (!html.includes('function closeTopNav()')) throw new Error('Unified Back manager is missing');
-          if (!html.includes('navStack.push({ close: fn')) throw new Error('Navigation entries are not tracked');
-          if (!/history\.pushState\(\{ duoStack: navStack.length/.test(html)) throw new Error('v1.4.4 history-based navigation is missing');
-          if (!/history\.back\(\); return true;/.test(html)) throw new Error('History-based page Back dispatch is missing');
+          if (!html.includes('function pushNavClose(fn)') || !html.includes('navStack.push(fn);')) throw new Error('v1.4.4 navigation stack implementation is missing');
+          if (!html.includes('const hasSubPage = navStack.length > 0 || (activeTab && activeTab.id !== "viewHome");')) throw new Error('v1.4.4 native Back gate is missing');
+          if (!html.includes('while (navStack.length > 0 && !handled)')) throw new Error('v1.4.4 popstate stack handler is missing');
+          if (html.includes('function closeTopNav()') || html.includes('navStack.push({ close: fn')) throw new Error('Non-v1.4.4 navigation manager detected');
+          if (!native.includes('lastUnhandledBackAt') || !native.includes('webView.evaluateJavascript("history.back();", null)')) throw new Error('Native Back fallback is missing');
           if (/startupSplash|finishStartupSplash|startup-splash/.test(html + css)) throw new Error('Custom startup splash has not been fully removed');
-          if (!native.includes('public void onBackPressed()')) throw new Error('Native Back dispatcher is missing');
-          if (native.includes('OnBackPressedCallback') || native.includes('dispatchNativeBackToWebApp')) throw new Error('New AndroidX Back dispatcher unexpectedly remains');
-          console.log('Validated ' + scripts.length + ' inline scripts, removed custom splash, and restored v1.4.4 history-based navigation and native Back dispatch.');
+          console.log('Validated ' + scripts.length + ' inline scripts, exact v1.4.4 WebView navigation, native Back fallback, and no custom splash.');
           NODE
 
       - name: Prepare web directory and sync Capacitor
@@ -97,7 +96,7 @@ jobs:
         run: |
           sed -i '/^dependencies[[:space:]]*{/a\    implementation "com.google.firebase:firebase-messaging:24.1.0"' android/app/build.gradle
 
-      - name: Force replace app icon and bump version to 1.6.1
+      - name: Force replace app icon and bump version to 1.6.2
         run: |
           if [ -f "icon.png" ]; then
             rm -rf android/app/src/main/res/mipmap-anydpi-v26
@@ -113,8 +112,8 @@ jobs:
 
           GRADLE_FILE="android/app/build.gradle"
           if [ -f "$GRADLE_FILE" ]; then
-            sed -i 's/versionName "[^"]*"/versionName "1.6.1"/' "$GRADLE_FILE"
-            sed -i 's/versionCode [0-9]*/versionCode 66/' "$GRADLE_FILE"
+            sed -i 's/versionName "[^"]*"/versionName "1.6.2"/' "$GRADLE_FILE"
+            sed -i 's/versionCode [0-9]*/versionCode 67/' "$GRADLE_FILE"
           fi
 
           MANIFEST="android/app/src/main/AndroidManifest.xml"
@@ -138,5 +137,5 @@ jobs:
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DuoTalk-Debug-APK-v1.6.1
+          name: DuoTalk-Debug-APK-v1.6.2
           path: android/app/build/outputs/apk/debug/app-debug.apk
