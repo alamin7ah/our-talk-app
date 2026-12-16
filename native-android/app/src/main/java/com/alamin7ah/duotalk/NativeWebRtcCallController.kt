@@ -1,0 +1,307 @@
+package com.alamin7ah.duotalk
+
+import android.content.Context
+import org.webrtc.*
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Native WebRTC signalling follows the existing Duo Talk callSessions schema:
+ * offer/answer and callSessions/{id}/candidates with {from,candidate,createdAt}.
+ */
+class NativeWebRtcCallController(
+    context: Context,
+    private val userId: String,
+    private val onStatus: (String) -> Unit,
+    private val onRemoteVideo: (VideoTrack?) -> Unit
+) {
+    private val appContext = context.applicationContext
+    private val db = FirebaseFirestore.getInstance()
+    private val scope = CoroutineScope(Dispatchers.Main)
+    private val closed = AtomicBoolean(false)
+    private val egl = EglBase.create()
+    private val factory: PeerConnectionFactory
+    private var peer: PeerConnection? = null
+    private var localAudio: AudioTrack? = null
+    private var localVideo: VideoTrack? = null
+    private var capturer: CameraVideoCapturer? = null
+    private var source: VideoSource? = null
+    private var iceListener: ListenerRegistration? = null
+    private var callListener: ListenerRegistration? = null
+    private var callId: String = ""
+    private var peerId: String = ""
+    private var outgoing = false
+    private val queuedIce = mutableListOf<IceCandidate>()
+    private val seenIce = mutableSetOf<String>()
+
+    init {
+        PeerConnectionFactory.initialize(
+            PeerConnectionFactory.InitializationOptions.builder(appContext).createInitializationOptions()
+        )
+        factory = PeerConnectionFactory.builder()
+            .setVideoEncoderFactory(DefaultVideoEncoderFactory(egl.eglBaseContext, true, true))
+            .setVideoDecoderFactory(DefaultVideoDecoderFactory(egl.eglBaseContext))
+            .createPeerConnectionFactory()
+    }
+
+    fun eglContext() = egl.eglBaseContext
+    fun localVideoTrack(): VideoTrack? = localVideo
+
+    private fun createPeer(): PeerConnection {
+        val config = PeerConnection.RTCConfiguration(
+            listOf(
+                PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer(),
+                PeerConnection.IceServer.builder("stun:stun1.l.google.com:19302").createIceServer()
+            )
+        ).apply { sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN }
+        return factory.createPeerConnection(config, object : PeerConnection.Observer {
+            override fun onSignalingChange(state: PeerConnection.SignalingState) {}
+            override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
+                when (state) {
+                    PeerConnection.IceConnectionState.CONNECTED,
+                    PeerConnection.IceConnectionState.COMPLETED -> onStatus("Connected")
+                    PeerConnection.IceConnectionState.DISCONNECTED -> onStatus("Reconnecting…")
+                    PeerConnection.IceConnectionState.FAILED -> onStatus("Connection failed")
+                    PeerConnection.IceConnectionState.CLOSED -> onStatus("Call ended")
+                    else -> Unit
+                }
+            }
+            override fun onIceConnectionReceivingChange(receiving: Boolean) {}
+            override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) {}
+            override fun onIceCandidate(candidate: IceCandidate) {
+                val id = callId
+                if (id.isBlank()) return
+                val payload = mapOf(
+                    "from" to userId,
+                    "candidate" to mapOf(
+                        "candidate" to candidate.sdp,
+                        "sdpMid" to candidate.sdpMid,
+                        "sdpMLineIndex" to candidate.sdpMLineIndex
+                    ),
+                    "createdAt" to System.currentTimeMillis()
+                )
+                db.collection("callSessions").document(id).collection("candidates").add(payload)
+            }
+            override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>) {}
+            override fun onAddStream(stream: MediaStream) {}
+            override fun onRemoveStream(stream: MediaStream) {}
+            override fun onDataChannel(channel: DataChannel) {}
+            override fun onRenegotiationNeeded() {}
+            override fun onAddTrack(receiver: RtpReceiver, streams: Array<out MediaStream>) {
+                val track = receiver.track()
+                if (track is VideoTrack) onRemoteVideo(track)
+            }
+            override fun onTrack(transceiver: RtpTransceiver) {
+                val track = transceiver.receiver.track()
+                if (track is VideoTrack) onRemoteVideo(track)
+            }
+        }) ?: error("Could not create WebRTC peer connection")
+    }
+
+    private fun prepareMedia(video: Boolean) {
+        val audioConstraints = MediaConstraints()
+        val audioSource = factory.createAudioSource(audioConstraints)
+        localAudio = factory.createAudioTrack("duo_audio_$userId", audioSource)
+        val stream = factory.createLocalMediaStream("duo_stream_$userId")
+        stream.addTrack(localAudio)
+        if (video) {
+            val enumerator: CameraEnumerator = Camera2Enumerator(appContext)
+            val device = enumerator.deviceNames.firstOrNull { enumerator.isFrontFacing(it) }
+                ?: enumerator.deviceNames.firstOrNull()
+            if (device != null) {
+                capturer = enumerator.createCapturer(device, null)
+                if (capturer != null) {
+                    source = factory.createVideoSource(false)
+                    capturer!!.initialize(SurfaceTextureHelper.create("DuoTalkCamera", egl.eglBaseContext), appContext, source!!.capturerObserver)
+                    capturer!!.startCapture(1280, 720, 24)
+                    localVideo = factory.createVideoTrack("duo_video_$userId", source)
+                    stream.addTrack(localVideo)
+                }
+            }
+        }
+        peer?.addStream(stream)
+    }
+
+    suspend fun startOutgoing(receiverId: String, receiverName: String, video: Boolean): String {
+        cleanupPeer()
+        callId = "call_" + System.currentTimeMillis() + "_" + (1000..9999).random()
+        peerId = receiverId
+        outgoing = true
+        closed.set(false)
+        val ref = db.collection("callSessions").document(callId)
+        ref.set(
+            mapOf(
+                "callId" to callId, "callerId" to userId, "callerName" to userId,
+                "receiverId" to receiverId, "receiverName" to receiverName,
+                "mode" to if (video) "Video Call" else "Audio Call",
+                "status" to "preparing", "createdAt" to System.currentTimeMillis()
+            )
+        ).await()
+        peer = createPeer()
+        prepareMedia(video)
+        val offer = suspendOffer(peer!!)
+        peer!!.setLocalDescription(NoopSdpObserver, offer)
+        ref.set(
+            mapOf("status" to "ringing", "offer" to mapOf("type" to offer.type.canonicalForm(), "sdp" to offer.description)),
+            com.google.firebase.firestore.SetOptions.merge()
+        ).await()
+        listen(callId)
+        onStatus("Ringing…")
+        return callId
+    }
+
+    suspend fun acceptIncoming(id: String, video: Boolean) {
+        cleanupPeer()
+        callId = id
+        outgoing = false
+        closed.set(false)
+        val ref = db.collection("callSessions").document(id)
+        val snap = ref.get().await()
+        val data = snap.data ?: error("Call no longer exists")
+        peerId = data["callerId"] as? String ?: ""
+        peer = createPeer()
+        prepareMedia(video)
+        val offerMap = data["offer"] as? Map<*, *> ?: error("Call offer is missing")
+        val offer = SessionDescription(
+            SessionDescription.Type.OFFER,
+            offerMap["sdp"] as? String ?: error("Invalid call offer")
+        )
+        suspendSetRemote(peer!!, offer)
+        flushQueuedIce()
+        val answer = suspendAnswer(peer!!)
+        peer!!.setLocalDescription(NoopSdpObserver, answer)
+        ref.set(
+            mapOf(
+                "status" to "accepted",
+                "answer" to mapOf("type" to answer.type.canonicalForm(), "sdp" to answer.description),
+                "answeredAt" to System.currentTimeMillis()
+            ),
+            com.google.firebase.firestore.SetOptions.merge()
+        ).await()
+        listen(id)
+        onStatus("Connecting…")
+    }
+
+    private fun listen(id: String) {
+        callListener?.remove()
+        callListener = db.collection("callSessions").document(id).addSnapshotListener { snap, error ->
+            if (error != null || snap == null || !snap.exists()) return@addSnapshotListener
+            val data = snap.data ?: return@addSnapshotListener
+            val status = data["status"] as? String ?: ""
+            if (outgoing && status == "accepted" && peer?.remoteDescription == null) {
+                val answer = data["answer"] as? Map<*, *>
+                val sdp = answer?.get("sdp") as? String
+                if (!sdp.isNullOrBlank()) {
+                    val desc = SessionDescription(SessionDescription.Type.ANSWER, sdp)
+                    peer?.setRemoteDescription(object : SdpObserver by NoopSdpObserver {
+                        override fun onSetSuccess() { scope.launch { flushQueuedIce() } }
+                    }, desc)
+                }
+            }
+            if (status == "ended" || status == "declined" || status == "missed") {
+                onStatus("Call ended")
+                cleanupPeer()
+            }
+        }
+        iceListener?.remove()
+        iceListener = db.collection("callSessions").document(id).collection("candidates")
+            .addSnapshotListener { snap, error ->
+                if (error != null || snap == null) return@addSnapshotListener
+                snap.documentChanges.forEach { change ->
+                    val row = change.document.data
+                    val from = row["from"] as? String ?: return@forEach
+                    if (from == userId || !seenIce.add(change.document.id)) return@forEach
+                    val c = row["candidate"] as? Map<*, *> ?: return@forEach
+                    val candidate = IceCandidate(
+                        c["sdpMid"] as? String,
+                        (c["sdpMLineIndex"] as? Number)?.toInt() ?: 0,
+                        c["candidate"] as? String ?: return@forEach
+                    )
+                    if (peer?.remoteDescription != null) peer?.addIceCandidate(candidate) else queuedIce.add(candidate)
+                }
+            }
+    }
+
+    private fun flushQueuedIce() {
+        val pc = peer ?: return
+        if (pc.remoteDescription == null) return
+        queuedIce.toList().forEach { pc.addIceCandidate(it) }
+        queuedIce.clear()
+    }
+
+    suspend fun endCall() {
+        val id = callId
+        if (id.isNotBlank()) {
+            runCatching {
+                db.collection("callSessions").document(id).set(
+                    mapOf("status" to "ended", "endedAt" to System.currentTimeMillis()),
+                    com.google.firebase.firestore.SetOptions.merge()
+                ).await()
+            }
+        }
+        cleanupPeer()
+        onStatus("Call ended")
+    }
+
+    fun switchCamera() { capturer?.switchCamera(null) }
+    fun setMuted(muted: Boolean) { localAudio?.setEnabled(!muted) }
+    fun setCameraEnabled(enabled: Boolean) { localVideo?.setEnabled(enabled) }
+
+    fun cleanupPeer() {
+        callListener?.remove(); callListener = null
+        iceListener?.remove(); iceListener = null
+        onRemoteVideo(null)
+        runCatching { capturer?.stopCapture() }
+        capturer?.dispose(); capturer = null
+        localVideo?.dispose(); localVideo = null
+        localAudio?.dispose(); localAudio = null
+        source?.dispose(); source = null
+        peer?.close(); peer?.dispose(); peer = null
+        queuedIce.clear(); seenIce.clear()
+    }
+
+    fun dispose() {
+        if (closed.compareAndSet(false, true)) {
+            cleanupPeer()
+            factory.dispose()
+            egl.release()
+        }
+    }
+
+    private suspend fun suspendOffer(pc: PeerConnection): SessionDescription =
+        kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+            pc.createOffer(object : SdpObserver by NoopSdpObserver {
+                override fun onCreateSuccess(desc: SessionDescription) { cont.resume(desc) {} }
+                override fun onCreateFailure(error: String) { cont.resumeWith(Result.failure(IllegalStateException(error))) }
+            }, MediaConstraints())
+        }
+
+    private suspend fun suspendAnswer(pc: PeerConnection): SessionDescription =
+        kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+            pc.createAnswer(object : SdpObserver by NoopSdpObserver {
+                override fun onCreateSuccess(desc: SessionDescription) { cont.resume(desc) {} }
+                override fun onCreateFailure(error: String) { cont.resumeWith(Result.failure(IllegalStateException(error))) }
+            }, MediaConstraints())
+        }
+
+    private suspend fun suspendSetRemote(pc: PeerConnection, desc: SessionDescription) {
+        kotlinx.coroutines.suspendCancellableCoroutine<Unit> { cont ->
+            pc.setRemoteDescription(object : SdpObserver by NoopSdpObserver {
+                override fun onSetSuccess() { cont.resume(Unit) {} }
+                override fun onSetFailure(error: String) { cont.resumeWith(Result.failure(IllegalStateException(error))) }
+            }, desc)
+        }
+    }
+
+    private object NoopSdpObserver : SdpObserver {
+        override fun onCreateSuccess(desc: SessionDescription?) {}
+        override fun onSetSuccess() {}
+        override fun onCreateFailure(error: String?) {}
+        override fun onSetFailure(error: String?) {}
+    }
+}
