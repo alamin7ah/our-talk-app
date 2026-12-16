@@ -39,7 +39,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private data class NativeThread(val id: String, val name: String, val preview: String, val time: Long)
+private data class NativeThread(val id: String, val name: String, val preview: String, val time: Long, val groupId: String? = null)
 private data class NativeLine(val id: String, val sender: String, val text: String, val time: Long)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -75,6 +75,10 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, onTheme
         ids.filter { it !in archived }.forEach { id ->
             val p = db.collection("users").document(id).get().await()
             if (p.exists()) result.add(NativeThread(id, p.getString("name") ?: id, recent[id]?.first ?: "Tap to start chatting", recent[id]?.second ?: 0L))
+        }
+        val groupSnap = db.collection("groups").whereArrayContains("memberIds", userId).get().await()
+        groupSnap.documents.forEach { group ->
+            result.add(NativeThread("group_" + group.id, group.getString("name") ?: "Group", group.getString("lastMessage") ?: "Group conversation", group.getLong("lastMessageAt") ?: 0L, group.id))
         }
         threads = result.sortedByDescending { it.time }
         loading = false
@@ -153,7 +157,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, onTheme
 private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThread, onBack: () -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
     val scope = rememberCoroutineScope()
-    val room = remember(userId, peer.id) { listOf(userId, peer.id).sorted().joinToString("__") }
+    val room = remember(userId, peer.id, peer.groupId) { peer.groupId?.let { "group_" + it } ?: listOf(userId, peer.id).sorted().joinToString("__") }
     var messages by remember { mutableStateOf<List<NativeLine>>(emptyList()) }
     var draft by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
@@ -202,17 +206,27 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
                         val senderName = ownName
                         val data = hashMapOf<String, Any?>(
                             "id" to id, "roomKey" to room, "senderId" to userId, "senderName" to senderName,
-                            "receiverId" to peer.id, "kind" to "text", "text" to text,
+                            "receiverId" to if (peer.groupId == null) peer.id else "",
+                            "isGroup" to (peer.groupId != null), "groupId" to peer.groupId,
+                            "groupName" to if (peer.groupId != null) peer.name else "",
+                            "kind" to "text", "text" to text,
                             "deliveryStatus" to "sent", "deliveredAt" to null, "seenAt" to null,
                             "deletedFor" to emptyList<String>(), "deletedForEveryone" to false,
                             "editedAt" to null, "time" to SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(now)),
                             "createdAt" to now
                         )
                         db.collection("messages").document(id).set(data).await()
-                        db.collection("users").document(userId).set(
-                            mapOf("chatList" to FieldValue.arrayUnion(peer.id)),
-                            com.google.firebase.firestore.SetOptions.merge()
-                        ).await()
+                        if (peer.groupId == null) {
+                            db.collection("users").document(userId).set(
+                                mapOf("chatList" to FieldValue.arrayUnion(peer.id)),
+                                com.google.firebase.firestore.SetOptions.merge()
+                            ).await()
+                        } else {
+                            db.collection("groups").document(peer.groupId).set(
+                                mapOf("lastMessage" to text, "lastMessageAt" to now),
+                                com.google.firebase.firestore.SetOptions.merge()
+                            ).await()
+                        }
                         draft = ""
                         val idToken = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
                         if (!idToken.isNullOrBlank()) withContext(Dispatchers.IO) {
