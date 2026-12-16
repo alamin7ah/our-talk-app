@@ -41,6 +41,8 @@ internal fun NativeStories(userId: String) {
     var selected by remember { mutableStateOf<NativeStory?>(null) }
     var status by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
+    var archivedStories by remember { mutableStateOf<List<NativeStory>>(emptyList()) }
+    var showArchive by remember { mutableStateOf(false) }
 
     suspend fun refresh() {
         val me = db.collection("users").document(userId).get().await()
@@ -74,6 +76,14 @@ internal fun NativeStories(userId: String) {
             }
         }
         stories = result
+        archivedStories = runCatching {
+            db.collection("users").document(userId).collection("storyArchive")
+                .orderBy("archivedAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                .limit(40).get().await().documents.mapNotNull { doc ->
+                    val image = doc.getString("image").orEmpty()
+                    if (image.isBlank()) null else NativeStory(doc.id, "Archived story", image, doc.getString("caption").orEmpty(), true)
+                }
+        }.getOrElse { emptyList() }
         loading = false
     }
 
@@ -114,6 +124,7 @@ internal fun NativeStories(userId: String) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Stories", fontWeight = FontWeight.Bold, fontSize = 17.sp)
             Spacer(Modifier.weight(1f))
+            TextButton(onClick = { showArchive = true }) { Text("Archive") }
             TextButton(onClick = { picker.launch("image/*") }) { Text("+ Add story") }
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -137,6 +148,36 @@ internal fun NativeStories(userId: String) {
         }
         if (status.isNotBlank()) Text(status, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+
+    if (showArchive) AlertDialog(
+        onDismissRequest = { showArchive = false },
+        title = { Text("Story archive") },
+        text = {
+            if (archivedStories.isEmpty()) Text("No archived stories yet.")
+            else LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(archivedStories, key = { it.id }) { story ->
+                    Column(Modifier.width(150.dp)) {
+                        val bytes = remember(story.image) {
+                            runCatching { Base64.decode(story.image.substringAfter(","), Base64.DEFAULT) }.getOrNull()
+                        }
+                        val bitmap = remember(bytes) { bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }
+                        if (story.image.startsWith("https://")) AsyncImage(model = story.image, contentDescription = "Archived story", modifier = Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(10.dp)))
+                        else if (bitmap != null) Image(bitmap, null, Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(10.dp)))
+                        Text(story.caption.ifBlank { "Archived story" }, maxLines = 2, fontSize = 12.sp)
+                        TextButton(onClick = {
+                            scope.launch {
+                                runCatching {
+                                    db.collection("users").document(userId).collection("storyArchive").document(story.id).delete().await()
+                                    archivedStories = archivedStories.filterNot { it.id == story.id }
+                                }.onFailure { status = it.localizedMessage ?: "Could not delete archived story" }
+                            }
+                        }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { showArchive = false }) { Text("Close") } }
+    )
 
     if (showComposer) AlertDialog(
         onDismissRequest = { showComposer = false; pendingImage = ""; pendingCaption = "" },
