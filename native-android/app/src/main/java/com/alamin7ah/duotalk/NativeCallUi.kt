@@ -26,7 +26,7 @@ import org.webrtc.VideoTrack
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun NativeCallUi(userId: String, peerId: String, peerName: String, video: Boolean, onEnd: () -> Unit) {
+internal fun NativeCallUi(userId: String, peerId: String, peerName: String, video: Boolean, incomingCallId: String? = null, onEnd: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf("Preparing call…") }
@@ -47,14 +47,14 @@ internal fun NativeCallUi(userId: String, peerId: String, peerName: String, vide
         } else {
             scope.launch {
                 runCatching {
-                    engine.startOutgoing(peerId, peerName, video)
+                    if (incomingCallId.isNullOrBlank()) engine.startOutgoing(peerId, peerName, video) else engine.acceptIncoming(incomingCallId, video)
                     localTrack = engine.localVideoTrack()
                 }.onFailure { status = it.localizedMessage ?: "Could not start call" }
             }
         }
     }
 
-    LaunchedEffect(peerId, video) {
+    LaunchedEffect(peerId, video, incomingCallId) {
         val requested = if (video) arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA) else arrayOf(Manifest.permission.RECORD_AUDIO)
         permissionLauncher.launch(requested)
     }
