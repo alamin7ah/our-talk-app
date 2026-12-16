@@ -2488,3 +2488,8 @@ body.dark-mode #viewHome .home-section-label{color:#b9d8ff!important}
 .call-screen.video-call-mode .call-ctrl-circle { width: 48px; height: 48px; }
 .call-screen.video-call-mode .call-ctrl-btn { font-size: 11px; }
 .call-beauty-panel { position:relative; z-index:3; }
+
+
+/* Verified badge spacing in chat rows: keep name and badge as separate flex items. */
+#homeChatsList .chat-thread-name{display:inline-flex!important;align-items:center;gap:5px;padding:3px 4px;margin-left:-4px;}
+#homeChatsList .chat-thread-name .duo-verified-tick{margin-left:0;flex:0 0 16px;}
