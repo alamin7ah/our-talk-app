@@ -30,8 +30,8 @@ internal fun compressNativePhoto(context: Context, uri: Uri): String {
 
 internal fun readNativeDataUrl(context: android.content.Context, uri: android.net.Uri, maxBytes: Int): String {
     val output = java.io.ByteArrayOutputStream()
-    context.contentResolver.openInputStream(uri).use { input ->
-        requireNotNull(input) { "Could not open selected file" }
+    val stream = context.contentResolver.openInputStream(uri) ?: error("Could not open selected file")
+    stream.use { input ->
         val buffer = ByteArray(8192)
         var total = 0
         while (true) {
