@@ -10,6 +10,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -106,11 +108,13 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun DuoTalkNativeApp(incomingCallId: String?, openPeerId: String?, openGroupId: String?, redialPeerId: String?, openCalls: Boolean, replyPeerId: String?, replyGroupId: String?, replyText: String?, onIncomingHandled: () -> Unit) {
     val auth = remember { FirebaseAuth.getInstance() }
-    var signedIn by remember { mutableStateOf(auth.currentUser != null) }
-    var sessionLoading by remember { mutableStateOf(auth.currentUser != null) }
-    var displayName by remember { mutableStateOf("") }
-    var userId by remember { mutableStateOf("") }
-    var dark by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("duotalk_native_session", 0) }
+    var signedIn by remember { mutableStateOf(auth.currentUser != null && !prefs.getString("userId", "").isNullOrBlank()) }
+    var sessionLoading by remember { mutableStateOf(auth.currentUser != null && prefs.getString("userId", "").isNullOrBlank()) }
+    var displayName by remember { mutableStateOf(prefs.getString("displayName", "").orEmpty()) }
+    var userId by remember { mutableStateOf(prefs.getString("userId", "").orEmpty()) }
+    var dark by remember { mutableStateOf(prefs.getBoolean("darkMode", false)) }
     val view = LocalView.current
     SideEffect {
         val window = (view.context as Activity).window
@@ -124,11 +128,29 @@ private fun DuoTalkNativeApp(incomingCallId: String?, openPeerId: String?, openG
             sessionLoading = true
             try {
                 val profile = FirebaseFirestore.getInstance().collection("users").whereEqualTo("uid", uid).limit(1).get().await().documents.firstOrNull()
-                if (profile != null) { displayName = profile.getString("name").orEmpty(); userId = profile.getString("userId") ?: profile.id; signedIn = true }
-                else { auth.signOut(); signedIn = false }
-            } catch (_: Exception) { auth.signOut(); signedIn = false }
+                if (profile != null) {
+                    displayName = profile.getString("name").orEmpty()
+                    userId = profile.getString("userId") ?: profile.id
+                    prefs.edit().putString("displayName", displayName).putString("userId", userId).apply()
+                    signedIn = true
+                } else if (userId.isBlank()) {
+                    signedIn = false
+                }
+            } catch (_: Exception) {
+                val cachedId = prefs.getString("userId", "").orEmpty()
+                if (cachedId.isNotBlank()) {
+                    userId = cachedId
+                    displayName = prefs.getString("displayName", "").orEmpty()
+                    signedIn = true
+                } else signedIn = false
+            }
             sessionLoading = false
-        } else { signedIn = false; sessionLoading = false }
+        } else {
+            signedIn = false
+            sessionLoading = false
+            userId = ""
+            displayName = ""
+        }
     }
     MaterialTheme(
         colorScheme = if (dark) darkColorScheme(primary = DuoGreen, background = Color.Black, surface = Color.Black)
@@ -136,7 +158,7 @@ private fun DuoTalkNativeApp(incomingCallId: String?, openPeerId: String?, openG
     ) {
         Surface(Modifier.fillMaxSize()) {
             if (sessionLoading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            else if (signedIn) {
+            else if (signedIn && userId.isNotBlank()) {
                 NativeHome(
                     name = displayName.ifBlank { auth.currentUser?.displayName ?: "Duo Talk" },
                     userId = userId,
@@ -150,11 +172,22 @@ private fun DuoTalkNativeApp(incomingCallId: String?, openPeerId: String?, openG
                     replyGroupId = replyGroupId,
                     replyText = replyText,
                     onIncomingHandled = onIncomingHandled,
-                    onTheme = { dark = !dark },
-                    onLogout = { auth.signOut(); signedIn = false; displayName = ""; userId = "" }
+                    onTheme = { dark = !dark; prefs.edit().putBoolean("darkMode", dark).apply() },
+                    onLogout = {
+                        prefs.edit().remove("userId").remove("displayName").apply()
+                        auth.signOut()
+                        signedIn = false
+                        displayName = ""
+                        userId = ""
+                    }
                 )
             } else {
-                NativeLogin(onSignedIn = { name, id -> displayName = name; userId = id; signedIn = true })
+                NativeLogin(onSignedIn = { name, id ->
+                    displayName = name
+                    userId = id
+                    prefs.edit().putString("displayName", name).putString("userId", id).apply()
+                    signedIn = true
+                })
             }
         }
     }
@@ -182,9 +215,7 @@ private fun NativeLogin(onSignedIn: (String, String) -> Unit) {
         verticalArrangement = Arrangement.Center
     ) {
         Spacer(Modifier.height(30.dp))
-        Box(Modifier.size(76.dp).background(DuoBlue, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.Chat, null, tint = Color.White, modifier = Modifier.size(38.dp))
-        }
+        Image(painterResource(R.drawable.duotalk_logo), contentDescription = "Duo Talk", modifier = Modifier.size(82.dp))
         Spacer(Modifier.height(18.dp))
         Text("Duo Talk", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Color(0xFF101828))
         Text(if (signup) "Create your Duo Talk account" else "Stay connected, always.", color = Color(0xFF667085))
