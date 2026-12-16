@@ -137,7 +137,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, onTheme
                     }
                 }
             }
-            1 -> EmptyNative("Calls", "Native audio and video calling is being migrated.")
+            1 -> NativeCalls(userId) { active = it }
             2 -> NativeDiscover(userId) { active = it }
             else -> Column(Modifier.fillMaxSize().padding(pad).padding(20.dp)) {
                 Text(name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -285,5 +285,49 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
                 TextButton(onClick = { onOpen(person) }) { Text("Message") }
             }
         } else Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+
+@Composable
+private fun NativeCalls(myId: String, onOpen: (NativeThread) -> Unit) {
+    val db = remember { FirebaseFirestore.getInstance() }
+    var calls by remember { mutableStateOf<List<NativeThread>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    LaunchedEffect(myId) {
+        try {
+            val outgoing = db.collection("callLogs").whereEqualTo("callerId", myId).get().await()
+            val incoming = db.collection("callLogs").whereEqualTo("receiverId", myId).get().await()
+            val docs = (outgoing.documents + incoming.documents).distinctBy { it.id }.sortedByDescending { it.getLong("createdAt") ?: 0L }
+            calls = docs.mapNotNull { doc ->
+                val peer = if (doc.getString("callerId") == myId) doc.getString("receiverId") else doc.getString("callerId")
+                if (peer.isNullOrBlank()) null else {
+                    val p = db.collection("users").document(peer).get().await()
+                    NativeThread(peer, p.getString("name") ?: peer, doc.getString("logText") ?: doc.getString("mode") ?: "Call", doc.getLong("createdAt") ?: 0L)
+                }
+            }
+        } catch (_: Exception) { calls = emptyList() }
+        loading = false
+    }
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Text("Recent calls", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        if (loading) CircularProgressIndicator()
+        else if (calls.isEmpty()) Text("No call history yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else LazyColumn {
+            items(calls) { call ->
+                Row(Modifier.fillMaxWidth().clickable { onOpen(call) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(44.dp).background(Color(0xFFE7F0FF), CircleShape), contentAlignment = Alignment.Center) {
+                        Text(call.name.take(1).uppercase(), color = Color(0xFF1877F2), fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(call.name, fontWeight = FontWeight.SemiBold)
+                        Text(call.preview, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                    }
+                }
+                HorizontalDivider()
+            }
+        }
     }
 }
