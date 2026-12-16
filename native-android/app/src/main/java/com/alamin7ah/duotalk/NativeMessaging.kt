@@ -60,6 +60,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
     var threads by remember { mutableStateOf<List<NativeThread>>(emptyList()) }
     var active by remember { mutableStateOf<NativeThread?>(null) }
     var showCreateGroup by remember { mutableStateOf(false) }
+    var selectedThreadForMenu by remember { mutableStateOf<NativeThread?>(null) }
     var callingPeer by remember { mutableStateOf<NativeThread?>(null) }
     var callingVideo by remember { mutableStateOf(false) }
     var pendingIncomingId by remember { mutableStateOf<String?>(incomingCallId) }
@@ -265,7 +266,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
                 else if (threads.isEmpty()) EmptyNative("No chats yet", "Your existing conversations will appear here.")
                 else LazyColumn {
                     items(threads.filter { it.name.contains(search, true) || it.id.contains(search, true) }, key = { it.id }) { thread ->
-                        Row(Modifier.fillMaxWidth().clickable { active = thread }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().combinedClickable(onClick = { active = thread }, onLongClick = { selectedThreadForMenu = thread }).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(50.dp).background(Color(0xFFE7F0FF), CircleShape), contentAlignment = Alignment.Center) {
                                 Text(thread.name.take(1).uppercase(), color = Color(0xFF1877F2), fontWeight = FontWeight.Bold, fontSize = 20.sp)
                             }
@@ -288,6 +289,29 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
         showCreateGroup = false
         active = group
     })
+    if (selectedThreadForMenu != null) {
+        val target = selectedThreadForMenu!!
+        AlertDialog(
+            onDismissRequest = { selectedThreadForMenu = null },
+            title = { Text(target.name) },
+            text = { Text("Hide this conversation from your chat list?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        runCatching {
+                            db.collection("users").document(userId).set(
+                                mapOf("archivedChats" to FieldValue.arrayUnion(target.id)),
+                                com.google.firebase.firestore.SetOptions.merge()
+                            ).await()
+                            refresh()
+                        }
+                        selectedThreadForMenu = null
+                    }
+                }) { Text("Archive chat") }
+            },
+            dismissButton = { TextButton(onClick = { selectedThreadForMenu = null }) { Text("Cancel") } }
+        )
+    }
 }
 
 @Composable
