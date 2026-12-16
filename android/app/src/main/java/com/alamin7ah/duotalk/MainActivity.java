@@ -13,6 +13,7 @@ import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.media.AudioAttributes;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
@@ -158,6 +159,12 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Keep a neutral WebView background to prevent a black flash; no branded splash is shown.
+        getWindow().setBackgroundDrawable(new ColorDrawable(Color.rgb(245, 250, 255)));
+        if (this.bridge != null && this.bridge.getWebView() != null) {
+            this.bridge.getWebView().setBackgroundColor(Color.rgb(245, 250, 255));
+        }
 
         Window window = getWindow();
         WindowCompat.setDecorFitsSystemWindows(window, false);
