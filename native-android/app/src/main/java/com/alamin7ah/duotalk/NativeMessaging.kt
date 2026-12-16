@@ -76,7 +76,8 @@ private data class NativeThread(
     val id: String, val name: String, val preview: String, val time: Long,
     val groupId: String? = null, val photoUrl: String = "",
     val followersCount: Int = 0, val followersCountVisible: Boolean = true,
-    val online: Boolean = false
+    val online: Boolean = false, val followingCount: Int = 0,
+    val friendsCount: Int = 0, val followingCountVisible: Boolean = true
 )
 @Composable
 internal fun NativeAvatar(name: String, photoUrl: String, size: Dp, modifier: Modifier = Modifier, online: Boolean = false) {
@@ -1069,7 +1070,10 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
                         id, doc.getString("name") ?: id, doc.getString("bio") ?: "Duo Talk member",
                         doc.getLong("createdAt") ?: 0L, photoUrl = doc.getString("photoURL") ?: "",
                         followersCount = followers, followersCountVisible = doc.getBoolean("followersCountVisible") ?: true,
-                        online = doc.getBoolean("online") == true
+                        online = doc.getBoolean("online") == true,
+                        followingCount = followingByUser[id]?.size ?: 0,
+                        friendsCount = (followingByUser[id] ?: emptySet()).count { followedId -> followingByUser[followedId]?.contains(id) == true },
+                        followingCountVisible = doc.getBoolean("followingCountVisible") ?: true
                     )
                 }
             }.sortedBy { it.name.lowercase() }
@@ -1094,6 +1098,7 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
                         Text("@" + person.id, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                         if (person.preview.isNotBlank()) Text(person.preview, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, maxLines = 1)
                         if (person.followersCountVisible) Text(person.followersCount.toString() + " followers", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                        if (person.followingCountVisible) Text(person.followingCount.toString() + " following", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                     }
                     TextButton(onClick = {
                         val wasFollowing = person.id in following
@@ -1122,7 +1127,20 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
                     NativeAvatar(person.name, person.photoUrl, 76.dp, online = person.online)
                     Text("@" + person.id, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (person.preview.isNotBlank()) Text(person.preview, Modifier.padding(top = 8.dp))
-                    if (person.followersCountVisible) Text(person.followersCount.toString() + " followers", Modifier.padding(top = 8.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(person.friendsCount.toString(), fontWeight = FontWeight.Bold)
+                            Text("Friends", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (person.followersCountVisible) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(person.followersCount.toString(), fontWeight = FontWeight.Bold)
+                            Text("Followers", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (person.followingCountVisible) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(person.followingCount.toString(), fontWeight = FontWeight.Bold)
+                            Text("Following", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                     Text(if (person.online) "Online" else "Offline", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                 }
             },
