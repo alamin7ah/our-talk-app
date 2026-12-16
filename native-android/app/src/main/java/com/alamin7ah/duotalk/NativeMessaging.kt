@@ -52,7 +52,7 @@ private data class NativeLine(val id: String, val sender: String, val text: Stri
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomingCallId: String?, onIncomingHandled: () -> Unit, onTheme: () -> Unit, onLogout: () -> Unit) {
+internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomingCallId: String?, openPeerId: String?, openGroupId: String?, onIncomingHandled: () -> Unit, onTheme: () -> Unit, onLogout: () -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
     val scope = rememberCoroutineScope()
     var tab by remember { mutableIntStateOf(0) }
@@ -97,6 +97,21 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
         loading = false
     }
 
+    LaunchedEffect(openPeerId, openGroupId, userId) {
+        if (!openGroupId.isNullOrBlank()) {
+            runCatching {
+                val group = db.collection("groups").document(openGroupId).get().await()
+                if (group.exists()) active = NativeThread("group_" + openGroupId, group.getString("name") ?: "Group", "Group conversation", group.getLong("lastMessageAt") ?: 0L, openGroupId)
+            }
+            onIncomingHandled()
+        } else if (!openPeerId.isNullOrBlank()) {
+            runCatching {
+                val profile = db.collection("users").document(openPeerId).get().await()
+                if (profile.exists()) active = NativeThread(openPeerId, profile.getString("name") ?: openPeerId, "Message", 0L)
+            }
+            onIncomingHandled()
+        }
+    }
     LaunchedEffect(incomingCallId, userId) {
         if (!incomingCallId.isNullOrBlank()) {
             pendingIncomingId = incomingCallId
