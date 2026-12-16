@@ -247,14 +247,26 @@ class NativeWebRtcCallController(
         val id = callId
         if (id.isNotBlank()) {
             runCatching {
+                val doc = db.collection("callSessions").document(id).get().await()
+                val wasAnswered = doc.getLong("answeredAt") != null
                 db.collection("callSessions").document(id).set(
                     mapOf("status" to "ended", "endedAt" to System.currentTimeMillis()),
                     com.google.firebase.firestore.SetOptions.merge()
                 ).await()
+                notifyGateway(if (wasAnswered) "call_end" else "call_cancel", id)
             }
         }
         cleanupPeer()
         onStatus("Call ended")
+    }
+
+    private suspend fun notifyGateway(kind: String, id: String) {
+        val token = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token ?: return
+        withContext(Dispatchers.IO) {
+            val body = JSONObject().put("kind", kind).put("documentId", id).toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+            val request = Request.Builder().url("https://duotalk-notifications.alamin-7ah.workers.dev/notify").header("Authorization", "Bearer " + token).post(body).build()
+            OkHttpClient().newCall(request).execute().close()
+        }
     }
 
     fun switchCamera() { capturer?.switchCamera(null) }
