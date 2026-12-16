@@ -52,7 +52,7 @@ private data class NativeLine(val id: String, val sender: String, val text: Stri
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomingCallId: String?, openPeerId: String?, openGroupId: String?, redialPeerId: String?, openCalls: Boolean, onIncomingHandled: () -> Unit, onTheme: () -> Unit, onLogout: () -> Unit) {
+internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomingCallId: String?, openPeerId: String?, openGroupId: String?, redialPeerId: String?, openCalls: Boolean, replyPeerId: String?, replyGroupId: String?, replyText: String?, onIncomingHandled: () -> Unit, onTheme: () -> Unit, onLogout: () -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
     val scope = rememberCoroutineScope()
     var tab by remember { mutableIntStateOf(if (openCalls) 1 else 0) }
@@ -99,6 +99,40 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
 
     LaunchedEffect(openCalls) {
         if (openCalls) { tab = 1; onIncomingHandled() }
+    }
+    LaunchedEffect(replyPeerId, replyGroupId, replyText, userId) {
+        val reply = replyText?.trim().orEmpty()
+        if (reply.isNotBlank() && (!replyPeerId.isNullOrBlank() || !replyGroupId.isNullOrBlank())) {
+            runCatching {
+                val isGroup = !replyGroupId.isNullOrBlank()
+                val peer = if (isGroup) replyGroupId!! else replyPeerId!!
+                val room = if (isGroup) "group_" + peer else listOf(userId, peer).sorted().joinToString("__")
+                val targetName = if (isGroup) db.collection("groups").document(peer).get().await().getString("name") ?: "Group"
+                    else db.collection("users").document(peer).get().await().getString("name") ?: peer
+                val now = System.currentTimeMillis()
+                val id = "m_" + now + "_" + (1000..9999).random()
+                val payload = hashMapOf<String, Any?>(
+                    "id" to id, "roomKey" to room, "senderId" to userId, "senderName" to name,
+                    "receiverId" to if (isGroup) "" else peer, "isGroup" to isGroup,
+                    "groupId" to if (isGroup) peer else null, "groupName" to if (isGroup) targetName else "",
+                    "kind" to "text", "text" to reply, "deliveryStatus" to "sent",
+                    "deliveredAt" to null, "seenAt" to null, "deletedFor" to emptyList<String>(),
+                    "deletedForEveryone" to false, "editedAt" to null,
+                    "time" to SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(now)), "createdAt" to now
+                )
+                db.collection("messages").document(id).set(payload).await()
+                if (isGroup) db.collection("groups").document(peer).set(mapOf("lastMessage" to reply, "lastMessageAt" to now), com.google.firebase.firestore.SetOptions.merge()).await()
+                else db.collection("users").document(userId).set(mapOf("chatList" to FieldValue.arrayUnion(peer)), com.google.firebase.firestore.SetOptions.merge()).await()
+                val token = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
+                if (!token.isNullOrBlank()) withContext(Dispatchers.IO) {
+                    val body = JSONObject().put("kind", "message").put("documentId", id).toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+                    val request = Request.Builder().url("https://duotalk-notifications.alamin-7ah.workers.dev/notify").header("Authorization", "Bearer " + token).post(body).build()
+                    OkHttpClient().newCall(request).execute().close()
+                }
+                active = NativeThread(if (isGroup) "group_" + peer else peer, targetName, reply, now, if (isGroup) peer else null)
+            }
+            onIncomingHandled()
+        }
     }
     LaunchedEffect(redialPeerId, userId) {
         if (!redialPeerId.isNullOrBlank()) {
