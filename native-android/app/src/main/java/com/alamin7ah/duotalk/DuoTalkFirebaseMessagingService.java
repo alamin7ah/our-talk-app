@@ -218,7 +218,7 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
                     showMissedCall(title, body, senderUid, callId, avatar);
                 }
             })
-            .addOnFailureListener(error -> Log.w(TAG, "Could not verify cancelled call status", error));
+            .addOnFailureListener(error -> Log.w("DuoTalkPush", "Could not verify cancelled call status", error));
     }
 
     private void showMissedCall(String title, String body, String peerUid, String callId, Bitmap avatar) {
