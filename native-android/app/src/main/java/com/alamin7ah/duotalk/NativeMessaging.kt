@@ -130,6 +130,9 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
                         callingVideo = (ringing.getString("mode") ?: "").contains("video", true)
                     }
                 }
+            } else if (ringing == null && incomingPromptId != null) {
+                incomingPrompt = null
+                incomingPromptId = null
             }
         }
         onDispose { calls.remove() }
