@@ -1,6 +1,9 @@
 package com.alamin7ah.duotalk;
 
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.FieldValue;
+import com.google.firebase.firestore.SetOptions;
+import com.google.firebase.auth.FirebaseAuth;
 
 import android.app.ActivityManager;
 import android.app.NotificationChannel;
@@ -29,6 +32,7 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.Map;
+import java.util.HashMap;
 
 public class DuoTalkFirebaseMessagingService extends com.google.firebase.messaging.FirebaseMessagingService {
     private static final String CALL_CHANNEL = "duotalk_incoming_call_channel";
@@ -40,6 +44,19 @@ public class DuoTalkFirebaseMessagingService extends com.google.firebase.messagi
     @Override
     public void onNewToken(String token) {
         getSharedPreferences("duotalk_push", MODE_PRIVATE).edit().putString("fcm_token", token).apply();
+        com.google.firebase.auth.FirebaseUser current = FirebaseAuth.getInstance().getCurrentUser();
+        if (current == null) return;
+        FirebaseFirestore.getInstance().collection("users")
+            .whereEqualTo("uid", current.getUid()).limit(1).get()
+            .addOnSuccessListener(snapshot -> {
+                if (snapshot.isEmpty()) return;
+                Map<String, Object> payload = new HashMap<>();
+                payload.put("fcmTokens", FieldValue.arrayUnion(token));
+                payload.put("updatedAt", System.currentTimeMillis());
+                snapshot.getDocuments().get(0).getReference()
+                    .collection("private").document("push")
+                    .set(payload, SetOptions.merge());
+            });
     }
 
     @Override
