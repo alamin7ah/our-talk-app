@@ -158,59 +158,7 @@ private fun NativeLogin(onSignedIn: (String, String) -> Unit) {
 
 @Composable
 private fun NativeHome(name: String, userId: String, dark: Boolean, onTheme: () -> Unit, onLogout: () -> Unit) {
-    var selected by remember { mutableIntStateOf(0) }
-    val titles = listOf("Chats", "Calls", "Discover", "Profile")
-    val icons = listOf(Icons.Default.Chat, Icons.Default.Call, Icons.Default.Explore, Icons.Default.Person)
-    Scaffold(
-        topBar = {
-            TopAppBarCompat(
-                title = { Text("Duo Talk", fontWeight = FontWeight.Bold) },
-                actions = {
-                    TextButton(onClick = onTheme) { Text(if (dark) "Light" else "Dark") }
-                }
-            )
-        },
-        bottomBar = {
-            NavigationBar {
-                titles.forEachIndexed { index, label ->
-                    NavigationBarItem(
-                        selected = selected == index,
-                        onClick = { selected = index },
-                        icon = { Icon(icons[index], contentDescription = label) },
-                        label = { Text(label) }
-                    )
-                }
-            }
-        }
-    ) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            item {
-                Text(
-                    when (selected) { 0 -> "Your conversations"; 1 -> "Recent calls"; 2 -> "Discover people"; else -> "Your profile" },
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Text("Welcome, $name", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            item {
-                Card(shape = RoundedCornerShape(20.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(when (selected) { 0 -> "Chats"; 1 -> "Calls"; 2 -> "Discover"; else -> "Profile" }, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
-                        Text(
-                            when (selected) {
-                                0 -> "Native chat list is being connected to your existing Firestore conversations."
-                                1 -> "Native calling is the next migration module."
-                                2 -> "Native discovery is the next migration module."
-                                else -> "@$userId"
-                            },
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        if (selected == 3) OutlinedButton(onClick = onLogout) { Text("Sign out") }
-                    }
-                }
-            }
-        }
-    }
+    NativeMainHome(name, userId, dark, onTheme, onLogout)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
