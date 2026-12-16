@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.*
@@ -522,6 +523,11 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
     var selectedMessage by remember { mutableStateOf<NativeLine?>(null) }
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var showChatSettings by remember { mutableStateOf(false) }
+    var chatMuted by remember { mutableStateOf(false) }
+    var chatBlocked by remember { mutableStateOf(false) }
+    var chatNickname by remember { mutableStateOf("") }
+    var nicknameDraft by remember { mutableStateOf("") }
     var showGroupMembers by remember { mutableStateOf(false) }
     var groupMemberRows by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var groupAdmin by remember { mutableStateOf(false) }
@@ -532,6 +538,20 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
     var saveData by remember { mutableStateOf("") }
     var saveName by remember { mutableStateOf("Shared file") }
     val voiceRecorder = remember { NativeVoiceRecorder(context) }
+    val chatPrefs = remember(userId, peer.id) { context.getSharedPreferences("duotalk_chat_preferences", 0) }
+    val nicknameKey = remember(userId, peer.id) { "nickname_${userId}_${peer.id}" }
+
+    LaunchedEffect(userId, peer.id, peer.groupId) {
+        if (peer.groupId == null) {
+            runCatching {
+                val mine = db.collection("users").document(userId).get().await()
+                chatMuted = (mine.get("mutedUsers") as? List<*>)?.contains(peer.id) == true
+                chatBlocked = (mine.get("blockedUsers") as? List<*>)?.contains(peer.id) == true
+                chatNickname = chatPrefs.getString(nicknameKey, "").orEmpty()
+                nicknameDraft = chatNickname
+            }
+        }
+    }
 
     suspend fun sendMedia(kind: String, data: String, fileName: String = "", fileMime: String = "", duration: String = "") {
         validateNativeChatAccess(db, userId, peer)
@@ -653,11 +673,12 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") }
             NativeAvatar(peer.name, peer.photoUrl, 38.dp, online = peer.online)
             Spacer(Modifier.width(8.dp))
-            Column(Modifier.weight(1f)) { Text(peer.name, fontWeight = FontWeight.Bold); Text(if (peer.groupId != null) "Group conversation" else if (peer.online) "Online" else "@" + peer.id, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Column(Modifier.weight(1f)) { Text(chatNickname.ifBlank { peer.name }, fontWeight = FontWeight.Bold); Text(if (peer.groupId != null) "Group conversation" else if (peer.online) "Online" else "@" + peer.id, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (peer.groupId == null) {
                 IconButton(onClick = { onCall(false) }) { Icon(Icons.Default.Call, "Audio call") }
                 IconButton(onClick = { onCall(true) }) { Icon(Icons.Default.Videocam, "Video call") }
             }
+            IconButton(onClick = { showChatSettings = true }) { Icon(Icons.Default.MoreVert, "Chat settings") }
             if (peer.groupId != null) IconButton(onClick = {
                 scope.launch {
                     runCatching {
@@ -827,6 +848,63 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
             }
         }
     }
+    if (showChatSettings) AlertDialog(
+        onDismissRequest = { showChatSettings = false },
+        title = { Text("Chat settings") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (peer.groupId == null) {
+                    OutlinedTextField(
+                        value = nicknameDraft,
+                        onValueChange = { nicknameDraft = it.take(32) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Nickname (this device only)") },
+                        singleLine = true
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Mute notifications", modifier = Modifier.weight(1f))
+                        Switch(checked = chatMuted, onCheckedChange = { enabled ->
+                            scope.launch {
+                                runCatching {
+                                    val field = if (enabled) FieldValue.arrayUnion(peer.id) else FieldValue.arrayRemove(peer.id)
+                                    db.collection("users").document(userId).update("mutedUsers", field).await()
+                                    chatMuted = enabled
+                                }.onFailure { error = it.localizedMessage ?: "Could not update mute setting" }
+                            }
+                        })
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (chatBlocked) "This user is blocked" else "Block this user", modifier = Modifier.weight(1f))
+                        TextButton(onClick = {
+                            scope.launch {
+                                runCatching {
+                                    val field = if (chatBlocked) FieldValue.arrayRemove(peer.id) else FieldValue.arrayUnion(peer.id)
+                                    db.collection("users").document(userId).set(
+                                        mapOf("blockedUsers" to field),
+                                        com.google.firebase.firestore.SetOptions.merge()
+                                    ).await()
+                                    chatBlocked = !chatBlocked
+                                }.onFailure { error = it.localizedMessage ?: "Could not update block setting" }
+                            }
+                        }) { Text(if (chatBlocked) "Unblock" else "Block", color = MaterialTheme.colorScheme.error) }
+                    }
+                } else {
+                    Text("Group settings and member management")
+                }
+                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (peer.groupId == null) {
+                    chatPrefs.edit().putString(nicknameKey, nicknameDraft.trim()).apply()
+                    chatNickname = nicknameDraft.trim()
+                }
+                showChatSettings = false
+            }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = { showChatSettings = false }) { Text("Close") } }
+    )
     if (showGroupMembers) AlertDialog(
         onDismissRequest = { showGroupMembers = false },
         title = { Text(peer.name + " • Members") },
