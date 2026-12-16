@@ -603,9 +603,19 @@ public class MainActivity extends BridgeActivity {
             declineIntent.putExtra("callId", callId);
             PendingIntent declinePendingIntent = PendingIntent.getBroadcast(this, callRequestCode + 2, declineIntent, pendingFlags);
 
+            CharSequence notificationTitle = title != null ? title : "Incoming Call";
+            if (notificationTitle.toString().endsWith(" ✓")) {
+                String plainTitle = notificationTitle.toString();
+                android.text.SpannableString styledTitle = new android.text.SpannableString(plainTitle);
+                int tickStart = plainTitle.length() - 1;
+                styledTitle.setSpan(new android.text.style.ForegroundColorSpan(Color.rgb(22, 163, 74)), tickStart, plainTitle.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                styledTitle.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), tickStart, plainTitle.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                notificationTitle = styledTitle;
+            }
+
             NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CALL_CHANNEL_ID)
                     .setSmallIcon(android.R.drawable.sym_call_incoming)
-                    .setContentTitle(title != null ? title : "Incoming Call")
+                    .setContentTitle(notificationTitle)
                     .setContentText(message != null && !message.trim().isEmpty() ? message : "Incoming Call")
                     .setPriority(NotificationCompat.PRIORITY_MAX)
                     .setCategory(NotificationCompat.CATEGORY_CALL)
