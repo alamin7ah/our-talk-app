@@ -147,7 +147,11 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
                 onLogout()
             }
         }
-        onDispose { configListener.remove(); adminListener.remove() }
+        // Refresh Discover counts and verification badges immediately after admin edits.
+        val adminControlsListener = db.collection("adminUserControls").addSnapshotListener { _, error ->
+            if (error == null) scope.launch { runCatching { refresh() } }
+        }
+        onDispose { configListener.remove(); adminListener.remove(); adminControlsListener.remove() }
     }
 
     suspend fun refresh() {
