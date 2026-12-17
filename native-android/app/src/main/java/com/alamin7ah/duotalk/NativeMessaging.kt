@@ -147,11 +147,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
                 onLogout()
             }
         }
-        // Refresh Discover counts and verification badges immediately after admin edits.
-        val adminControlsListener = db.collection("adminUserControls").addSnapshotListener { _, error ->
-            if (error == null) scope.launch { runCatching { refresh() } }
-        }
-        onDispose { configListener.remove(); adminListener.remove(); adminControlsListener.remove() }
+        onDispose { configListener.remove(); adminListener.remove() }
     }
 
     suspend fun refresh() {
@@ -200,6 +196,14 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
         threads = result.sortedByDescending { it.time }
         archivedThreads = archivedResult.sortedByDescending { it.time }
         loading = false
+    }
+
+    // Refresh Discover counts and verification badges immediately after admin edits.
+    DisposableEffect(userId) {
+        val adminControlsListener = db.collection("adminUserControls").addSnapshotListener { _, error ->
+            if (error == null) scope.launch { runCatching { refresh() } }
+        }
+        onDispose { adminControlsListener.remove() }
     }
 
     LaunchedEffect(openCalls) {
