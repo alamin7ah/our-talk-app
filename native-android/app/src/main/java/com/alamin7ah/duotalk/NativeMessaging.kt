@@ -276,14 +276,23 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
     }
     LaunchedEffect(incomingCallId, userId) {
         if (!incomingCallId.isNullOrBlank()) {
-            pendingIncomingId = incomingCallId
             runCatching {
                 val call = db.collection("callSessions").document(incomingCallId).get().await()
-                val callerId = call.getString("callerId") ?: return@runCatching
-                val profile = db.collection("users").document(callerId).get().await()
-                callingPeer = NativeThread(callerId, profile.getString("name") ?: callerId, "Incoming call", call.getLong("createdAt") ?: 0L)
-                callingVideo = (call.getString("mode") ?: "").contains("video", true)
+                val createdAt = call.getLong("createdAt") ?: 0L
+                val isCurrentIncomingCall =
+                    call.exists() &&
+                    call.getString("status") == "ringing" &&
+                    call.getString("receiverId") == userId &&
+                    createdAt >= System.currentTimeMillis() - 120_000L
+                if (isCurrentIncomingCall) {
+                    val callerId = call.getString("callerId") ?: return@runCatching
+                    val profile = db.collection("users").document(callerId).get().await()
+                    callingPeer = NativeThread(callerId, profile.getString("name") ?: callerId, "Incoming call", createdAt)
+                    callingVideo = (call.getString("mode") ?: "").contains("video", true)
+                    pendingIncomingId = incomingCallId
+                }
             }
+            onIncomingHandled()
         }
     }
     LaunchedEffect(userId) {
@@ -308,7 +317,14 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
     }
     DisposableEffect(userId) {
         val calls = db.collection("callSessions").whereEqualTo("receiverId", userId).addSnapshotListener { snap, _ ->
-            val ringing = snap?.documents?.firstOrNull { it.getString("status") == "ringing" }
+            // Ignore stale ringing documents left behind by an interrupted/older session.
+            // Only a newly-created call addressed to this signed-in user may open the call UI.
+            val cutoff = System.currentTimeMillis() - 120_000L
+            val ringing = snap?.documents?.firstOrNull {
+                it.getString("status") == "ringing" &&
+                    (it.getLong("createdAt") ?: 0L) >= cutoff &&
+                    it.getString("receiverId") == userId
+            }
             if (ringing != null && callingPeer == null && incomingPrompt == null) {
                 val id = ringing.id
                 scope.launch {
