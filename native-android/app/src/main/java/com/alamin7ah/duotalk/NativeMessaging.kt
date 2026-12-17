@@ -128,6 +128,27 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
     var search by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var refreshing by remember { mutableStateOf(false) }
+    var featureFlags by remember { mutableStateOf(mapOf("chat" to true, "calls" to true, "discover" to true, "secretBox" to false, "vip" to false, "banners" to false)) }
+
+    // Sync native clients with the same live admin controls used by the web app.
+    DisposableEffect(userId) {
+        val configListener = db.collection("appConfig").document("global").addSnapshotListener { snapshot, error ->
+            if (error == null) {
+                val configured = snapshot?.get("features") as? Map<*, *>
+                if (configured != null) {
+                    val defaults = mapOf("chat" to true, "calls" to true, "discover" to true, "secretBox" to false, "vip" to false, "banners" to false)
+                    featureFlags = defaults.mapValues { (key, default) -> configured[key] as? Boolean ?: default }
+                }
+            }
+        }
+        val adminListener = db.collection("adminUserControls").document(userId).addSnapshotListener { snapshot, error ->
+            if (error == null && snapshot?.exists() == true &&
+                (snapshot.getBoolean("adminBlocked") == true || snapshot.getBoolean("adminDeleted") == true)) {
+                onLogout()
+            }
+        }
+        onDispose { configListener.remove(); adminListener.remove() }
+    }
 
     suspend fun refresh() {
         val profile = db.collection("users").document(userId).get().await()
@@ -339,7 +360,8 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
         bottomBar = {
             NavigationBar {
                 labels.forEachIndexed { index, label ->
-                    NavigationBarItem(selected = tab == index, onClick = { tab = index },
+                    val enabled = when (index) { 0, 1 -> featureFlags["chat"] != false; 2 -> featureFlags["calls"] != false; 3 -> featureFlags["discover"] != false; else -> true }
+                    NavigationBarItem(selected = tab == index, enabled = enabled, onClick = { if (enabled) tab = index },
                         icon = { Icon(when (index) { 0 -> Icons.Default.Chat; 1 -> Icons.Default.Group; 2 -> Icons.Default.Call; 3 -> Icons.Default.Explore; else -> Icons.Default.Person }, label) },
                         label = { Text(label) })
                 }
@@ -347,7 +369,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
         }
     ) { pad ->
         when (tab) {
-            0 -> Column(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp)) {
+            0 -> if (featureFlags["chat"] == false) EmptyNative("Chats are temporarily unavailable", "This feature is currently disabled by Duo Talk Admin.") else Column(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp)) {
                 NativeStories(userId)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { showCreateGroup = true }) { Text("＋ New group") }
@@ -384,7 +406,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
                     }
                 }
             }
-            1 -> Column(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp)) {
+            1 -> if (featureFlags["chat"] == false) EmptyNative("Groups are temporarily unavailable", "This feature is currently disabled by Duo Talk Admin.") else Column(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Your groups", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.weight(1f))
@@ -406,8 +428,8 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
                     }
                 }
             }
-            2 -> NativeCalls(userId, onOpen = { active = it }, onCall = { peer, video -> callingPeer = peer; callingVideo = video })
-            3 -> NativeDiscover(userId) { active = it }
+            2 -> if (featureFlags["calls"] == false) EmptyNative("Calls are temporarily unavailable", "This feature is currently disabled by Duo Talk Admin.") else NativeCalls(userId, onOpen = { active = it }, onCall = { peer, video -> callingPeer = peer; callingVideo = video })
+            3 -> if (featureFlags["discover"] == false) EmptyNative("Discover is temporarily unavailable", "This feature is currently disabled by Duo Talk Admin.") else NativeDiscover(userId) { active = it }
             else -> NativeProfile(userId, name, onLogout, pad)
         }
     }
