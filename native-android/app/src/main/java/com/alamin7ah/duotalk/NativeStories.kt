@@ -127,33 +127,44 @@ internal fun NativeStories(userId: String) {
         }
     }
 
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Stories", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = { showArchive = true }) { Text("Archive") }
-            TextButton(onClick = { picker.launch("image/*") }) { Text("+ Add story") }
-        }
-        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-        else LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(stories, key = { it.id }) { story ->
-                Column(Modifier.width(70.dp).clickable { selected = story }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    val bitmap = remember(story.image) {
-                        runCatching {
-                            val payload = story.image.substringAfter(",", story.image)
-                            BitmapFactory.decodeByteArray(Base64.decode(payload, Base64.DEFAULT), 0, Base64.decode(payload, Base64.DEFAULT).size)?.asImageBitmap()
-                        }.getOrNull()
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+        if (loading) {
+            LinearProgressIndicator(Modifier.fillMaxWidth(), color = DuoTheme.Primary)
+        } else {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                item(key = "add-story") {
+                    Column(Modifier.width(64.dp).clickable { picker.launch("image/*") }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            Modifier.size(64.dp).background(DuoTheme.BackgroundTop, CircleShape).padding(3.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(Modifier.fillMaxSize().clip(CircleShape).background(DuoTheme.Card), contentAlignment = Alignment.Center) {
+                                Text("+", color = DuoTheme.Primary, fontSize = 30.sp, fontWeight = FontWeight.Light)
+                            }
+                        }
+                        Text("Add Story", fontSize = 11.sp, color = DuoTheme.Navy, maxLines = 1)
                     }
-                    Box(Modifier.size(62.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = .15f), CircleShape).padding(3.dp), contentAlignment = Alignment.Center) {
-                        if (story.image.startsWith("https://")) AsyncImage(model = story.image, contentDescription = "${story.name} story", modifier = Modifier.fillMaxSize().clip(CircleShape))
-                        else if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize().clip(CircleShape))
-                        else Text(story.name.take(1).uppercase(), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                }
+                items(stories, key = { it.id }) { story ->
+                    Column(Modifier.width(64.dp).clickable { selected = story }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        val bitmap = remember(story.image) {
+                            runCatching {
+                                val payload = story.image.substringAfter(",", story.image)
+                                val bytes = Base64.decode(payload, Base64.DEFAULT)
+                                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                            }.getOrNull()
+                        }
+                        Box(Modifier.size(64.dp).background(DuoTheme.Primary.copy(alpha = .16f), CircleShape).padding(3.dp), contentAlignment = Alignment.Center) {
+                            if (story.image.startsWith("https://")) AsyncImage(model = story.image, contentDescription = "${story.name} story", modifier = Modifier.fillMaxSize().clip(CircleShape))
+                            else if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize().clip(CircleShape))
+                            else Text(story.name.take(1).uppercase(), color = DuoTheme.Primary, fontWeight = FontWeight.Bold)
+                        }
+                        Text(if (story.mine) "Your story" else story.name, fontSize = 11.sp, color = DuoTheme.Navy, maxLines = 1)
                     }
-                    Text(if (story.mine) "Your story" else story.name, fontSize = 11.sp, maxLines = 1)
                 }
             }
         }
-        if (status.isNotBlank()) Text(status, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (status.isNotBlank()) Text(status, fontSize = 11.sp, color = DuoTheme.Secondary)
     }
 
     if (showArchive) AlertDialog(
