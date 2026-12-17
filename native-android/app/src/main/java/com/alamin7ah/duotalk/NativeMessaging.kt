@@ -357,87 +357,139 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
         NativeThreadScreen(userId, name, active!!, onBack = { active = null }, onCall = { video -> callingPeer = active; callingVideo = video })
         return
     }
-    val labels = listOf("Chats", "Groups", "Calls", "Discover", "Profile")
+    val labels = listOf("Home", "Discover", "Calls", "Settings")
+    val pageBg = if (dark) Color(0xFF0B1528) else Color(0xFFF5FAFF)
+    val cardBg = if (dark) Color(0xFF0D1B30) else Color(0xFFFFFFFF)
+    val mainText = if (dark) Color(0xFFF1F5F9) else Color(0xFF07193A)
+    val mutedText = if (dark) Color(0xFFB5C3D8) else Color(0xFF556987)
+    val borderColor = if (dark) Color(0x8EA6C3EB) else Color(0x590F4A96)
     Scaffold(
+        containerColor = pageBg,
         topBar = {
-            TopAppBar(
-                title = { Text(if (tab == 0) "Duo Talk" else labels[tab], fontWeight = FontWeight.Bold) },
-                actions = { TextButton(onClick = onTheme) { Text(if (dark) "Light" else "Dark") } }
-            )
+            Surface(color = if (dark) Color(0xFF0B1B34) else Color.White, shadowElevation = 1.dp) {
+                Row(
+                    Modifier.fillMaxWidth().height(76.dp).padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Image(
+                        painter = androidx.compose.ui.res.painterResource(R.drawable.duotalk_logo),
+                        contentDescription = "Duo Talk logo",
+                        modifier = Modifier.size(42.dp)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text("Duo ", fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, color = mainText)
+                    Text("Talk", fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF1677E8))
+                    Spacer(Modifier.weight(1f))
+                    Surface(
+                        modifier = Modifier.size(48.dp).clickable { tab = 3 },
+                        shape = CircleShape,
+                        color = if (dark) Color(0xFF12243D) else Color(0xFFF5FAFF),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, borderColor)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Settings, contentDescription = "Settings", tint = mainText, modifier = Modifier.size(25.dp))
+                        }
+                    }
+                }
+            }
         },
         bottomBar = {
-            NavigationBar {
+            NavigationBar(
+                containerColor = if (dark) Color(0xFF101E35) else Color.White,
+                contentColor = mutedText,
+                tonalElevation = 8.dp
+            ) {
                 labels.forEachIndexed { index, label ->
-                    val enabled = when (index) { 0, 1 -> featureFlags["chat"] != false; 2 -> featureFlags["calls"] != false; 3 -> featureFlags["discover"] != false; else -> true }
-                    NavigationBarItem(selected = tab == index, enabled = enabled, onClick = { if (enabled) tab = index },
-                        icon = { Icon(when (index) { 0 -> Icons.Default.Chat; 1 -> Icons.Default.Group; 2 -> Icons.Default.Call; 3 -> Icons.Default.Explore; else -> Icons.Default.Person }, label) },
-                        label = { Text(label) })
+                    val enabled = when (index) { 0 -> featureFlags["chat"] != false; 1 -> featureFlags["discover"] != false; 2 -> featureFlags["calls"] != false; else -> true }
+                    NavigationBarItem(
+                        selected = tab == index,
+                        enabled = enabled,
+                        onClick = { if (enabled) tab = index },
+                        icon = { Icon(when (index) { 0 -> Icons.Default.Chat; 1 -> Icons.Default.Explore; 2 -> Icons.Default.Call; else -> Icons.Default.Settings }, label) },
+                        label = { Text(label, fontWeight = if (tab == index) FontWeight.Bold else FontWeight.Medium) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = Color(0xFF0878F9),
+                            selectedTextColor = Color(0xFF0878F9),
+                            indicatorColor = Color(0xFFE7F1FF),
+                            unselectedIconColor = mutedText,
+                            unselectedTextColor = mutedText
+                        )
+                    )
                 }
             }
         }
     ) { pad ->
         when (tab) {
-            0 -> if (featureFlags["chat"] == false) EmptyNative("Chats are temporarily unavailable", "This feature is currently disabled by Duo Talk Admin.") else Column(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp)) {
-                NativeStories(userId)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { showCreateGroup = true }) { Text("＋ New group") }
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { showArchivedChats = true }) { Text("Archived (${archivedThreads.size})") }
-                }
-                OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), placeholder = { Text("Search chats") }, singleLine = true)
-                if (loading) Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                else if (threads.isEmpty()) EmptyNative("No chats yet", "Your existing conversations will appear here.")
-                else androidx.compose.material3.pulltorefresh.PullToRefreshBox(
-                    isRefreshing = refreshing,
-                    onRefresh = {
-                        scope.launch {
-                            refreshing = true
-                            runCatching { refresh() }
-                            refreshing = false
-                        }
-                    },
-                    modifier = Modifier.weight(1f).fillMaxWidth()
+            0 -> if (featureFlags["chat"] == false) EmptyNative("Chats are temporarily unavailable", "This feature is currently disabled by Duo Talk Admin.") else
+                Box(
+                    Modifier.fillMaxSize().background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(if (dark) Color(0xFF0B1528) else Color(0xFFF5FAFF), if (dark) Color(0xFF101E35) else Color(0xFFEEF6FF), if (dark) Color(0xFF0A1426) else Color(0xFFE3F0FF)
+                        )
+                    ).padding(pad)
                 ) {
-                    LazyColumn {
-                        items(threads.filter { it.name.contains(search, true) || it.id.contains(search, true) }, key = { it.id }) { thread ->
-                            Row(Modifier.fillMaxWidth().combinedClickable(onClick = { active = thread }, onLongClick = { selectedThreadForMenu = thread }).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                NativeAvatar(thread.name, thread.photoUrl, 50.dp, online = thread.online)
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    val localNickname = if (thread.groupId == null) chatNamePrefs.getString("nickname_${userId}_${thread.id}", "").orEmpty() else ""
-                                    Text(localNickname.ifBlank { thread.name }, fontWeight = FontWeight.SemiBold)
-                                    Text(thread.preview, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    Column(Modifier.fillMaxSize().padding(horizontal = 10.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Messages", fontSize = 29.sp, fontWeight = FontWeight.ExtraBold, color = mainText)
+                            Spacer(Modifier.weight(1f))
+                            Surface(
+                                modifier = Modifier.size(50.dp).clickable { search = if (search.isBlank()) " " else "" },
+                                shape = CircleShape, color = if (dark) Color(0xFF12243D) else Color(0xFFEAF4FF),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, borderColor)
+                            ) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Search, "Search people", tint = Color(0xFF0878F9), modifier = Modifier.size(27.dp)) } }
+                        }
+                        if (search.isNotBlank()) {
+                            OutlinedTextField(search.trim(), { search = it }, Modifier.fillMaxWidth(), placeholder = { Text("Search chats") }, singleLine = true)
+                        }
+                        Text("STORY BOX", modifier = Modifier.padding(top = 2.dp, bottom = 5.dp), fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp, color = if (dark) Color(0xFFB9D8FF) else Color(0xFF1456A0))
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 5.dp),
+                            shape = RoundedCornerShape(22.dp), color = cardBg,
+                            border = androidx.compose.foundation.BorderStroke(1.5.dp, borderColor),
+                            shadowElevation = 2.dp
+                        ) { NativeStories(userId) }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("CHAT LIST", fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp, color = if (dark) Color(0xFFB9D8FF) else Color(0xFF1456A0))
+                            Spacer(Modifier.weight(1f))
+                            TextButton(onClick = { showCreateGroup = true }) { Text("+ New group", color = Color(0xFF0878F9), fontWeight = FontWeight.Bold) }
+                            TextButton(onClick = { showArchivedChats = true }) { Text("Archived (${archivedThreads.size})", color = mutedText) }
+                        }
+                        if (loading) Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color(0xFF0878F9)) }
+                        else if (threads.isEmpty()) Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { EmptyNative("No chats yet", "Your existing conversations will appear here.") }
+                        else androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+                            isRefreshing = refreshing,
+                            onRefresh = { scope.launch { refreshing = true; runCatching { refresh() }; refreshing = false } },
+                            modifier = Modifier.weight(1f).fillMaxWidth()
+                        ) {
+                            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
+                                items(threads.filter { it.name.contains(search.trim(), true) || it.id.contains(search.trim(), true) }, key = { it.id }) { thread ->
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth().combinedClickable(onClick = { active = thread }, onLongClick = { selectedThreadForMenu = thread }),
+                                        shape = RoundedCornerShape(18.dp), color = cardBg,
+                                        border = androidx.compose.foundation.BorderStroke(1.5.dp, borderColor),
+                                        shadowElevation = 2.dp
+                                    ) {
+                                        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            NativeAvatar(thread.name, thread.photoUrl, 48.dp, online = thread.online)
+                                            Spacer(Modifier.width(12.dp))
+                                            Column(Modifier.weight(1f)) {
+                                                val localNickname = if (thread.groupId == null) chatNamePrefs.getString("nickname_${userId}_${thread.id}", "").orEmpty() else ""
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(localNickname.ifBlank { thread.name }, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = mainText, maxLines = 1)
+                                                    if (thread.verified) { Spacer(Modifier.width(5.dp)); Text("✓", color = Color(0xFF16A765), fontWeight = FontWeight.Black) }
+                                                }
+                                                Text(thread.preview, color = mutedText, maxLines = 1, fontSize = 13.sp)
+                                            }
+                                            if (thread.online) Text("online", color = mutedText, fontSize = 11.sp)
+                                        }
+                                    }
                                 }
                             }
-                            HorizontalDivider()
                         }
                     }
                 }
-            }
-            1 -> if (featureFlags["chat"] == false) EmptyNative("Groups are temporarily unavailable", "This feature is currently disabled by Duo Talk Admin.") else Column(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Your groups", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { showCreateGroup = true }) { Text("+ New group") }
-                }
-                val groups = threads.filter { it.groupId != null }
-                if (groups.isEmpty()) EmptyNative("No groups yet", "Create a group to start chatting with friends.")
-                else LazyColumn {
-                    items(groups, key = { it.id }) { group ->
-                        Row(Modifier.fillMaxWidth().clickable { active = group }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            NativeAvatar(group.name, group.photoUrl, 46.dp)
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(group.name, fontWeight = FontWeight.SemiBold)
-                                Text(group.preview.ifBlank { "Group conversation" }, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, maxLines = 1)
-                            }
-                        }
-                        HorizontalDivider()
-                    }
-                }
-            }
+            1 -> if (featureFlags["discover"] == false) EmptyNative("Discover is temporarily unavailable", "This feature is currently disabled by Duo Talk Admin.") else NativeDiscover(userId) { active = it }
             2 -> if (featureFlags["calls"] == false) EmptyNative("Calls are temporarily unavailable", "This feature is currently disabled by Duo Talk Admin.") else NativeCalls(userId, onOpen = { active = it }, onCall = { peer, video -> callingPeer = peer; callingVideo = video })
-            3 -> if (featureFlags["discover"] == false) EmptyNative("Discover is temporarily unavailable", "This feature is currently disabled by Duo Talk Admin.") else NativeDiscover(userId) { active = it }
             else -> NativeProfile(userId, name, onLogout, pad)
         }
     }
