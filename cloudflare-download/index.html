@@ -112,7 +112,18 @@
 /* Extended editorial sections for a richer, longer landing page */
 .section-kicker{text-align:center;color:#087fc9;font-size:11px;font-weight:900;letter-spacing:2px;margin:0 0 12px}
 .showcase{padding:84px 0;background:linear-gradient(180deg,#f2faff,#e8f5ff)}
-.showcase-screenshot{display:block;width:min(100%,430px);height:auto;margin:28px auto 22px;border:7px solid #fff;border-radius:24px;box-shadow:0 24px 60px #15395725}
+.duotalk-slider{width:min(100%,360px);margin:26px auto 28px;padding:10px;background:linear-gradient(145deg,#fff,#f5fbff);border:1px solid #d7e9f7;border-radius:25px;box-shadow:0 22px 55px #15395720;overflow:hidden}
+.slider-track{position:relative;width:100%;height:470px;border-radius:17px;overflow:hidden;background:#eaf4fc}
+.slider-slide{position:absolute;inset:0;margin:0;display:flex;align-items:center;justify-content:center;opacity:0;visibility:hidden;transform:translateX(18px) scale(.985);transition:opacity .55s ease,transform .65s ease,visibility .55s}
+.slider-slide.is-active{opacity:1;visibility:visible;transform:translateX(0) scale(1);z-index:1}
+.slider-slide img{display:block;width:100%;height:100%;object-fit:contain;object-position:center;background:#f4f9fd;image-rendering:auto}
+.slider-controls{height:42px;display:flex;align-items:center;justify-content:space-between;padding:7px 5px 0}
+.slider-arrow{width:30px;height:30px;border:1px solid #d6e7f4;border-radius:50%;background:#fff;color:#147fca;font-size:23px;line-height:1;cursor:pointer}
+.slider-dots{display:flex;align-items:center;gap:7px}
+.slider-dots button{width:7px;height:7px;padding:0;border:0;border-radius:50%;background:#bfd4e6;cursor:pointer;transition:width .25s,background .25s}
+.slider-dots button.is-active{width:21px;border-radius:8px;background:#0b8fe8}
+@media(max-width:760px){.duotalk-slider{width:min(100%,310px);margin:22px auto 25px;padding:8px;border-radius:21px}.slider-track{height:420px;border-radius:14px}}
+@media(prefers-reduced-motion:reduce){.slider-slide,.slider-dots button{transition:none}}
 .showcase-grid{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:16px;margin-top:36px}
 .showcase-card{position:relative;overflow:hidden;min-height:300px;background:#fff;border:1px solid #d8eafa;border-radius:25px;padding:25px;box-shadow:0 18px 45px #1539570b}
 .showcase-card.wide{grid-row:span 1;background:linear-gradient(140deg,#fff 0%,#f1f9ff 100%)}
@@ -176,7 +187,26 @@
 <section class="section showcase" id="experience"><div class="wrap">
   <div class="section-kicker">MADE FOR EVERYDAY MOMENTS</div>
   <h2>More than just messages</h2>
-  <img class="showcase-screenshot" src="https://i.postimg.cc/C5PRvb66/Screenshot-20261221-155955.jpg" alt="Duo Talk messages screen showing stories and chat list" loading="lazy" decoding="async">
+  <div class="duotalk-slider" aria-label="Duo Talk app screenshots" data-slider>
+    <div class="slider-track">
+      <figure class="slider-slide is-active"><img src="https://i.postimg.cc/C5PRvb66/Screenshot-20261221-155955.jpg" alt="Duo Talk messages and chat list screen" loading="lazy" decoding="async"></figure>
+      <figure class="slider-slide"><img src="https://i.postimg.cc/fb8f9qxF/Picsart-26-12-21-17-53-09-463.jpg" alt="Duo Talk app screenshot 2" loading="lazy" decoding="async"></figure>
+      <figure class="slider-slide"><img src="https://i.postimg.cc/Y0YFbdW2/Screenshot-20261221-173358.jpg" alt="Duo Talk app screenshot 3" loading="lazy" decoding="async"></figure>
+      <figure class="slider-slide"><img src="https://i.postimg.cc/WzgZX5JB/Screenshot-20261221-173835.jpg" alt="Duo Talk app screenshot 4" loading="lazy" decoding="async"></figure>
+      <figure class="slider-slide"><img src="https://i.postimg.cc/KjBTJ0Mb/Screenshot-20261221-173909.jpg" alt="Duo Talk app screenshot 5" loading="lazy" decoding="async"></figure>
+    </div>
+    <div class="slider-controls" aria-label="Screenshot navigation">
+      <button class="slider-arrow slider-prev" type="button" aria-label="Previous screenshot">‹</button>
+      <div class="slider-dots">
+        <button class="is-active" type="button" aria-label="Show screenshot 1"></button>
+        <button type="button" aria-label="Show screenshot 2"></button>
+        <button type="button" aria-label="Show screenshot 3"></button>
+        <button type="button" aria-label="Show screenshot 4"></button>
+        <button type="button" aria-label="Show screenshot 5"></button>
+      </div>
+      <button class="slider-arrow slider-next" type="button" aria-label="Next screenshot">›</button>
+    </div>
+  </div>
   <p class="sub">A familiar space for quick chats, meaningful calls and the little moments worth sharing.</p>
   <div class="showcase-grid">
     <article class="showcase-card wide"><div class="show-icon">✉</div><div><span class="mini-tag">STAY IN TOUCH</span><h3>Your conversations, together</h3><p>Open your chat list, see recent conversations and pick up where you left off. A clear, simple layout keeps the people you talk to close at hand.</p></div><div class="chat-demo"><div class="demo-row"><i class="demo-avatar a"></i><span><b>Friends</b><small>Hey! How are you?</small></span><time>Now</time></div><div class="demo-row"><i class="demo-avatar b"></i><span><b>Family</b><small>See you soon 🙂</small></span><time>2m</time></div><div class="demo-row"><i class="demo-avatar c"></i><span><b>Priya</b><small>❤️</small></span><time>5m</time></div></div></article>
@@ -205,5 +235,21 @@
  const observer=new IntersectionObserver(entries=>{entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.add('in-view');observer.unobserve(entry.target)}})},{threshold:.14,rootMargin:'0px 0px -35px 0px'});
  items.forEach(el=>observer.observe(el));
 })();
+  const slider=document.querySelector('[data-slider]');
+  if(slider){
+    const slides=[...slider.querySelectorAll('.slider-slide')];
+    const dots=[...slider.querySelectorAll('.slider-dots button')];
+    let current=0,timer;
+    const show=(index)=>{current=(index+slides.length)%slides.length;slides.forEach((s,i)=>s.classList.toggle('is-active',i===current));dots.forEach((d,i)=>d.classList.toggle('is-active',i===current));};
+    const restart=()=>{clearInterval(timer);timer=setInterval(()=>show(current+1),3500);};
+    dots.forEach((dot,i)=>dot.addEventListener('click',()=>{show(i);restart()}));
+    slider.querySelector('.slider-prev').addEventListener('click',()=>{show(current-1);restart()});
+    slider.querySelector('.slider-next').addEventListener('click',()=>{show(current+1);restart()});
+    slider.addEventListener('mouseenter',()=>clearInterval(timer));
+    slider.addEventListener('mouseleave',restart);
+    slider.addEventListener('focusin',()=>clearInterval(timer));
+    slider.addEventListener('focusout',restart);
+    restart();
+  }
 </script>
 </body></html>
