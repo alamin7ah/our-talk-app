@@ -108,6 +108,23 @@
 /* Slightly trim the phone mockup height by 5px */
 .mock-phone{height:645px}
 @media(max-width:760px){.mock-phone{height:605px}}
+
+/* Extended editorial sections for a richer, longer landing page */
+.section-kicker{text-align:center;color:#087fc9;font-size:11px;font-weight:900;letter-spacing:2px;margin:0 0 12px}
+.showcase{padding:84px 0;background:linear-gradient(180deg,#f2faff,#e8f5ff)}
+.showcase-grid{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:16px;margin-top:36px}
+.showcase-card{position:relative;overflow:hidden;min-height:300px;background:#fff;border:1px solid #d8eafa;border-radius:25px;padding:25px;box-shadow:0 18px 45px #1539570b}
+.showcase-card.wide{grid-row:span 1;background:linear-gradient(140deg,#fff 0%,#f1f9ff 100%)}
+.show-icon{width:48px;height:48px;border-radius:16px;background:#e8f5ff;color:#087fe0;display:grid;place-items:center;font-size:24px;margin-bottom:22px}
+.mini-tag{display:block;color:#1685c5;font-size:10px;font-weight:900;letter-spacing:1.5px;margin-bottom:8px}
+.showcase-card h3{font-size:21px;letter-spacing:-.5px;margin:0 0 10px}.showcase-card p{color:#6b7c93;font-size:14px;line-height:1.7;margin:0}
+.chat-demo{margin-top:23px;background:#eaf6ff;border:1px solid #d7e9f7;border-radius:18px;padding:9px}
+.demo-row{display:flex;align-items:center;gap:10px;background:#fff;border-radius:12px;padding:9px;margin:6px 0}.demo-avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(140deg,#4b6884,#d0e7f7)}.demo-avatar.b{background:linear-gradient(140deg,#c58d69,#304d66)}.demo-avatar.c{background:linear-gradient(140deg,#f1c6d6,#8a5c81)}.demo-row span{display:flex;flex-direction:column;gap:3px;flex:1}.demo-row b{font-size:12px}.demo-row small,.demo-row time{font-size:10px;color:#8493a4}.story-demo{display:flex;gap:9px;margin-top:28px}.story-demo i{width:47px;height:47px;border-radius:50%;border:3px solid #d5eafa;background:linear-gradient(140deg,#1e9ce9,#c2eaff)}.story-demo i:nth-child(2){background:linear-gradient(140deg,#e9bd91,#654c52)}.story-demo i:nth-child(3){background:linear-gradient(140deg,#263e59,#8eb7d4)}.story-demo i:nth-child(4){background:linear-gradient(140deg,#e9a9bc,#865f87)}
+.call-demo{margin-top:28px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}.call-demo span{width:48px;height:48px;border-radius:50%;background:#e9f6ff;color:#087fe0;display:grid;place-items:center;font-size:22px}.call-demo small{width:100%;color:#7c8da0;font-size:11px}
+.steps-section{padding:86px 0}.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:38px}.steps article{position:relative;background:white;border:1px solid var(--line);border-radius:22px;padding:27px;box-shadow:0 15px 38px #15395709}.steps article>b{position:absolute;right:22px;top:20px;color:#d6eafa;font-size:30px;letter-spacing:-1px}.step-icon{width:52px;height:52px;border-radius:17px;background:#eaf6ff;color:#087fe0;display:grid;place-items:center;font-size:24px;margin-bottom:22px}.steps h3{font-size:18px;margin:0 0 8px}.steps p{font-size:13px;color:#73849a;line-height:1.7;margin:0}
+.values-section{background:#10243e;color:#fff;padding:86px 0}.values-wrap{display:grid;grid-template-columns:1fr 1fr;gap:65px;align-items:center}.values-section .section-kicker{text-align:left;color:#65c5ff}.values-section h2{text-align:left;font-size:clamp(30px,4vw,44px);line-height:1.18;margin:0 0 18px}.values-section h2 em{font-style:normal;color:#56baff}.value-copy{color:#c1d0df;line-height:1.8;font-size:15px;max-width:470px;margin-bottom:25px}.value-list>div{display:flex;gap:17px;padding:17px 0;border-bottom:1px solid #ffffff20}.value-list>div>span{font-size:12px;color:#5dc0ff;font-weight:900;padding-top:3px}.value-list h3{font-size:16px;margin:0 0 5px}.value-list p{font-size:13px;color:#b8c8d8;margin:0;line-height:1.6}
+@media(max-width:760px){.showcase{padding:60px 0}.showcase-grid{grid-template-columns:1fr;gap:13px;margin-top:27px}.showcase-card{min-height:0;padding:22px}.showcase-card.wide{grid-row:auto}.steps-section{padding:60px 0}.steps{grid-template-columns:1fr;gap:12px;margin-top:27px}.steps article{padding:22px}.values-section{padding:62px 0}.values-wrap{grid-template-columns:1fr;gap:28px}.values-section h2{font-size:32px}.value-list>div{padding:14px 0}}
+
 </style>
 </head>
 <body>
@@ -154,6 +171,21 @@
 <article class="feature reveal"><div class="ico">▣</div><h3>Video Calls</h3><p>Connect face to face, even when you are far apart.</p></article>
 <article class="feature reveal"><div class="ico">◉</div><h3>Stories</h3><p>Share moments and see what's happening with your circle.</p></article>
 </div></div></section>
+
+<section class="section showcase" id="experience"><div class="wrap">
+  <div class="section-kicker">MADE FOR EVERYDAY MOMENTS</div>
+  <h2>More than just messages</h2>
+  <p class="sub">A familiar space for quick chats, meaningful calls and the little moments worth sharing.</p>
+  <div class="showcase-grid">
+    <article class="showcase-card wide"><div class="show-icon">✉</div><div><span class="mini-tag">STAY IN TOUCH</span><h3>Your conversations, together</h3><p>Open your chat list, see recent conversations and pick up where you left off. A clear, simple layout keeps the people you talk to close at hand.</p></div><div class="chat-demo"><div class="demo-row"><i class="demo-avatar a"></i><span><b>Friends</b><small>Hey! How are you?</small></span><time>Now</time></div><div class="demo-row"><i class="demo-avatar b"></i><span><b>Family</b><small>See you soon 🙂</small></span><time>2m</time></div><div class="demo-row"><i class="demo-avatar c"></i><span><b>Priya</b><small>❤️</small></span><time>5m</time></div></div></article>
+    <article class="showcase-card"><div class="show-icon">◉</div><span class="mini-tag">SHARE A MOMENT</span><h3>Stories that feel alive</h3><p>See stories from your circle and share everyday updates in a simple visual space.</p><div class="story-demo"><i></i><i></i><i></i><i></i></div></article>
+    <article class="showcase-card"><div class="show-icon">☎</div><span class="mini-tag">HEAR THEIR VOICE</span><h3>Voice & video calls</h3><p>When a message is not enough, connect through voice or a face-to-face video call.</p><div class="call-demo"><span>☎</span><span>▣</span><small>Make it a real conversation</small></div></article>
+  </div>
+</div></section>
+<section class="section steps-section"><div class="wrap"><div class="section-kicker">GETTING STARTED</div><h2>Start talking in three simple steps</h2><p class="sub">Get Duo Talk on your Android phone and connect with the people you care about.</p>
+<div class="steps"><article><b>01</b><div class="step-icon">↓</div><h3>Download</h3><p>Tap the official Android download button to get the latest APK.</p></article><article><b>02</b><div class="step-icon">↗</div><h3>Install</h3><p>Open the downloaded file and follow the installation prompts on your device.</p></article><article><b>03</b><div class="step-icon">✉</div><h3>Connect</h3><p>Open Duo Talk, sign in and start a conversation.</p></article></div>
+</div></section>
+<section class="section values-section"><div class="wrap values-wrap"><div><div class="section-kicker">THE DUO TALK EXPERIENCE</div><h2>Simple by design.<br><em>Made to feel familiar.</em></h2><p class="value-copy">A communication app should make it easy to reach people, not make you learn a complicated interface. Duo Talk brings everyday communication tools into one approachable experience.</p><a class="btn primary" href="/download">↓ &nbsp; Get Duo Talk</a></div><div class="value-list"><div><span>01</span><section><h3>Clear chat list</h3><p>Recent conversations are easy to scan and open.</p></section></div><div><span>02</span><section><h3>One place for calls</h3><p>Find your calling experience alongside your chats.</p></section></div><div><span>03</span><section><h3>Moments in stories</h3><p>Keep up with shared updates from your circle.</p></section></div><div><span>04</span><section><h3>Android ready</h3><p>Download and install the Android app directly.</p></section></div></div></div></section>
 <section class="wrap section" id="about"><div class="download"><div><h2>Meet Duo Talk</h2><p>A communication app built to bring your conversations together.<br>Download the official Android app and get connected.</p><div class="details"><span>✓ One-to-one messaging</span><span>✓ Voice & video calling</span><span>✓ Story sharing</span><span>✓ Simple, familiar interface</span><span>✓ Android APK download</span></div></div><a class="btn" href="/download">↓ &nbsp; Download APK</a></div></section>
 <section class="section" id="faq"><div class="wrap"><h2>Frequently asked questions</h2><p class="sub">A few quick answers before you get started.</p><div class="faq">
 <details><summary>Is Duo Talk free?</summary><p>Yes. The official Android APK is currently offered as a free download.</p></details>
