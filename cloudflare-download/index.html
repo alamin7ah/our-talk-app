@@ -47,6 +47,27 @@
 @media(max-width:760px){.mock-phone{width:min(360px,84%);height:570px;transform:perspective(1000px) rotateY(-7deg) rotateZ(-3deg)}.mock-title-row h2{font-size:28px}.mock-stories{gap:8px}.story{min-width:55px}.story i{width:49px;height:49px}}
 @media(prefers-reduced-motion:reduce){.reveal,.hero-copy .eyebrow,.hero-copy h1,.hero-copy .lead,.hero-copy .actions,.hero-copy .fine{animation:none;transition:none;opacity:1;transform:none}}
 
+
+/* More compact app mockup with the real profile photos */
+.mock-phone{width:min(330px,78%);height:520px}
+.mock-status{height:29px;padding:6px 15px 0;font-size:10px}
+.mock-header{height:54px;padding:0 14px}
+.mock-brand{font-size:19px;gap:7px}.mock-brand img{width:30px;height:30px}
+.mock-settings,.mock-search{width:34px;height:34px;font-size:18px}
+.mock-content{padding:10px 11px 0}
+.mock-title-row h2{font-size:27px;margin:0 0 9px}
+.mock-label{font-size:10px;letter-spacing:1.1px;margin-bottom:6px}
+.mock-stories{gap:9px;padding:9px 8px 8px;margin-bottom:11px;border-radius:16px}
+.story{min-width:52px;gap:4px}.story i{width:45px;height:45px}.story small{font-size:9px}
+.story-avatar img,.chat-avatar img{width:100%;height:100%;display:block;object-fit:cover;border-radius:50%}
+.story-avatar,.chat-avatar{overflow:hidden}
+.chat-label{margin-top:1px}
+.mock-chat{gap:8px;padding:8px;margin-bottom:7px;border-radius:15px}
+.chat-avatar{width:37px;height:37px}.chat-copy{gap:3px}.chat-copy b{font-size:12px}.chat-copy small{font-size:10px}.mock-chat time{font-size:8px}
+.mock-compose{right:17px;bottom:65px;width:42px;height:42px;font-size:26px}
+.mock-tabs{height:54px;font-size:15px}.mock-tabs small{font-size:8px}.mock-homebar{height:10px}
+@media(max-width:760px){.mock-phone{width:min(300px,76%);height:480px;transform:perspective(1000px) rotateY(-7deg) rotateZ(-3deg)}.mock-title-row h2{font-size:25px}.mock-stories{gap:7px}.story{min-width:48px}.story i{width:42px;height:42px}.mock-chat{padding:7px}.chat-avatar{width:34px;height:34px}.mock-tabs{height:50px}}
+
 </style>
 </head>
 <body>
@@ -73,12 +94,12 @@
     <div class="mock-label">STORY BOX</div>
     <div class="mock-stories">
       <div class="story"><i class="story-add">+</i><small>Add Story</small></div>
-      <div class="story"><i class="story-avatar s1"></i><small>Saira Islam</small></div>
-      <div class="story"><i class="story-avatar s2"></i><small>Alamin Ahmed</small></div>
+      <div class="story"><i class="story-avatar"><img src="./saira-avatar.jpg" alt="Saira profile"></i><small>Saira Islam</small></div>
+      <div class="story"><i class="story-avatar"><img src="./alamin-avatar.jpg" alt="Alamin profile"></i><small>Alamin Ahmed</small></div>
     </div>
     <div class="mock-label chat-label">CHAT LIST</div>
-    <div class="mock-chat"><i class="chat-avatar ca1"></i><div class="chat-copy"><b>Saira Islam</b><small>✓ Hey! What's up??</small></div><time>8:51 pm</time></div>
-    <div class="mock-chat"><i class="chat-avatar ca2"></i><div class="chat-copy"><b>Alamin Ahmed <em>✓</em></b><small><strong>✓✓</strong> Hii 🙂</small></div><time>3:53 pm</time></div>
+    <div class="mock-chat"><i class="chat-avatar"><img src="./saira-avatar.jpg" alt="Saira profile"></i><div class="chat-copy"><b>Saira Islam</b><small>✓ Hey! What's up??</small></div><time>8:51 pm</time></div>
+    <div class="mock-chat"><i class="chat-avatar"><img src="./alamin-avatar.jpg" alt="Alamin profile"></i><div class="chat-copy"><b>Alamin Ahmed <em>✓</em></b><small><strong>✓✓</strong> Hii 🙂</small></div><time>3:53 pm</time></div>
   </div>
   <div class="mock-compose">＋</div>
   <div class="mock-tabs"><span class="active">◆<small>Home</small></span><span>◉<small>Discover</small></span><span>☎<small>Calls</small></span><span>⚙<small>Settings</small></span></div>
