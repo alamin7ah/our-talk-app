@@ -197,7 +197,7 @@
 <footer class="wrap footer"><div class="footrow"><div class="footlinks"><a href="./">Open Web App</a><a href="/download">Download APK</a></div></div><div class="copyright">© 2026 Duo Talk. All rights reserved.</div></footer>
 <script>
 (function(){
- const items=document.querySelectorAll('.section h2,.section .sub,.feature,.download,.faq details');
+ const items=document.querySelectorAll('.section h2,.section .sub,.section-kicker,.showcase-card,.steps article,.values-wrap>div,.value-list>div,.feature,.download,.faq details');
  items.forEach((el,i)=>{el.classList.add('reveal');if(i%2===0)el.classList.add('from-left')});
  if(!('IntersectionObserver' in window)){items.forEach(el=>el.classList.add('in-view'));return}
  const observer=new IntersectionObserver(entries=>{entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.add('in-view');observer.unobserve(entry.target)}})},{threshold:.14,rootMargin:'0px 0px -35px 0px'});
