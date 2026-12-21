@@ -1,4 +1,7 @@
 name: Build Duo Talk APK v1.6.3
+
+permissions:
+  contents: write
 # Release metadata verified for v1.6.1
 
 on:
@@ -139,3 +142,13 @@ jobs:
         with:
           name: DuoTalk-Debug-APK-v1.6.3
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.6.3
+          name: Duo Talk v1.6.3
+          generate_release_notes: true
+          files: android/app/build/outputs/apk/debug/app-debug.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
