@@ -137,6 +137,59 @@
 .values-section{background:#10243e;color:#fff;padding:86px 0}.values-wrap{display:grid;grid-template-columns:1fr 1fr;gap:65px;align-items:center}.values-section .section-kicker{text-align:left;color:#65c5ff}.values-section h2{text-align:left;font-size:clamp(30px,4vw,44px);line-height:1.18;margin:0 0 18px}.values-section h2 em{font-style:normal;color:#56baff}.value-copy{color:#c1d0df;line-height:1.8;font-size:15px;max-width:470px;margin-bottom:25px}.value-list>div{display:flex;gap:17px;padding:17px 0;border-bottom:1px solid #ffffff20}.value-list>div>span{font-size:12px;color:#5dc0ff;font-weight:900;padding-top:3px}.value-list h3{font-size:16px;margin:0 0 5px}.value-list p{font-size:13px;color:#b8c8d8;margin:0;line-height:1.6}
 @media(max-width:760px){.showcase{padding:60px 0}.showcase-grid{grid-template-columns:1fr;gap:13px;margin-top:27px}.showcase-card{min-height:0;padding:22px}.showcase-card.wide{grid-row:auto}.steps-section{padding:60px 0}.steps{grid-template-columns:1fr;gap:12px;margin-top:27px}.steps article{padding:22px}.values-section{padding:62px 0}.values-wrap{grid-template-columns:1fr;gap:28px}.values-section h2{font-size:32px}.value-list>div{padding:14px 0}}
 
+
+/* Straight, code-built Duo Talk screen previews */
+.code-slider{width:min(100%,360px);padding:8px;background:linear-gradient(145deg,#fff,#f4faff)}
+.code-slider .slider-track{height:680px;background:transparent;overflow:hidden}
+.code-slider .slider-slide{align-items:center;transform:translateX(22px);background:transparent}
+.code-slider .slider-slide.is-active{transform:translateX(0)}
+.code-slider .slider-phone{width:300px;height:650px;max-width:100%;transform:none!important;rotate:0deg;border:7px solid #fff;border-radius:38px;box-shadow:0 20px 48px #15395726,0 0 0 1px #c9ddec;background:#f0f8ff}
+.code-slider .mock-header{flex:none}
+.code-slider .mock-content{min-height:0;overflow:hidden}
+.code-slider .mock-tabs{flex:none}
+.discover-search{background:#fff;border:1px solid #d9e7f2;border-radius:12px;padding:10px;color:#8b9aaa;font-size:11px;margin:8px 0 12px}
+.discover-card{background:#fff;border:1px solid #d9e7f2;border-radius:14px;overflow:hidden;margin-bottom:10px}
+.discover-cover{height:62px;background:linear-gradient(120deg,#0d8de0,#9adcfb 55%,#d9f4ff)}
+.discover-cover.cover-two{background:linear-gradient(120deg,#162d49,#487a9e,#c4e3f4)}
+.discover-cover.cover-three{background:linear-gradient(120deg,#4cbf9a,#b2edcf,#e6fff2)}
+.discover-person{display:flex;align-items:center;gap:7px;padding:8px}
+.discover-person .chat-avatar{width:32px;height:32px}
+.discover-person>div{display:flex;flex-direction:column;flex:1;gap:2px}
+.discover-person b{font-size:10px}.discover-person small{font-size:8px;color:#8392a1}
+.discover-person button{border:0;border-radius:9px;background:#0b8fe8;color:#fff;font-size:9px;font-weight:800;padding:7px 10px}
+.chat-page-head{gap:8px;justify-content:flex-start}
+.chat-page-head>span{font-size:20px;color:#147fca}
+.chat-page-head .chat-copy{flex:1}
+.chat-conversation{position:relative;flex:1;min-height:0;padding:14px 10px;background:linear-gradient(#eaf5fc,#f5faff);display:flex;flex-direction:column;gap:12px}
+.chat-date{text-align:center;font-size:8px;color:#7c8ea0;font-weight:800;letter-spacing:1px}
+.msg{max-width:82%;padding:10px 11px;border-radius:13px;font-size:10px;line-height:1.4;box-shadow:0 2px 5px #193a5510}
+.msg small{display:block;text-align:right;font-size:7px;color:#7b8a99;margin-top:5px}
+.msg.received{align-self:flex-start;background:#fff;border-bottom-left-radius:4px;color:#233b53}
+.msg.sent{align-self:flex-end;background:#d9efff;border-bottom-right-radius:4px;color:#173a58}
+.chat-input{margin-top:auto;background:#fff;border:1px solid #d5e4ef;border-radius:22px;padding:11px 10px;color:#91a0ad;font-size:9px}
+.chat-input b{color:#0b8fe8}
+.call-row{display:flex;align-items:center;gap:8px;padding:12px 4px;border-bottom:1px solid #dce9f3}
+.call-row .chat-avatar{width:39px;height:39px}
+.call-row .chat-copy b{font-size:11px}.call-row .chat-copy small{font-size:9px}
+.call-row time{font-size:8px;color:#8292a1}
+.call-icon{color:#0b8fe8;font-size:15px}
+.call-green{color:#159b60!important}.call-red{color:#e05252!important}
+.call-banner{margin-top:28px;padding:18px 14px;border-radius:17px;background:linear-gradient(135deg,#0b8fe8,#55b9ed);color:#fff;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.call-banner>span{font-size:27px}.call-banner b{font-size:12px}.call-banner small{font-size:9px;opacity:.9}
+.settings-profile{display:flex;align-items:center;gap:10px;padding:14px 10px;background:#fff;border:1px solid #dce9f3;border-radius:15px;margin:7px 0 17px}
+.settings-avatar{width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,#18334e,#9bb9d1);display:block}
+.settings-profile>div{display:flex;flex-direction:column;gap:3px;flex:1}
+.settings-profile b{font-size:11px}.settings-profile small{font-size:8px;color:#7d8fa1}
+.settings-profile>span{font-size:22px;color:#8b9aaa}
+.settings-label{margin-bottom:7px}
+.setting-row{display:flex;align-items:center;gap:10px;padding:11px 8px;border-bottom:1px solid #dce8f1}
+.setting-row>span{width:28px;height:28px;border-radius:9px;background:#e5f3fc;color:#087fc9;display:grid;place-items:center;font-size:14px}
+.setting-row>div{display:flex;flex-direction:column;gap:3px;flex:1}
+.setting-row b{font-size:10px}.setting-row small{font-size:8px;color:#8292a1}
+.setting-row strong{font-size:17px;color:#9aabba}
+@media(max-width:760px){.code-slider{width:min(100%,320px)}.code-slider .slider-track{height:650px}.code-slider .slider-phone{width:286px;height:620px}.code-slider .mock-content{padding-left:9px;padding-right:9px}}
+@media(prefers-reduced-motion:reduce){.code-slider .slider-slide{transition:none}}
+
 </style>
 </head>
 <body>
@@ -187,24 +240,24 @@
 <section class="section showcase" id="experience"><div class="wrap">
   <div class="section-kicker">MADE FOR EVERYDAY MOMENTS</div>
   <h2>More than just messages</h2>
-  <div class="duotalk-slider" aria-label="Duo Talk app screenshots" data-slider>
+  <div class="duotalk-slider code-slider" aria-label="Duo Talk app interface previews" data-slider>
     <div class="slider-track">
-      <figure class="slider-slide is-active"><img src="https://i.postimg.cc/C5PRvb66/Screenshot-20261221-155955.jpg" alt="Duo Talk messages and chat list screen" loading="lazy" decoding="async"></figure>
-      <figure class="slider-slide"><img src="https://i.postimg.cc/fb8f9qxF/Picsart-26-12-21-17-53-09-463.jpg" alt="Duo Talk app screenshot 2" loading="lazy" decoding="async"></figure>
-      <figure class="slider-slide"><img src="https://i.postimg.cc/Y0YFbdW2/Screenshot-20261221-173358.jpg" alt="Duo Talk app screenshot 3" loading="lazy" decoding="async"></figure>
-      <figure class="slider-slide"><img src="https://i.postimg.cc/WzgZX5JB/Screenshot-20261221-173835.jpg" alt="Duo Talk app screenshot 4" loading="lazy" decoding="async"></figure>
-      <figure class="slider-slide"><img src="https://i.postimg.cc/KjBTJ0Mb/Screenshot-20261221-173909.jpg" alt="Duo Talk app screenshot 5" loading="lazy" decoding="async"></figure>
+      <figure class="slider-slide"><div class="mock-phone slider-phone"><div class="mock-status"><span>9:41</span><span>●●●  Wi-Fi  ▰</span></div><div class="mock-header"><div class="mock-brand"><img src="./logo.png" alt="">Duo <b>Talk</b></div><span class="mock-search">⌕</span><span class="mock-settings">⚙</span></div><div class="mock-content"><div class="mock-title-row"><h2>Messages</h2></div><div class="mock-label">YOUR STORIES</div><div class="mock-stories"><div class="story"><i class="story-add">＋</i><small>My Status</small></div><div class="story"><i class="story-avatar s1"></i><small>Priya</small></div><div class="story"><i class="story-avatar s2"></i><small>Friends</small></div><div class="story"><i class="story-avatar s1"></i><small>Family</small></div></div><div class="mock-label chat-label">CHATS</div><div class="mock-chat"><i class="chat-avatar ca2"></i><div class="chat-copy"><b>Priya <em>✓</em></b><small><strong>✓✓</strong> Love you ❤️</small></div><time>Now</time></div><div class="mock-chat"><i class="chat-avatar"></i><div class="chat-copy"><b>Saira Islam</b><small>Hey! What's up?</small></div><time>8:51</time></div><div class="mock-chat"><i class="chat-avatar ca2"></i><div class="chat-copy"><b>Alamin Ahmed <em>✓</em></b><small><strong>✓✓</strong> Hii 🙂</small></div><time>3:53</time></div><div class="mock-compose">＋</div></div><div class="mock-tabs"><span class="active">◆<small>Home</small></span><span>◉<small>Discover</small></span><span>☎<small>Calls</small></span><span>⚙<small>Settings</small></span></div><div class="mock-homebar"></div></div></figure>
+      <figure class="slider-slide"><div class="mock-phone slider-phone"><div class="mock-status"><span>9:41</span><span>●●●  Wi-Fi  ▰</span></div><div class="mock-header"><div class="mock-brand"><img src="./logo.png" alt="">Duo <b>Talk</b></div><span class="mock-search">⌕</span><span class="mock-settings">⚙</span></div><div class="mock-content"><div class="mock-title-row"><h2>Discover</h2></div><div class="mock-label">FIND YOUR PEOPLE</div><div class="discover-search">⌕ &nbsp; Search people...</div><div class="discover-card"><div class="discover-cover"></div><div class="discover-person"><i class="chat-avatar ca2"></i><div><b>Priya Moni</b><small>@priya_moni62</small></div><button>Follow</button></div></div><div class="discover-card"><div class="discover-cover cover-two"></div><div class="discover-person"><i class="chat-avatar"></i><div><b>Saira Islam</b><small>@saira_islam</small></div><button>Follow</button></div></div><div class="discover-card"><div class="discover-cover cover-three"></div><div class="discover-person"><i class="chat-avatar ca2"></i><div><b>Friends</b><small>People you may know</small></div><button>View</button></div></div></div><div class="mock-tabs"><span class="active">◆<small>Home</small></span><span>◉<small>Discover</small></span><span>☎<small>Calls</small></span><span>⚙<small>Settings</small></span></div><div class="mock-homebar"></div></div></figure>
+      <figure class="slider-slide"><div class="mock-phone slider-phone"><div class="mock-status"><span>9:41</span><span>●●●  Wi-Fi  ▰</span></div><div class="mock-header chat-page-head"><span>‹</span><i class="chat-avatar ca2"></i><div class="chat-copy"><b>Priya Moni ✓</b><small>Online</small></div><span>☎</span><span>▣</span></div><div class="chat-conversation"><div class="chat-date">TODAY</div><div class="msg received">Hey! How are you?<small>8:42 PM</small></div><div class="msg sent">I'm good. What about you? 😊<small>8:43 PM ✓✓</small></div><div class="msg received">I’m doing great ❤️<small>8:44 PM</small></div><div class="msg received">Miss you!</div><div class="msg sent">Miss you too ❤️<small>8:46 PM ✓✓</small></div><div class="chat-input">＋ &nbsp; Message... <b>☺</b>　➤</div></div><div class="mock-homebar"></div></div></figure>
+      <figure class="slider-slide"><div class="mock-phone slider-phone"><div class="mock-status"><span>9:41</span><span>●●●  Wi-Fi  ▰</span></div><div class="mock-header"><div class="mock-brand"><img src="./logo.png" alt="">Duo <b>Talk</b></div><span class="mock-search">⌕</span><span class="mock-settings">⚙</span></div><div class="mock-content"><div class="mock-title-row"><h2>Calls</h2></div><div class="mock-label">RECENT CALLS</div><div class="call-row"><i class="chat-avatar ca2"></i><div class="chat-copy"><b>Priya Moni</b><small class="call-green">↗ Incoming audio call</small></div><time>Today</time><span class="call-icon">☎</span></div><div class="call-row"><i class="chat-avatar"></i><div class="chat-copy"><b>Saira Islam</b><small>↗ Video call</small></div><time>Yesterday</time><span class="call-icon">▣</span></div><div class="call-row"><i class="chat-avatar ca2"></i><div class="chat-copy"><b>Alamin Ahmed</b><small class="call-red">↙ Missed call</small></div><time>Mon</time><span class="call-icon">☎</span></div><div class="call-banner"><span>☎</span><b>Stay close, wherever you are.</b><small>Make a voice or video call with one tap.</small></div></div><div class="mock-tabs"><span class="active">◆<small>Home</small></span><span>◉<small>Discover</small></span><span>☎<small>Calls</small></span><span>⚙<small>Settings</small></span></div><div class="mock-homebar"></div></div></figure>
+      <figure class="slider-slide"><div class="mock-phone slider-phone"><div class="mock-status"><span>9:41</span><span>●●●  Wi-Fi  ▰</span></div><div class="mock-header"><div class="mock-brand"><img src="./logo.png" alt="">Duo <b>Talk</b></div><span class="mock-search">⌕</span><span class="mock-settings">⚙</span></div><div class="mock-content"><div class="mock-title-row"><h2>Settings</h2></div><div class="settings-profile"><i class="settings-avatar"></i><div><b>Alamin Ahmed ✓</b><small>@alamin_7ah</small><small>View your profile</small></div><span>›</span></div><div class="mock-label settings-label">ACCOUNT</div><div class="setting-row"><span>◉</span><div><b>My Profile</b><small>Name, username and bio</small></div><strong>›</strong></div><div class="setting-row"><span>🔒</span><div><b>Privacy</b><small>Control your privacy</small></div><strong>›</strong></div><div class="setting-row"><span>🔔</span><div><b>Notifications</b><small>Messages and calls</small></div><strong>›</strong></div><div class="setting-row"><span>◐</span><div><b>Appearance</b><small>Theme and display</small></div><strong>›</strong></div><div class="setting-row"><span>ⓘ</span><div><b>About Duo Talk</b><small>App information</small></div><strong>›</strong></div></div><div class="mock-tabs"><span class="active">◆<small>Home</small></span><span>◉<small>Discover</small></span><span>☎<small>Calls</small></span><span>⚙<small>Settings</small></span></div><div class="mock-homebar"></div></div></figure>
     </div>
-    <div class="slider-controls" aria-label="Screenshot navigation">
-      <button class="slider-arrow slider-prev" type="button" aria-label="Previous screenshot">‹</button>
+    <div class="slider-controls" aria-label="Preview navigation">
+      <button class="slider-arrow slider-prev" type="button" aria-label="Previous screen">‹</button>
       <div class="slider-dots">
-        <button class="is-active" type="button" aria-label="Show screenshot 1"></button>
-        <button type="button" aria-label="Show screenshot 2"></button>
-        <button type="button" aria-label="Show screenshot 3"></button>
-        <button type="button" aria-label="Show screenshot 4"></button>
-        <button type="button" aria-label="Show screenshot 5"></button>
+        <button class="is-active" type="button" aria-label="Show screen 1"></button>
+        <button class="" type="button" aria-label="Show screen 2"></button>
+        <button class="" type="button" aria-label="Show screen 3"></button>
+        <button class="" type="button" aria-label="Show screen 4"></button>
+        <button class="" type="button" aria-label="Show screen 5"></button>
       </div>
-      <button class="slider-arrow slider-next" type="button" aria-label="Next screenshot">›</button>
+      <button class="slider-arrow slider-next" type="button" aria-label="Next screen">›</button>
     </div>
   </div>
   <p class="sub">A familiar space for quick chats, meaningful calls and the little moments worth sharing.</p>
