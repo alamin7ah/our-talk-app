@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://alamin7ah.github.io/our-talk-app/sitemap.xml
