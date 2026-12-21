@@ -23,9 +23,9 @@ export async function onRequest({ request }) {
     const asset = (release.assets || []).find(item =>
       item.state === "uploaded" && item.name && item.name.toLowerCase().endsWith(".apk")
     );
-    if (!asset || !asset.url) return notFound();
+    if (!asset || !asset.browser_download_url) return notFound();
 
-    const fileResponse = await fetch(asset.url, {
+    const fileResponse = await fetch(asset.browser_download_url, {
       headers: { Accept: "application/octet-stream", "User-Agent": "DuoTalk-Download-Service" },
       redirect: "follow"
     });
