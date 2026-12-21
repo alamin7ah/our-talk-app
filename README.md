@@ -9,7 +9,7 @@
 
 ## Official links
 
-- Website: https://alamin7ah.github.io/our-talk-app/
+- Website: https://alamin7ah.github.io/our-talk-app/\n- Official app download page: https://alamin7ah.github.io/our-talk-app/download.html
 - Latest Android release: https://github.com/alamin7ah/our-talk-app/releases/latest
 - Source repository: https://github.com/alamin7ah/our-talk-app
 
