@@ -1351,9 +1351,11 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf("All") }
     var people by remember { mutableStateOf<List<NativeThread>>(emptyList()) }
     var following by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var blocked by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var profileMeta by remember { mutableStateOf<Map<String, Pair<String, String>>>(emptyMap()) }
+    var myLocation by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var message by remember { mutableStateOf("") }
     var selectedProfile by remember { mutableStateOf<NativeThread?>(null) }
@@ -1362,7 +1364,8 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
         runCatching {
             val me = db.collection("users").document(myId).get().await()
             following = (me.get("following") as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet()
-            blocked = (me.get("blockedUsers") as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet()
+            val blocked = (me.get("blockedUsers") as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet()
+            myLocation = me.getString("location").orEmpty()
             val all = db.collection("users").get().await()
             val followingByUser = all.documents.associate { doc ->
                 val id = doc.getString("userId") ?: doc.id
@@ -1372,6 +1375,7 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
             followingByUser.values.forEach { ids -> ids.forEach { id -> realCounts[id] = (realCounts[id] ?: 0) + 1 } }
             val adminDocs = runCatching { db.collection("adminUserControls").get().await().documents }.getOrElse { emptyList() }
             val adminById = adminDocs.associateBy { it.id }
+            val metadata = mutableMapOf<String, Pair<String, String>>()
             people = all.documents.mapNotNull { doc ->
                 val id = doc.getString("userId") ?: doc.id
                 if (id == myId || id in blocked || (doc.get("blockedUsers") as? List<*>)?.contains(myId) == true) null
@@ -1381,6 +1385,9 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
                     val premiumActive = controls?.getBoolean("premium") == true && (expiry == 0L || expiry > System.currentTimeMillis())
                     val offset = if (premiumActive) ((controls?.get("customFollowerOffset") as? Number)?.toLong() ?: 0L).coerceAtLeast(0L) else 0L
                     val followers = ((realCounts[id] ?: 0).toLong() + offset).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                    val location = doc.getString("location").orEmpty()
+                    val age = doc.getLong("age")?.toString() ?: doc.getString("age").orEmpty()
+                    metadata[id] = age to location
                     NativeThread(
                         id, doc.getString("name") ?: id, doc.getString("bio") ?: "Duo Talk member",
                         doc.getLong("createdAt") ?: 0L, photoUrl = doc.getString("photoURL") ?: "",
@@ -1392,51 +1399,132 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
                         verified = adminById[id]?.getBoolean("verified") ?: (id == "alamin_7ah" || id == "priya_moni62")
                     )
                 }
-            }.sortedBy { it.name.lowercase() }
+            }.sortedByDescending { it.online }
+            profileMeta = metadata
         }.onFailure { message = it.localizedMessage ?: "Could not load people" }
         loading = false
     }
 
-    Column(Modifier.fillMaxSize().padding(18.dp)) {
-        Text("Discover people", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search name or username") }, singleLine = true)
-        Spacer(Modifier.height(12.dp))
-        if (loading) CircularProgressIndicator()
-        else if (people.isEmpty()) Text(message.ifBlank { "No people found." }, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        else LazyColumn {
-            items(people.filter { it.name.contains(query, true) || it.id.contains(query, true) }, key = { it.id }) { person ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                    NativeAvatar(person.name, person.photoUrl, 44.dp, modifier = Modifier.clickable { selectedProfile = person }, online = person.online)
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(person.name, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { selectedProfile = person })
-                            if (person.verified) Text(" ✓", color = Color(0xFF20A4F3), fontWeight = FontWeight.Bold)
-                        }
-                        Text("@" + person.id, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                        if (person.preview.isNotBlank()) Text(person.preview, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, maxLines = 1)
-                        if (person.followersCountVisible) Text(person.followersCount.toString() + " followers", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
-                        if (person.followingCountVisible) Text(person.followingCount.toString() + " following", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+    val filteredPeople = people.filter { person ->
+        val meta = profileMeta[person.id] ?: ("" to "")
+        val matchesQuery = person.name.contains(query, true) || person.id.contains(query, true)
+        val matchesFilter = when (filter) {
+            "Online Now" -> person.online
+            "New" -> person.time > 0L && System.currentTimeMillis() - person.time < 7L * 24 * 60 * 60 * 1000
+            "Nearby" -> myLocation.isNotBlank() && meta.second.isNotBlank() && meta.second.equals(myLocation, true)
+            else -> true
+        }
+        matchesQuery && matchesFilter
+    }
+
+    Column(
+        Modifier.fillMaxSize()
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFF1F9FF), Color(0xFFE8F5FF), Color(0xFFF0F8FF))))
+            .padding(horizontal = 18.dp)
+    ) {
+        Text("Discover", modifier = Modifier.padding(top = 22.dp), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = DuoTheme.Navy)
+        Text("Meet people and start a conversation", modifier = Modifier.padding(top = 2.dp), fontSize = 16.sp, color = DuoTheme.Secondary)
+        OutlinedTextField(
+            value = query, onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+            placeholder = { Text("Search people...", color = Color(0xFF7B8490), fontSize = 16.sp) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF39A77E), modifier = Modifier.size(25.dp)) },
+            singleLine = true, shape = RoundedCornerShape(19.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = Color.White, unfocusedContainerColor = Color.White,
+                focusedBorderColor = Color(0xFFB8C8D5), unfocusedBorderColor = Color(0xFFB8C8D5),
+                focusedTextColor = DuoTheme.Navy, unfocusedTextColor = DuoTheme.Navy
+            )
+        )
+        Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 25.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            listOf("All", "Online Now", "New", "Nearby").forEach { item ->
+                val active = filter == item
+                Surface(
+                    modifier = Modifier.height(43.dp).clickable { filter = item },
+                    shape = RoundedCornerShape(25.dp),
+                    color = if (active) Color(0xFF20C96B) else Color.White,
+                    border = if (active) null else androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB9C8D5))
+                ) {
+                    Box(Modifier.padding(horizontal = if (item == "Online Now") 17.dp else 19.dp), contentAlignment = Alignment.Center) {
+                        Text(item, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (active) Color.White else DuoTheme.Navy, maxLines = 1)
                     }
-                    TextButton(onClick = {
-                        val wasFollowing = person.id in following
-                        scope.launch {
-                            runCatching {
-                                val value = if (wasFollowing) FieldValue.arrayRemove(person.id) else FieldValue.arrayUnion(person.id)
-                                db.collection("users").document(myId).update("following", value).await()
-                                following = if (wasFollowing) following - person.id else following + person.id
-                                people = people.map { item ->
-                                    if (item.id == person.id) item.copy(
-                                        followersCount = (item.followersCount + (if (wasFollowing) -1 else 1)).coerceAtLeast(0)
-                                    ) else item
-                                }
-                            }.onFailure { message = it.localizedMessage ?: "Follow update failed" }
-                        }
-                    }) { Text(if (person.id in following) "Following" else "Follow") }
-                    TextButton(onClick = { onOpen(person) }) { Text("Chat") }
                 }
-                HorizontalDivider()
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(bottom = 17.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(when (filter) { "Online Now" -> "Online Now - Talk Now"; "New" -> "New People"; "Nearby" -> "People Nearby"; else -> "Online Now - Talk Now" }, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = DuoTheme.Navy)
+            Spacer(Modifier.weight(1f))
+            Text("${filteredPeople.size} people", fontSize = 12.sp, color = DuoTheme.Secondary)
+        }
+        if (loading) {
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = DuoTheme.Primary) }
+        } else if (filteredPeople.isEmpty()) {
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopCenter) {
+                Text(message.ifBlank { "No people found." }, color = DuoTheme.Secondary, modifier = Modifier.padding(top = 24.dp))
+            }
+        } else {
+            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(13.dp),
+                verticalArrangement = Arrangement.spacedBy(13.dp),
+                contentPadding = PaddingValues(bottom = 18.dp)
+            ) {
+                items(filteredPeople.size, key = { filteredPeople[it].id }) { index ->
+                    val person = filteredPeople[index]
+                    val meta = profileMeta[person.id] ?: ("" to "")
+                    val isNew = person.time > 0L && System.currentTimeMillis() - person.time < 7L * 24 * 60 * 60 * 1000
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().height(282.dp).clickable { selectedProfile = person },
+                        shape = RoundedCornerShape(24.dp), color = Color.White,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB9C8D5)), shadowElevation = 1.dp
+                    ) {
+                        Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 13.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.fillMaxWidth().height(91.dp), contentAlignment = Alignment.Center) {
+                                NativeAvatar(person.name, person.photoUrl, 88.dp, online = person.online)
+                                if (isNew) Surface(
+                                    Modifier.align(Alignment.TopStart).padding(start = 27.dp),
+                                    shape = RoundedCornerShape(9.dp), color = Color(0xFFE33F46)
+                                ) { Text("NEW", Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                Text(person.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = DuoTheme.Navy, maxLines = 1)
+                                if (person.verified) {
+                                    Spacer(Modifier.width(4.dp))
+                                    Surface(shape = CircleShape, color = DuoTheme.Verified, modifier = Modifier.size(16.dp)) {
+                                        Box(contentAlignment = Alignment.Center) { Text("✓", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                                    }
+                                }
+                            }
+                            Text(listOf(meta.first, meta.second).filter { it.isNotBlank() }.joinToString(", ").ifBlank { "Duo Talk member" }, modifier = Modifier.padding(top = 3.dp), fontSize = 12.sp, color = DuoTheme.Secondary, maxLines = 1)
+                            Text(person.preview.ifBlank { "Hello! I'm using Duo Talk ..." }, modifier = Modifier.padding(top = 8.dp), fontSize = 12.sp, color = DuoTheme.Secondary, maxLines = 1)
+                            Spacer(Modifier.weight(1f))
+                            Text(if (person.followersCountVisible) "${person.followersCount} followers" else "Followers private", fontSize = 14.sp, color = DuoTheme.Navy)
+                            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                val isFollowing = person.id in following
+                                Surface(
+                                    modifier = Modifier.weight(1f).height(40.dp).clickable {
+                                        scope.launch {
+                                            runCatching {
+                                                val value = if (isFollowing) FieldValue.arrayRemove(person.id) else FieldValue.arrayUnion(person.id)
+                                                db.collection("users").document(myId).update("following", value).await()
+                                                following = if (isFollowing) following - person.id else following + person.id
+                                                people = people.map { item -> if (item.id == person.id) item.copy(followersCount = (item.followersCount + if (isFollowing) -1 else 1).coerceAtLeast(0)) else item }
+                                            }.onFailure { message = it.localizedMessage ?: "Follow update failed" }
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(13.dp), color = if (isFollowing) Color(0xFFF0F2F2) else Color(0xFFE7F7EF)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) { Text(if (isFollowing) "Following" else "Follow", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (isFollowing) Color(0xFF68746E) else Color(0xFF188A50), maxLines = 1) }
+                                }
+                                Surface(modifier = Modifier.weight(1f).height(40.dp).clickable { onOpen(person) }, shape = RoundedCornerShape(13.dp), color = Color(0xFF20C96B)) {
+                                    Box(contentAlignment = Alignment.Center) { Text("Chat", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
         if (message.isNotBlank() && people.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
@@ -1449,7 +1537,7 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     NativeAvatar(person.name, person.photoUrl, 76.dp, online = person.online)
-                    Text("@" + person.id, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("@"+person.id, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (person.preview.isNotBlank()) Text(person.preview, Modifier.padding(top = 8.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1473,7 +1561,6 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
         )
     }
 }
-
 
 @Composable
 private fun NativeCalls(myId: String, onOpen: (NativeThread) -> Unit, onCall: (NativeThread, Boolean) -> Unit) {
