@@ -381,7 +381,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
     Scaffold(
         containerColor = DuoTheme.BackgroundTop,
         topBar = {
-            Surface(color = Color.White, shadowElevation = 2.dp) {
+            Surface(color = Color.White, shadowElevation = 1.dp) {
                 Row(
                     Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 18.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -396,25 +396,26 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
                     Text("Talk", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = DuoTheme.Primary)
                     Spacer(Modifier.weight(1f))
                     Surface(
-                        modifier = Modifier.size(42.dp).clickable { tab = 3 },
+                        modifier = Modifier.size(46.dp).clickable { tab = 3 },
                         shape = CircleShape,
-                        color = DuoTheme.BackgroundTop
+                        color = Color(0xFFF1F7FF),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, DuoTheme.Border)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Settings, contentDescription = "Settings", tint = DuoTheme.Navy, modifier = Modifier.size(23.dp))
+                            Icon(Icons.Default.Settings, contentDescription = "Settings", tint = DuoTheme.Navy, modifier = Modifier.size(25.dp))
                         }
                     }
                 }
             }
         },
         bottomBar = {
-            Surface(color = DuoTheme.Card, shadowElevation = 10.dp) {
+            Surface(color = Color.White, shadowElevation = 12.dp) {
                 Row(
-                    Modifier.fillMaxWidth().height(66.dp).navigationBarsPadding(),
+                    Modifier.fillMaxWidth().height(72.dp).navigationBarsPadding(),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val navIcons = listOf(Icons.Default.Chat, Icons.Default.Explore, Icons.Default.Call, Icons.Default.Settings)
+                    val navIcons = listOf(Icons.Default.Home, Icons.Default.Explore, Icons.Default.Call, Icons.Default.Settings)
                     labels.forEachIndexed { index, label ->
                         val enabled = when (index) { 0 -> featureFlags["chat"] != false; 1 -> featureFlags["discover"] != false; 2 -> featureFlags["calls"] != false; else -> true }
                         Column(
@@ -422,11 +423,11 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            Icon(navIcons[index], contentDescription = label, tint = if (tab == index) DuoTheme.Primary else DuoTheme.Secondary, modifier = Modifier.size(22.dp))
-                            Spacer(Modifier.height(3.dp))
-                            Text(label, fontSize = 11.sp, fontWeight = if (tab == index) FontWeight.Bold else FontWeight.Medium, color = if (tab == index) DuoTheme.Primary else DuoTheme.Secondary)
-                            Spacer(Modifier.height(3.dp))
-                            Box(Modifier.width(24.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(if (tab == index) DuoTheme.Primary else Color.Transparent))
+                            Icon(navIcons[index], contentDescription = label, tint = if (tab == index) DuoTheme.Primary else DuoTheme.Secondary, modifier = Modifier.size(24.dp))
+                            Spacer(Modifier.height(4.dp))
+                            Text(label, fontSize = 11.sp, fontWeight = if (tab == index) FontWeight.SemiBold else FontWeight.Medium, color = if (tab == index) DuoTheme.Primary else DuoTheme.Secondary)
+                            Spacer(Modifier.height(4.dp))
+                            Box(Modifier.width(54.dp).height(3.dp).clip(RoundedCornerShape(3.dp)).background(if (tab == index) DuoTheme.Primary else Color.Transparent))
                         }
                     }
                 }
@@ -438,24 +439,34 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
                 Box(
                     Modifier.fillMaxSize().background(
                         androidx.compose.ui.graphics.Brush.verticalGradient(
-                            listOf(DuoTheme.BackgroundTop, DuoTheme.BackgroundBottom)
+                            listOf(Color(0xFFF1F8FF), Color(0xFFE8F4FF), Color(0xFFF4FAFF))
                         )
                     ).padding(pad)
                 ) {
-                    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
-                        Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Messages", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = DuoTheme.Navy)
+                    Column(Modifier.fillMaxSize().padding(horizontal = 11.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 11.dp, bottom = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Messages", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = DuoTheme.Navy)
                             Spacer(Modifier.weight(1f))
                             Surface(
-                                modifier = Modifier.size(46.dp).clickable { search = if (search.isBlank()) " " else "" },
-                                shape = CircleShape, color = DuoTheme.Card,
-                                border = androidx.compose.foundation.BorderStroke(1.dp, DuoTheme.Border)
-                            ) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Search, "Search people", tint = DuoTheme.Primary, modifier = Modifier.size(24.dp)) } }
+                                modifier = Modifier.size(48.dp).clickable { search = if (search.isBlank()) " " else "" },
+                                shape = CircleShape,
+                                color = Color(0xFFF7FBFF),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, DuoTheme.Border),
+                                shadowElevation = 1.dp
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Search, contentDescription = "Search chats", tint = DuoTheme.Primary, modifier = Modifier.size(27.dp))
+                                }
+                            }
                         }
                         if (search.isNotBlank()) {
                             OutlinedTextField(
-                                search.trim(), { search = it },
-                                Modifier.fillMaxWidth(),
+                                value = search.trim(),
+                                onValueChange = { search = it },
+                                modifier = Modifier.fillMaxWidth().padding(top = 5.dp),
                                 placeholder = { Text("Search chats", color = DuoTheme.Secondary) },
                                 singleLine = true,
                                 colors = OutlinedTextFieldDefaults.colors(
@@ -468,22 +479,24 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
                         }
                         Text(
                             "STORY BOX",
-                            modifier = Modifier.padding(top = 9.dp, bottom = 7.dp),
-                            fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.1.sp, color = DuoTheme.Section
+                            modifier = Modifier.padding(top = 8.dp, bottom = 7.dp),
+                            fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.0.sp, color = DuoTheme.Section
                         )
                         Surface(
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
-                            shape = RoundedCornerShape(DuoTheme.CardRadius),
-                            color = DuoTheme.Card,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, DuoTheme.Border),
-                            shadowElevation = 3.dp
-                        ) { NativeStories(userId) }
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 11.dp),
+                            shape = RoundedCornerShape(25.dp),
+                            color = Color.White,
+                            border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFFB9CCDF)),
+                            shadowElevation = 1.dp
+                        ) {
+                            NativeStories(userId)
+                        }
                         Text(
                             "CHAT LIST",
                             modifier = Modifier.padding(top = 1.dp, bottom = 8.dp),
-                            fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.1.sp, color = DuoTheme.Section
+                            fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.0.sp, color = DuoTheme.Section
                         )
                         if (loading) {
                             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -492,50 +505,78 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
                         } else if (threads.isEmpty()) {
                             Surface(
                                 Modifier.fillMaxWidth().weight(1f),
-                                shape = RoundedCornerShape(DuoTheme.CardRadius),
-                                color = DuoTheme.Card,
-                                border = androidx.compose.foundation.BorderStroke(1.dp, DuoTheme.Border),
-                                shadowElevation = 3.dp
-                            ) { Box(Modifier.fillMaxWidth().padding(22.dp), contentAlignment = Alignment.Center) {
-                                Text("No chats yet", color = DuoTheme.Secondary, fontSize = 14.sp)
-                            } }
+                                shape = RoundedCornerShape(23.dp),
+                                color = Color.White,
+                                border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFFB9CCDF))
+                            ) {
+                                Box(Modifier.fillMaxWidth().padding(22.dp), contentAlignment = Alignment.Center) {
+                                    Text("No chats yet", color = DuoTheme.Secondary, fontSize = 14.sp)
+                                }
+                            }
                         } else androidx.compose.material3.pulltorefresh.PullToRefreshBox(
                             isRefreshing = refreshing,
                             onRefresh = { scope.launch { refreshing = true; runCatching { refresh() }; refreshing = false } },
                             modifier = Modifier.weight(1f).fillMaxWidth()
                         ) {
-                            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 82.dp)) {
-                                items(threads.filter { it.name.contains(search.trim(), true) || it.id.contains(search.trim(), true) }, key = { it.id }) { thread ->
+                            LazyColumn(
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                contentPadding = PaddingValues(bottom = 88.dp)
+                            ) {
+                                items(
+                                    threads.filter { it.name.contains(search.trim(), true) || it.id.contains(search.trim(), true) },
+                                    key = { it.id }
+                                ) { thread ->
                                     Surface(
-                                        modifier = Modifier.fillMaxWidth().combinedClickable(onClick = { active = thread }, onLongClick = { selectedThreadForMenu = thread }),
-                                        shape = RoundedCornerShape(DuoTheme.CardRadius),
-                                        color = DuoTheme.Card,
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, DuoTheme.Border),
-                                        shadowElevation = 3.dp
+                                        modifier = Modifier.fillMaxWidth().combinedClickable(
+                                            onClick = { active = thread },
+                                            onLongClick = { selectedThreadForMenu = thread }
+                                        ),
+                                        shape = RoundedCornerShape(23.dp),
+                                        color = Color.White,
+                                        border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFFB9CCDF)),
+                                        shadowElevation = 1.dp
                                     ) {
-                                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            NativeAvatar(thread.name, thread.photoUrl, 52.dp, online = thread.online)
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 11.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            NativeAvatar(thread.name, thread.photoUrl, 54.dp, online = thread.online)
                                             Spacer(Modifier.width(12.dp))
                                             Column(Modifier.weight(1f)) {
                                                 val localNickname = if (thread.groupId == null) chatNamePrefs.getString("nickname_${userId}_${thread.id}", "").orEmpty() else ""
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Text(localNickname.ifBlank { thread.name }, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = DuoTheme.Navy, maxLines = 1)
+                                                    Text(
+                                                        localNickname.ifBlank { thread.name },
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        fontSize = 15.sp,
+                                                        color = DuoTheme.Navy,
+                                                        maxLines = 1
+                                                    )
                                                     if (thread.verified) {
                                                         Spacer(Modifier.width(5.dp))
-                                                        Text("✓", color = DuoTheme.Verified, fontWeight = FontWeight.Black)
+                                                        Surface(shape = CircleShape, color = DuoTheme.Verified, modifier = Modifier.size(17.dp)) {
+                                                            Box(contentAlignment = Alignment.Center) {
+                                                                Text("✓", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                            }
+                                                        }
                                                     }
                                                 }
+                                                Spacer(Modifier.height(4.dp))
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Text(thread.preview, color = DuoTheme.Secondary, maxLines = 1, fontSize = 13.sp)
-                                                    if (thread.preview.isNotBlank()) {
+                                                    if (thread.preview.contains("Missed", true)) {
+                                                        Icon(Icons.Default.Call, contentDescription = null, tint = DuoTheme.Secondary, modifier = Modifier.size(13.dp))
                                                         Spacer(Modifier.width(4.dp))
-                                                        Icon(Icons.Default.DoneAll, contentDescription = "Message status", tint = DuoTheme.Primary, modifier = Modifier.size(14.dp))
+                                                    } else {
+                                                        Icon(Icons.Default.Done, contentDescription = null, tint = DuoTheme.Inactive, modifier = Modifier.size(14.dp))
+                                                        Spacer(Modifier.width(3.dp))
                                                     }
+                                                    Text(thread.preview, color = DuoTheme.Secondary, maxLines = 1, fontSize = 12.sp)
                                                 }
                                             }
                                             Text(
                                                 if (thread.online) "online" else "last seen recently",
-                                                color = DuoTheme.Secondary, fontSize = 10.sp
+                                                color = DuoTheme.Secondary,
+                                                fontSize = 10.sp
                                             )
                                         }
                                     }
@@ -544,11 +585,13 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
                         }
                     }
                     Surface(
-                        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 16.dp).size(56.dp).clickable { tab = 1 },
-                        shape = CircleShape, color = DuoTheme.Primary, shadowElevation = 6.dp
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 17.dp).size(58.dp).clickable { tab = 1 },
+                        shape = CircleShape,
+                        color = DuoTheme.Primary,
+                        shadowElevation = 5.dp
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Add, contentDescription = "New message", tint = Color.White, modifier = Modifier.size(29.dp))
+                            Icon(Icons.Default.Add, contentDescription = "New message", tint = Color.White, modifier = Modifier.size(30.dp))
                         }
                     }
                 }
