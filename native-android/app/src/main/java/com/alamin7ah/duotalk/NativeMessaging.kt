@@ -915,183 +915,63 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") }
-            NativeAvatar(peer.name, peer.photoUrl, 38.dp, online = peer.online)
-            Spacer(Modifier.width(8.dp))
-            Column(Modifier.weight(1f)) { Text(chatNickname.ifBlank { peer.name }, fontWeight = FontWeight.Bold); Text(if (peer.groupId != null) "Group conversation" else if (peer.online) "Online" else "@" + peer.id, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            if (peer.groupId == null) {
-                IconButton(onClick = { onCall(false) }) { Icon(Icons.Default.Call, "Audio call") }
-                IconButton(onClick = { onCall(true) }) { Icon(Icons.Default.Videocam, "Video call") }
-            }
-            IconButton(onClick = { showChatSettings = true }) { Icon(Icons.Default.MoreVert, "Chat settings") }
-            if (peer.groupId != null) IconButton(onClick = {
-                scope.launch {
-                    runCatching {
-                        val group = db.collection("groups").document(peer.groupId).get().await()
-                        val ids = (group.get("memberIds") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
-                        val admins = (group.get("adminIds") as? List<*>)?.filterIsInstance<String>() ?: listOfNotNull(group.getString("creatorId"))
-                        groupAdmin = userId in admins
-                        groupMemberRows = ids.map { id ->
-                            val profile = db.collection("users").document(id).get().await()
-                            id to (profile.getString("name") ?: id)
-                        }
-                        showGroupMembers = true
-                    }.onFailure { error = it.localizedMessage ?: "Could not load group members" }
+    Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF07543F), Color(0xFF16865F), Color(0xFF70C99C))))) {
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp), color = Color.White, shadowElevation = 3.dp) {
+            Row(Modifier.fillMaxWidth().height(76.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Surface(Modifier.size(54.dp).clickable { onBack() }, shape = CircleShape, color = Color(0xFFEAF4FF), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB7C9D8))) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.ArrowBack, "Back", tint = Color(0xFF1877F2), modifier = Modifier.size(27.dp)) } }
+                Spacer(Modifier.width(8.dp)); NativeAvatar(peer.name, peer.photoUrl, 48.dp, online = peer.online); Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) { Text(chatNickname.ifBlank { peer.name }, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color(0xFF102542), maxLines = 1); Text(if (peer.groupId != null) "Group conversation" else if (peer.online) "Online" else "last seen recently", fontSize = 14.sp, color = Color(0xFF687586), maxLines = 1) }
+                if (peer.groupId == null) {
+                    Surface(Modifier.size(54.dp).clickable { onCall(false) }, shape = RoundedCornerShape(18.dp), color = Color(0xFFEAF4FF), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB7C9D8))) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Call, "Audio call", tint = Color(0xFF102542), modifier = Modifier.size(25.dp)) } }
+                    Spacer(Modifier.width(8.dp))
+                    Surface(Modifier.size(54.dp).clickable { onCall(true) }, shape = RoundedCornerShape(18.dp), color = Color(0xFFEAF4FF), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB7C9D8))) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Videocam, "Video call", tint = Color(0xFF102542), modifier = Modifier.size(25.dp)) } }
                 }
-            }) { Icon(Icons.Default.Group, "Group members") }
+                Spacer(Modifier.width(6.dp))
+                Box { IconButton(onClick = { showChatSettings = true }) { Icon(Icons.Default.MoreVert, "Chat settings", tint = Color(0xFF102542), modifier = Modifier.size(27.dp)) } }
+                if (peer.groupId != null) IconButton(onClick = { scope.launch { runCatching { val group = db.collection("groups").document(peer.groupId).get().await(); val ids = (group.get("memberIds") as? List<*>)?.filterIsInstance<String>() ?: emptyList(); val admins = (group.get("adminIds") as? List<*>)?.filterIsInstance<String>() ?: listOfNotNull(group.getString("creatorId")); groupAdmin = userId in admins; groupMemberRows = ids.map { id -> val profile = db.collection("users").document(id).get().await(); id to (profile.getString("name") ?: id) }; showGroupMembers = true }.onFailure { error = it.localizedMessage ?: "Could not load group members" } } }) { Icon(Icons.Default.Group, "Group members") }
+            }
         }
-        HorizontalDivider()
-        if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp))
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(12.dp), contentPadding = PaddingValues(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (error.isNotBlank()) Text(error, color = Color.White, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp), fontSize = 12.sp)
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 14.dp), contentPadding = PaddingValues(top = 16.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(messages.sortedBy { it.time }, key = { it.id }) { msg ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (msg.sender == userId) Arrangement.End else Arrangement.Start) {
-                    Column(Modifier.widthIn(max = 290.dp).combinedClickable(onClick = {}, onLongClick = { selectedMessage = msg }).background(if (msg.sender == userId) Color(0xFF1877F2) else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(17.dp)).padding(12.dp)) {
-                        if (msg.replyPreview.isNotBlank()) Text("Reply: " + msg.replyPreview, color = if (msg.sender == userId) Color.White.copy(alpha = .8f) else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
-                        if (msg.kind == "photo" && msg.photoData.isNotBlank()) {
-                            val bitmap = remember(msg.photoData) {
-                                runCatching {
-                                    val payload = msg.photoData.substringAfter(",", msg.photoData)
-                                    val bytes = Base64.decode(payload, Base64.DEFAULT)
-                                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-                                }.getOrNull()
-                            }
-                            if (bitmap != null) Image(bitmap, null, Modifier.widthIn(max = 250.dp).heightIn(max = 320.dp))
-                        }
-                        if (msg.kind == "voice" && msg.audioData.isNotBlank()) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(onClick = {
-                                    if (playingMessageId == msg.id) {
-                                        runCatching { audioPlayer?.pause(); audioPlayer?.release() }
-                                        audioPlayer = null; playingMessageId = null
-                                    } else {
-                                        runCatching { audioPlayer?.release() }
-                                        playingMessageId = msg.id
-                                        audioPlayer = runCatching {
-                                            createNativeAudioPlayer(context, msg.audioData) { playingMessageId = null; audioPlayer = null }
-                                        }.getOrElse { error = it.localizedMessage ?: "Could not play voice"; playingMessageId = null; null }
-                                    }
-                                }) { Icon(if (playingMessageId == msg.id) Icons.Default.Pause else Icons.Default.PlayArrow, "Play voice", tint = if (msg.sender == userId) Color.White else MaterialTheme.colorScheme.primary) }
-                                Text("Voice message • " + msg.duration, color = if (msg.sender == userId) Color.White else MaterialTheme.colorScheme.onSurface)
+                val mine = msg.sender == userId
+                val clock = if (msg.time > 0) SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(msg.time)) else ""
+                if (msg.kind == "call") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
+                        Surface(Modifier.widthIn(max = 330.dp).combinedClickable(onClick = {}, onLongClick = { selectedMessage = msg }), shape = RoundedCornerShape(25.dp), color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB8D6CF)), shadowElevation = 2.dp) {
+                            Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(if (msg.text.contains("video", true)) Icons.Default.Videocam else Icons.Default.Call, null, tint = Color(0xFF45545B), modifier = Modifier.size(25.dp))
+                                Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) { Text(msg.text.ifBlank { "Call" }, fontWeight = FontWeight.Bold, color = Color(0xFF102542), fontSize = 15.sp); Text(clock, color = Color(0xFF687586), fontSize = 12.sp) }
+                                Surface(Modifier.clickable { onCall(msg.text.contains("video", true)) }, shape = RoundedCornerShape(22.dp), color = Color(0xFF087DE0)) { Text("Call back", Modifier.padding(horizontal = 14.dp, vertical = 9.dp), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
                             }
                         }
-                        if (msg.kind == "video" && msg.videoData.isNotBlank()) {
-                            val videoFile = remember(msg.videoData) { runCatching { createNativeMediaFile(context, msg.videoData, "mp4") }.getOrNull() }
-                            if (videoFile != null) {
-                                AndroidView(factory = { ctx ->
-                                    VideoView(ctx).apply {
-                                        val controller = MediaController(ctx)
-                                        controller.setAnchorView(this)
-                                        setMediaController(controller)
-                                        setVideoPath(videoFile.absolutePath)
-                                    }
-                                }, modifier = Modifier.widthIn(max = 250.dp).height(190.dp))
-                            } else Text("Video attachment", color = if (msg.sender == userId) Color.White else MaterialTheme.colorScheme.onSurface)
-                        }
-                        if (msg.kind == "file" && msg.fileData.isNotBlank()) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("📎 " + msg.fileName, color = if (msg.sender == userId) Color.White else MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                                TextButton(onClick = { saveData = msg.fileData; saveName = msg.fileName.ifBlank { "Shared file" }; saveFileLauncher.launch(saveName) }) { Text("Save") }
-                            }
-                        }
-                        if (msg.text.isNotBlank()) Text(msg.text, color = if (msg.sender == userId) Color.White else MaterialTheme.colorScheme.onSurface)
-                        if (msg.time > 0) {
-                            val clock = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(msg.time))
-                            val tick = if (msg.sender == userId) if (msg.delivery == "seen") "  ✓✓" else if (msg.delivery == "delivered") "  ✓✓" else "  ✓" else ""
-                            Text(clock + tick, fontSize = 10.sp, color = if (msg.sender == userId && msg.delivery == "seen") Color(0xFF8FD3FF) else if (msg.sender == userId) Color.White.copy(alpha = .7f) else MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
-        }
-        if (replyingMessage != null) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Replying to " + if (replyingMessage!!.sender == userId) "your message" else peer.name, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
-                    Text(replyingMessage!!.text.ifBlank { if (replyingMessage!!.kind == "voice") "Voice message" else "Media" }, maxLines = 1, fontSize = 12.sp)
-                }
-                TextButton(onClick = { replyingMessage = null }) { Text("Cancel") }
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box {
-                IconButton(enabled = !sending && !isRecording, onClick = { showAttachmentMenu = true }) { Icon(Icons.Default.AttachFile, "Attachments", tint = Color(0xFF1877F2)) }
-                DropdownMenu(expanded = showAttachmentMenu, onDismissRequest = { showAttachmentMenu = false }) {
-                    DropdownMenuItem(text = { Text("Photo") }, onClick = { showAttachmentMenu = false; photoPicker.launch("image/*") })
-                    DropdownMenuItem(text = { Text("Video") }, onClick = { showAttachmentMenu = false; videoPicker.launch("video/*") })
-                    DropdownMenuItem(text = { Text("File") }, onClick = { showAttachmentMenu = false; filePicker.launch("*/*") })
-                }
-            }
-            OutlinedTextField(draft, { draft = it; error = "" }, Modifier.weight(1f), placeholder = { Text(if (isRecording) "Recording voice…" else "Message") }, maxLines = 4, shape = RoundedCornerShape(24.dp))
-            IconButton(enabled = !sending, onClick = {
-                if (isRecording) {
-                    scope.launch {
-                        sending = true
-                        try {
-                            val recorded = withContext(Dispatchers.IO) { voiceRecorder.stop() }
-                            isRecording = false
-                            val audio = "data:audio/mp4;base64," + Base64.encodeToString(recorded.bytes, Base64.NO_WRAP)
-                            val seconds = recorded.durationSeconds
-                            val duration = "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
-                            sendMedia("voice", audio, duration = duration)
-                        } catch (e: Exception) { error = e.localizedMessage ?: "Voice message failed"; isRecording = false }
-                        finally { sending = false }
                     }
                 } else {
-                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRecording()
-                    else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
+                        Column(Modifier.widthIn(max = 320.dp).combinedClickable(onClick = {}, onLongClick = { selectedMessage = msg }).background(if (mine) Color(0xFF050709) else Color(0xFFFDFEFE), if (mine) RoundedCornerShape(topStart = 23.dp, topEnd = 23.dp, bottomStart = 23.dp, bottomEnd = 7.dp) else RoundedCornerShape(topStart = 7.dp, topEnd = 23.dp, bottomStart = 23.dp, bottomEnd = 23.dp)).padding(horizontal = 14.dp, vertical = 9.dp)) {
+                            if (msg.replyPreview.isNotBlank()) Text("Reply: " + msg.replyPreview, color = if (mine) Color.LightGray else Color(0xFF687586), fontSize = 11.sp)
+                            if (msg.kind == "photo" && msg.photoData.isNotBlank()) { val bitmap = remember(msg.photoData) { runCatching { val payload = msg.photoData.substringAfter(",", msg.photoData); val bytes = Base64.decode(payload, Base64.DEFAULT); BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }.getOrNull() }; if (bitmap != null) Image(bitmap, null, Modifier.widthIn(max = 260.dp).heightIn(max = 320.dp)) }
+                            if (msg.kind == "voice" && msg.audioData.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) { IconButton(onClick = { if (playingMessageId == msg.id) { runCatching { audioPlayer?.pause(); audioPlayer?.release() }; audioPlayer = null; playingMessageId = null } else { runCatching { audioPlayer?.release() }; playingMessageId = msg.id; audioPlayer = runCatching { createNativeAudioPlayer(context, msg.audioData) { playingMessageId = null; audioPlayer = null } }.getOrElse { error = it.localizedMessage ?: "Could not play voice"; playingMessageId = null; null } } }) { Icon(if (playingMessageId == msg.id) Icons.Default.Pause else Icons.Default.PlayArrow, "Play voice", tint = if (mine) Color.White else Color(0xFF1877F2)) }; Text("Voice message • " + msg.duration, color = if (mine) Color.White else Color(0xFF102542)) }
+                            if (msg.kind == "video" && msg.videoData.isNotBlank()) { val videoFile = remember(msg.videoData) { runCatching { createNativeMediaFile(context, msg.videoData, "mp4") }.getOrNull() }; if (videoFile != null) AndroidView(factory = { ctx -> VideoView(ctx).apply { val controller = MediaController(ctx); controller.setAnchorView(this); setMediaController(controller); setVideoPath(videoFile.absolutePath) } }, modifier = Modifier.widthIn(max = 250.dp).height(190.dp)) else Text("Video attachment", color = if (mine) Color.White else Color(0xFF102542)) }
+                            if (msg.kind == "file" && msg.fileData.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) { Text("📎 " + msg.fileName, color = if (mine) Color.White else Color(0xFF102542), modifier = Modifier.weight(1f)); TextButton(onClick = { saveData = msg.fileData; saveName = msg.fileName.ifBlank { "Shared file" }; saveFileLauncher.launch(saveName) }) { Text("Save") } }
+                            if (msg.text.isNotBlank()) Text(msg.text, color = if (mine) Color.White else Color(0xFF102542), fontSize = 16.sp)
+                            if (clock.isNotBlank()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { Text(clock, fontSize = 10.sp, color = if (mine) Color(0xFFB8C0C8) else Color(0xFF687586)); if (mine) { Text(if (msg.delivery == "seen" || msg.delivery == "delivered") " ✓✓" else " ✓", fontSize = 12.sp, color = Color(0xFF75DCEB), fontWeight = FontWeight.Bold) } }
+                        }
+                    }
                 }
-            }) {
-                Icon(if (isRecording) Icons.Default.Stop else Icons.Default.Mic, if (isRecording) "Stop recording" else "Record voice", tint = if (isRecording) Color(0xFFE53935) else Color(0xFF1877F2))
             }
-            IconButton(enabled = draft.isNotBlank() && !sending && !isRecording, onClick = {
-                val text = draft.trim()
-                if (text.isEmpty()) return@IconButton
-                sending = true
-                scope.launch {
-                    try {
-                        validateNativeChatAccess(db, userId, peer)
-                        val now = System.currentTimeMillis()
-                        if (editingMessageId != null) {
-                            db.collection("messages").document(editingMessageId!!).update(mapOf("text" to text, "editedAt" to now)).await()
-                            draft = ""
-                            editingMessageId = null
-                            return@launch
-                        }
-                        val id = "m_" + now + "_" + (1000..9999).random()
-                        val data = hashMapOf<String, Any?>(
-                            "id" to id, "roomKey" to room, "senderId" to userId, "senderName" to ownName,
-                            "receiverId" to if (peer.groupId == null) peer.id else "",
-                            "isGroup" to (peer.groupId != null), "groupId" to peer.groupId,
-                            "groupName" to if (peer.groupId != null) peer.name else "",
-                            "kind" to "text", "text" to text,
-                            "replyPreview" to (replyingMessage?.text?.takeIf { it.isNotBlank() } ?: replyingMessage?.let { if (it.kind == "voice") "Voice message" else "Media" } ?: ""),
-                            "deliveryStatus" to "sent", "deliveredAt" to null, "seenAt" to null,
-                            "deletedFor" to emptyList<String>(), "deletedForEveryone" to false,
-                            "editedAt" to null, "time" to SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(now)),
-                            "createdAt" to now
-                        )
-                        db.collection("messages").document(id).set(data).await()
-                        if (peer.groupId == null) {
-                            db.collection("users").document(userId).set(mapOf("chatList" to FieldValue.arrayUnion(peer.id)), com.google.firebase.firestore.SetOptions.merge()).await()
-                        } else {
-                            db.collection("groups").document(peer.groupId).set(mapOf("lastMessage" to text, "lastMessageAt" to now), com.google.firebase.firestore.SetOptions.merge()).await()
-                        }
-                        draft = ""
-                        replyingMessage = null
-                        val idToken = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
-                        if (!idToken.isNullOrBlank()) withContext(Dispatchers.IO) {
-                            val payload = JSONObject().put("kind", "message").put("documentId", id)
-                            val body = payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
-                            val request = Request.Builder().url("https://duotalk-notifications.alamin-7ah.workers.dev/notify").header("Authorization", "Bearer " + idToken).post(body).build()
-                            OkHttpClient().newCall(request).execute().close()
-                        }
-                    } catch (e: Exception) { error = e.localizedMessage ?: "Message could not be sent" }
-                    finally { sending = false }
-                }
-            }) {
-                if (sending) CircularProgressIndicator(Modifier.size(20.dp)) else Icon(Icons.Default.Send, "Send", tint = Color(0xFF1877F2))
+        }
+        if (replyingMessage != null) Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Replying to " + if (replyingMessage!!.sender == userId) "your message" else peer.name, fontSize = 11.sp, color = Color.White); Text(replyingMessage!!.text.ifBlank { if (replyingMessage!!.kind == "voice") "Voice message" else "Media" }, maxLines = 1, fontSize = 12.sp, color = Color.White) }; TextButton(onClick = { replyingMessage = null }) { Text("Cancel", color = Color.White) } }
+        Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), shape = RoundedCornerShape(36.dp), color = Color.White, shadowElevation = 4.dp) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box { IconButton(enabled = !sending && !isRecording, onClick = { showAttachmentMenu = true }) { Icon(Icons.Default.Add, "Attachments", tint = Color(0xFF1686E8), modifier = Modifier.size(29.dp)) }; DropdownMenu(expanded = showAttachmentMenu, onDismissRequest = { showAttachmentMenu = false }) { DropdownMenuItem(text = { Text("Photo") }, onClick = { showAttachmentMenu = false; photoPicker.launch("image/*") }); DropdownMenuItem(text = { Text("Video") }, onClick = { showAttachmentMenu = false; videoPicker.launch("video/*") }); DropdownMenuItem(text = { Text("File") }, onClick = { showAttachmentMenu = false; filePicker.launch("*/*") }) } }
+                IconButton(enabled = !sending, onClick = { photoPicker.launch("image/*") }) { Icon(Icons.Default.Image, "Gallery", tint = Color(0xFF1686E8), modifier = Modifier.size(25.dp)) }
+                IconButton(enabled = !sending, onClick = { if (isRecording) { scope.launch { sending = true; try { val recorded = withContext(Dispatchers.IO) { voiceRecorder.stop() }; isRecording = false; val audio = "data:audio/mp4;base64," + Base64.encodeToString(recorded.bytes, Base64.NO_WRAP); val seconds = recorded.durationSeconds; sendMedia("voice", audio, duration = "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}") } catch (e: Exception) { error = e.localizedMessage ?: "Voice message failed"; isRecording = false } finally { sending = false } } } else { if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRecording() else micPermission.launch(Manifest.permission.RECORD_AUDIO) } }) { Icon(if (isRecording) Icons.Default.Stop else Icons.Default.Mic, "Voice message", tint = if (isRecording) Color(0xFFE53935) else Color(0xFF1686E8), modifier = Modifier.size(26.dp)) }
+                OutlinedTextField(value = draft, onValueChange = { draft = it; error = "" }, modifier = Modifier.weight(1f), placeholder = { Text(if (isRecording) "Recording…" else "Message…", color = Color(0xFF89939E), fontSize = 16.sp) }, maxLines = 4, shape = RoundedCornerShape(28.dp), colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(unfocusedContainerColor = Color.White, focusedContainerColor = Color.White, unfocusedBorderColor = Color(0xFFE0E4E8), focusedBorderColor = Color(0xFFB8D5EF)))
+                if (draft.isNotBlank()) IconButton(enabled = !sending && !isRecording, onClick = {
+                    val text = draft.trim(); if (text.isEmpty()) return@IconButton; sending = true; scope.launch { try { validateNativeChatAccess(db, userId, peer); val now = System.currentTimeMillis(); if (editingMessageId != null) { db.collection("messages").document(editingMessageId!!).update(mapOf("text" to text, "editedAt" to now)).await(); draft = ""; editingMessageId = null; return@launch }; val id = "m_" + now + "_" + (1000..9999).random(); val data = hashMapOf<String, Any?>("id" to id, "roomKey" to room, "senderId" to userId, "senderName" to ownName, "receiverId" to if (peer.groupId == null) peer.id else "", "isGroup" to (peer.groupId != null), "groupId" to peer.groupId, "groupName" to if (peer.groupId != null) peer.name else "", "kind" to "text", "text" to text, "replyPreview" to (replyingMessage?.text?.takeIf { it.isNotBlank() } ?: replyingMessage?.let { if (it.kind == "voice") "Voice message" else "Media" } ?: ""), "deliveryStatus" to "sent", "deliveredAt" to null, "seenAt" to null, "deletedFor" to emptyList<String>(), "deletedForEveryone" to false, "editedAt" to null, "time" to SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(now)), "createdAt" to now); db.collection("messages").document(id).set(data).await(); if (peer.groupId == null) db.collection("users").document(userId).set(mapOf("chatList" to FieldValue.arrayUnion(peer.id)), com.google.firebase.firestore.SetOptions.merge()).await() else db.collection("groups").document(peer.groupId).set(mapOf("lastMessage" to text, "lastMessageAt" to now), com.google.firebase.firestore.SetOptions.merge()).await(); draft = ""; replyingMessage = null; val idToken = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token; if (!idToken.isNullOrBlank()) withContext(Dispatchers.IO) { val payload = JSONObject().put("kind", "message").put("documentId", id).toString().toRequestBody("application/json; charset=utf-8".toMediaType()); val request = Request.Builder().url("https://duotalk-notifications.alamin-7ah.workers.dev/notify").header("Authorization", "Bearer " + idToken).post(payload).build(); OkHttpClient().newCall(request).execute().close() } } catch (e: Exception) { error = e.localizedMessage ?: "Message could not be sent" } finally { sending = false } }
+                }) { if (sending) CircularProgressIndicator(Modifier.size(20.dp)) else Icon(Icons.Default.Send, "Send", tint = Color(0xFF1686E8)) }
+                else IconButton(onClick = { draft += "😊" }) { Icon(Icons.Default.EmojiEmotions, "Emoji", tint = Color(0xFF687586), modifier = Modifier.size(25.dp)) }
             }
         }
     }
