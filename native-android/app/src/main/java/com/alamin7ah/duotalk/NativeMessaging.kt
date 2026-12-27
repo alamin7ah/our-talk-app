@@ -975,63 +975,56 @@ private fun NativeThreadScreen(userId: String, ownName: String, peer: NativeThre
             }
         }
     }
-    if (showChatSettings) AlertDialog(
-        onDismissRequest = { showChatSettings = false },
-        title = { Text("Chat settings") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (peer.groupId == null) {
-                    OutlinedTextField(
-                        value = nicknameDraft,
-                        onValueChange = { nicknameDraft = it.take(32) },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Nickname (this device only)") },
-                        singleLine = true
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Mute notifications", modifier = Modifier.weight(1f))
-                        Switch(checked = chatMuted, onCheckedChange = { enabled ->
-                            scope.launch {
-                                runCatching {
-                                    val field = if (enabled) FieldValue.arrayUnion(peer.id) else FieldValue.arrayRemove(peer.id)
-                                    db.collection("users").document(userId).update("mutedUsers", field).await()
-                                    chatMuted = enabled
-                                }.onFailure { error = it.localizedMessage ?: "Could not update mute setting" }
-                            }
-                        })
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (chatBlocked) "This user is blocked" else "Block this user", modifier = Modifier.weight(1f))
-                        TextButton(onClick = {
-                            scope.launch {
-                                runCatching {
-                                    val field = if (chatBlocked) FieldValue.arrayRemove(peer.id) else FieldValue.arrayUnion(peer.id)
-                                    db.collection("users").document(userId).set(
-                                        mapOf("blockedUsers" to field),
-                                        com.google.firebase.firestore.SetOptions.merge()
-                                    ).await()
-                                    chatBlocked = !chatBlocked
-                                }.onFailure { error = it.localizedMessage ?: "Could not update block setting" }
-                            }
-                        }) { Text(if (chatBlocked) "Unblock" else "Block", color = MaterialTheme.colorScheme.error) }
-                    }
-                } else {
-                    Text("Group settings and member management")
+    if (showChatSettings) {
+        var mediaCategory by remember { mutableStateOf("") }
+        var brightness by remember { mutableFloatStateOf(chatPrefs.getFloat("wallpaper_brightness_$room", 1f)) }
+        var showWallpaper by remember { mutableStateOf(false) }
+        var showReport by remember { mutableStateOf(false) }
+        var reportReason by remember { mutableStateOf("Spam") }
+        androidx.compose.ui.window.Dialog(onDismissRequest = { showChatSettings = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+            Column(Modifier.fillMaxSize().background(Color(0xFFEAF4FF))) {
+                Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 20.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(Modifier.size(48.dp).clickable { showChatSettings = false }, shape = CircleShape, color = Color(0xFFEAF4FF), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB7C9D8))) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.ArrowBack, "Back", tint = Color(0xFF102542)) } }
+                    Spacer(Modifier.width(14.dp)); Row(verticalAlignment = Alignment.CenterVertically) { Text("🔹", fontSize = 24.sp); Text("Chat Settings", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Color(0xFF102542)) }
                 }
-                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = Color.White) {
+                        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) { NativeAvatar(peer.name, peer.photoUrl, 82.dp); Column(Modifier.weight(1f).padding(start = 16.dp)) { Text(peer.name, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF102542)); Row(verticalAlignment = Alignment.CenterVertically) { Text("@${peer.id}", fontSize = 15.sp, color = Color(0xFF687586), maxLines = 1); TextButton(onClick = { val clip = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager; clip.setPrimaryClip(android.content.ClipData.newPlainText("Username", "@${peer.id}")); error = "Username copied" }) { Text("▢", color = Color(0xFF1877D2), fontSize = 22.sp) } } }; Surface(Modifier.clickable { showChatSettings = false }.padding(2.dp), shape = RoundedCornerShape(30.dp), color = Color(0xFF1687E8)) { Text("Message", Modifier.padding(horizontal = 16.dp, vertical = 12.dp), color = Color.White, fontWeight = FontWeight.Bold) } }
+                    }
+                    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = Color.White) {
+                        Row(Modifier.fillMaxWidth().padding(vertical = 17.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) { Text("${peer.followersCount}", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color(0xFF102542)); Text("Followers", color = Color(0xFF687586)) }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) { Text("${peer.friendsCount}", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color(0xFF102542)); Text("Friends", color = Color(0xFF687586)) }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) { Text("${peer.followingCount}", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color(0xFF102542)); Text("Following", color = Color(0xFF687586)) }
+                        }
+                    }
+                    Surface(Modifier.fillMaxWidth().clickable { showChatSettings = false; error = "Open ${peer.name} profile from Discover" }, shape = RoundedCornerShape(26.dp), color = Color(0xFF087DE8)) { Row(Modifier.padding(horizontal = 22.dp, vertical = 20.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Person, null, tint = Color.White, modifier = Modifier.size(28.dp)); Text("View Main Profile", Modifier.weight(1f).padding(start = 16.dp), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp); Text("›", color = Color.White, fontSize = 32.sp) } }
+                    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = Color.White) {
+                        Column(Modifier.padding(20.dp)) { Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Image, null, tint = Color(0xFF1877D2)); Text("  Media", Modifier.weight(1f), fontSize = 18.sp, color = Color(0xFF102542), fontWeight = FontWeight.SemiBold); Text("›", color = Color(0xFF9AA7B5), fontSize = 28.sp) }
+                            Spacer(Modifier.height(16.dp)); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Album" to "photo", "Voice" to "voice", "Files" to "file", "Links" to "link").forEach { item -> Surface(Modifier.weight(1f).height(96.dp).clickable { mediaCategory = item.second; scope.launch { runCatching { val snap = db.collection("messages").whereEqualTo("roomKey", room).get().await(); val count = snap.documents.count { d -> val kind = d.getString("kind") ?: "text"; when (item.second) { "photo" -> kind == "photo" || kind == "image"; "voice" -> kind == "voice"; "file" -> kind == "file"; else -> (d.getString("text") ?: "").contains("https://") } }; error = "${item.first}: $count items" }.onFailure { error = it.localizedMessage ?: "Could not load media" } } }, shape = RoundedCornerShape(22.dp), color = Color(0xFFEEF5FF), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB7C9D8))) { Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { Text(when(item.second) { "photo" -> "▧"; "voice" -> "♩"; "file" -> "▱"; else -> "↗" }, fontSize = 27.sp, color = Color.Black); Text(item.first, fontSize = 14.sp, color = Color(0xFF102542), fontWeight = FontWeight.Medium) } } } }
+                        }
+                    }
+                    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = Color.White) {
+                        Column(Modifier.padding(horizontal = 18.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) { Surface(Modifier.size(48.dp), shape = RoundedCornerShape(14.dp), color = Color(0xFFFFE5E5)) { Box(contentAlignment = Alignment.Center) { Text("🔇", fontSize = 23.sp) } }; Text("Mute", Modifier.weight(1f).padding(start = 14.dp), fontSize = 18.sp, color = Color(0xFF102542)); Switch(checked = chatMuted, onCheckedChange = { enabled -> scope.launch { runCatching { val field = if (enabled) FieldValue.arrayUnion(peer.id) else FieldValue.arrayRemove(peer.id); db.collection("users").document(userId).set(mapOf("mutedUsers" to field), com.google.firebase.firestore.SetOptions.merge()).await(); chatMuted = enabled }.onFailure { error = it.localizedMessage ?: "Could not update mute setting" } } }) }
+                            HorizontalDivider(color = Color(0xFFB7C9D8), thickness = 2.dp); Text("You: $ownName • Chat partner: ${peer.name}", color = Color(0xFF687586), fontSize = 13.sp)
+                            Row(Modifier.fillMaxWidth().padding(vertical = 17.dp), verticalAlignment = Alignment.CenterVertically) { Text("✎", fontSize = 25.sp, color = Color(0xFF1877D2)); Text("Nickname", Modifier.weight(1f).padding(start = 14.dp), fontSize = 17.sp, color = Color(0xFF102542)); OutlinedTextField(nicknameDraft, { nicknameDraft = it.take(32) }, Modifier.weight(1.4f), placeholder = { Text("Set nickname") }, singleLine = true, shape = RoundedCornerShape(16.dp)); Spacer(Modifier.width(8.dp)); Surface(Modifier.clickable { chatPrefs.edit().putString(nicknameKey, nicknameDraft.trim()).apply(); chatNickname = nicknameDraft.trim(); error = "Nickname saved" }, shape = RoundedCornerShape(24.dp), color = Color(0xFF0788E8)) { Text("Save", Modifier.padding(horizontal = 16.dp, vertical = 12.dp), color = Color.White, fontWeight = FontWeight.Bold) } }
+                            HorizontalDivider(color = Color(0xFFB7C9D8), thickness = 2.dp)
+                            Row(Modifier.fillMaxWidth().clickable { error = "Create a group with ${peer.name} from the New Group option" }.padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Group, null, tint = Color(0xFF1877D2), modifier = Modifier.size(28.dp)); Text("Create group with this user", Modifier.weight(1f).padding(start = 14.dp), color = Color(0xFF102542), fontSize = 17.sp); Text("›", color = Color(0xFF9AA7B5), fontSize = 28.sp) }
+                            HorizontalDivider(color = Color(0xFFB7C9D8), thickness = 2.dp)
+                            Row(Modifier.fillMaxWidth().clickable { showReport = true }.padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) { Text("⚑", color = Color(0xFFE05B66), fontSize = 27.sp); Text("Report User", Modifier.weight(1f).padding(start = 14.dp), color = Color(0xFF102542), fontSize = 17.sp); Text("›", color = Color(0xFF9AA7B5), fontSize = 28.sp) }
+                            HorizontalDivider(color = Color(0xFFB7C9D8), thickness = 2.dp)
+                            Row(Modifier.fillMaxWidth().clickable { scope.launch { runCatching { val field = if (chatBlocked) FieldValue.arrayRemove(peer.id) else FieldValue.arrayUnion(peer.id); db.collection("users").document(userId).set(mapOf("blockedUsers" to field), com.google.firebase.firestore.SetOptions.merge()).await(); chatBlocked = !chatBlocked }.onFailure { error = it.localizedMessage ?: "Could not update block setting" } }.padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) { Text("⊘", color = Color(0xFFE05B66), fontSize = 27.sp); Text(if (chatBlocked) "Unblock User" else "Block User", Modifier.weight(1f).padding(start = 14.dp), color = Color(0xFF102542), fontSize = 17.sp); Text("›", color = Color(0xFF9AA7B5), fontSize = 28.sp) }
+                            HorizontalDivider(color = Color(0xFFB7C9D8), thickness = 2.dp)
+                            Row(Modifier.fillMaxWidth().clickable { showWallpaper = true }.padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) { Text("◉", color = Color(0xFF1598B8), fontSize = 27.sp); Text("Wallpaper & Brightness", Modifier.weight(1f).padding(start = 14.dp), color = Color(0xFF102542), fontSize = 17.sp); Text("›", color = Color(0xFF9AA7B5), fontSize = 28.sp) }
+                        }
+                    }
+                }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                if (peer.groupId == null) {
-                    chatPrefs.edit().putString(nicknameKey, nicknameDraft.trim()).apply()
-                    chatNickname = nicknameDraft.trim()
-                }
-                showChatSettings = false
-            }) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = { showChatSettings = false }) { Text("Close") } }
-    )
+        }
+        if (showReport) AlertDialog(onDismissRequest = { showReport = false }, title = { Text("Report ${peer.name}") }, text = { Column { listOf("Spam", "Harassment", "Fake account", "Inappropriate content", "Other").forEach { reason -> Row(Modifier.fillMaxWidth().clickable { reportReason = reason }, verticalAlignment = Alignment.CenterVertically) { RadioButton(reportReason == reason, { reportReason = reason }); Text(reason) } } } }, confirmButton = { TextButton(onClick = { scope.launch { runCatching { db.collection("reports").add(mapOf("reporterId" to userId, "reportedUserId" to peer.id, "reason" to reportReason, "createdAt" to System.currentTimeMillis())).await(); error = "Report submitted" }.onFailure { error = it.localizedMessage ?: "Report failed" }; showReport = false } }) { Text("Submit") } }, dismissButton = { TextButton(onClick = { showReport = false }) { Text("Cancel") } })
+        if (showWallpaper) AlertDialog(onDismissRequest = { showWallpaper = false }, title = { Text("Wallpaper & Brightness") }, text = { Column { Text("Brightness ${(brightness * 100).toInt()}%"); Slider(value = brightness, onValueChange = { brightness = it }, valueRange = 0.35f..1f); Text("This setting is saved for this chat.") } }, confirmButton = { TextButton(onClick = { chatPrefs.edit().putFloat("wallpaper_brightness_$room", brightness).apply(); showWallpaper = false; error = "Brightness saved" }) { Text("Save") } }, dismissButton = { TextButton(onClick = { showWallpaper = false }) { Text("Cancel") } })
+    }
     if (showForwardDialog) AlertDialog(
         onDismissRequest = { showForwardDialog = false; forwardingMessage = null },
         title = { Text("Forward message") },
