@@ -1565,46 +1565,151 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
 @Composable
 private fun NativeCalls(myId: String, onOpen: (NativeThread) -> Unit, onCall: (NativeThread, Boolean) -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
-    var calls by remember { mutableStateOf<List<NativeThread>>(emptyList()) }
+    data class CallEntry(
+        val peer: NativeThread,
+        val incoming: Boolean,
+        val video: Boolean,
+        val missed: Boolean,
+        val duration: String,
+        val timestamp: Long
+    )
+    var calls by remember { mutableStateOf<List<CallEntry>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf("") }
+
     LaunchedEffect(myId) {
-        try {
+        loading = true
+        runCatching {
             val outgoing = db.collection("callLogs").whereEqualTo("callerId", myId).get().await()
             val incoming = db.collection("callLogs").whereEqualTo("receiverId", myId).get().await()
-            val docs = (outgoing.documents + incoming.documents).distinctBy { it.id }.sortedByDescending { it.getLong("createdAt") ?: 0L }
+            val docs = (outgoing.documents + incoming.documents)
+                .distinctBy { it.id }
+                .sortedByDescending { it.getLong("createdAt") ?: 0L }
+            val userCache = mutableMapOf<String, com.google.firebase.firestore.DocumentSnapshot>()
             calls = docs.mapNotNull { doc ->
-                val peer = if (doc.getString("callerId") == myId) doc.getString("receiverId") else doc.getString("callerId")
-                if (peer.isNullOrBlank()) null else {
-                    val p = db.collection("users").document(peer).get().await()
-                    NativeThread(peer, p.getString("name") ?: peer, doc.getString("logText") ?: doc.getString("mode") ?: "Call", doc.getLong("createdAt") ?: 0L, photoUrl = p.getString("photoURL") ?: "", online = p.getBoolean("online") == true)
+                val caller = doc.getString("callerId").orEmpty()
+                val receiver = doc.getString("receiverId").orEmpty()
+                val peerId = if (caller == myId) receiver else caller
+                if (peerId.isBlank()) null else {
+                    val profile = userCache.getOrPut(peerId) { db.collection("users").document(peerId).get().await() }
+                    val rawText = listOf(
+                        doc.getString("logText"), doc.getString("status"), doc.getString("result"),
+                        doc.getString("callStatus"), doc.getString("type"), doc.getString("mode")
+                    ).filterNotNull().joinToString(" ").lowercase()
+                    val mode = listOf(doc.getString("mode"), doc.getString("type"), doc.getString("callType"), doc.getString("logText"))
+                        .filterNotNull().joinToString(" ").lowercase()
+                    val durationRaw = doc.get("duration")
+                    val duration = when (durationRaw) {
+                        is Number -> {
+                            val seconds = durationRaw.toLong().coerceAtLeast(0)
+                            "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+                        }
+                        is String -> durationRaw.takeIf { it.isNotBlank() && it != "0" }.orEmpty()
+                        else -> ""
+                    }
+                    val timestamp = doc.getLong("createdAt") ?: (doc.getTimestamp("createdAt")?.toDate()?.time ?: 0L)
+                    val peer = NativeThread(
+                        peerId, profile.getString("name") ?: peerId,
+                        doc.getString("logText") ?: doc.getString("mode") ?: "Call",
+                        timestamp, photoUrl = profile.getString("photoURL") ?: "",
+                        online = profile.getBoolean("online") == true
+                    )
+                    CallEntry(
+                        peer = peer,
+                        incoming = caller != myId,
+                        video = mode.contains("video"),
+                        missed = rawText.contains("missed") || rawText.contains("declined") || rawText.contains("no answer"),
+                        duration = duration,
+                        timestamp = timestamp
+                    )
                 }
             }
-        } catch (_: Exception) { calls = emptyList() }
+        }.onFailure { error = it.localizedMessage ?: "Unable to load call history" }
         loading = false
     }
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Text("Recent calls", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(10.dp))
-        if (loading) CircularProgressIndicator()
-        else if (calls.isEmpty()) Text("No call history yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        else LazyColumn {
-            items(calls) { call ->
-                Row(Modifier.fillMaxWidth().clickable { onOpen(call) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    NativeAvatar(call.name, call.photoUrl, 44.dp, online = call.online)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(call.name, fontWeight = FontWeight.SemiBold)
-                        Text(call.preview, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+
+    val bg = androidx.compose.ui.graphics.Brush.verticalGradient(
+        listOf(Color(0xFFF0F8FF), Color(0xFFE8F3FF), Color(0xFFDDEEFF))
+    )
+    Column(Modifier.fillMaxSize().background(bg).padding(horizontal = 18.dp)) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 14.dp),
+            shape = RoundedCornerShape(23.dp),
+            color = Color.White
+        ) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Call History", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = DuoTheme.Navy)
+                Spacer(Modifier.width(18.dp))
+                Text("Incoming, outgoing & call duration logs", fontSize = 13.sp, color = DuoTheme.Secondary, maxLines = 1)
+            }
+        }
+        when {
+            loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = DuoTheme.Primary) }
+            calls.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                Text(error.ifBlank { "No call history yet." }, modifier = Modifier.padding(top = 28.dp), color = DuoTheme.Secondary)
+            }
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(bottom = 22.dp)
+            ) {
+                items(calls, key = { it.peer.id + "_" + it.timestamp.toString() + "_" + it.incoming.toString() + "_" + it.video.toString() }) { entry ->
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().clickable { onOpen(entry.peer) },
+                        shape = RoundedCornerShape(23.dp),
+                        color = Color.White,
+                        shadowElevation = 1.dp
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            NativeAvatar(entry.peer.name, entry.peer.photoUrl, 68.dp, online = false)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(entry.peer.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = DuoTheme.Navy, maxLines = 1)
+                                val direction = if (entry.incoming) "↙ Incoming" else "↗ Outgoing"
+                                val callKind = if (entry.video) "Video call" else "Audio call"
+                                val status = if (entry.missed) "Missed $callKind" else callKind
+                                Text(
+                                    "$direction • $status" + if (!entry.missed && entry.duration.isNotBlank()) " • ${entry.duration}" else "",
+                                    modifier = Modifier.padding(top = 4.dp),
+                                    fontSize = 14.sp, color = DuoTheme.Secondary, maxLines = 2
+                                )
+                                Text(
+                                    "• " + if (entry.timestamp > 0L) SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(entry.timestamp)) else "Time unavailable",
+                                    fontSize = 13.sp, color = DuoTheme.Secondary
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Surface(
+                                modifier = Modifier.size(54.dp).clickable { onCall(entry.peer, false) },
+                                shape = CircleShape,
+                                color = Color(0xFFEAF4FF),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB7C9D8))
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Call, contentDescription = "Audio call", tint = Color(0xFF53616D), modifier = Modifier.size(25.dp))
+                                }
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Surface(
+                                modifier = Modifier.size(54.dp).clickable { onCall(entry.peer, true) },
+                                shape = CircleShape,
+                                color = Color(0xFFEAF4FF),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB7C9D8))
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Videocam, contentDescription = "Video call", tint = Color(0xFF53616D), modifier = Modifier.size(26.dp))
+                                }
+                            }
+                        }
                     }
-                    TextButton(onClick = { onCall(call, false) }) { Text("Audio") }
-                    TextButton(onClick = { onCall(call, true) }) { Text("Video") }
                 }
-                HorizontalDivider()
             }
         }
     }
 }
-
 
 @Composable
 private fun NativeProfile(userId: String, fallbackName: String, onLogout: () -> Unit, padding: PaddingValues) {
