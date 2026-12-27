@@ -132,6 +132,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
     var incomingPrompt by remember { mutableStateOf<NativeThread?>(null) }
     var incomingPromptId by remember { mutableStateOf<String?>(null) }
     var search by remember { mutableStateOf("") }
+    var searchVisible by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var refreshing by remember { mutableStateOf(false) }
     var featureFlags by remember { mutableStateOf(mapOf("chat" to true, "calls" to true, "discover" to true, "secretBox" to false, "vip" to false, "banners" to false)) }
@@ -453,7 +454,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
                             Text("Messages", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = DuoTheme.Navy)
                             Spacer(Modifier.weight(1f))
                             Surface(
-                                modifier = Modifier.size(48.dp).clickable { search = if (search.isBlank()) " " else "" },
+                                modifier = Modifier.size(48.dp).clickable { searchVisible = !searchVisible; if (!searchVisible) search = "" },
                                 shape = CircleShape,
                                 color = Color(0xFFF7FBFF),
                                 border = androidx.compose.foundation.BorderStroke(1.dp, DuoTheme.Border),
@@ -464,7 +465,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
                                 }
                             }
                         }
-                        if (search.isNotBlank()) {
+                        if (searchVisible) {
                             OutlinedTextField(
                                 value = search.trim(),
                                 onValueChange = { search = it },
