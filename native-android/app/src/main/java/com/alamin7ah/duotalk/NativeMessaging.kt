@@ -129,6 +129,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
     val chatNamePrefs = remember { context.getSharedPreferences("duotalk_chat_preferences", 0) }
     var tab by remember { mutableIntStateOf(if (openCalls) 2 else 0) }
     var viewingOwnProfile by remember { mutableStateOf(false) }
+    var viewingPeerProfile by remember { mutableStateOf<NativeThread?>(null) }
     var threads by remember { mutableStateOf<List<NativeThread>>(emptyList()) }
     var archivedThreads by remember { mutableStateOf<List<NativeThread>>(emptyList()) }
     var showArchivedChats by remember { mutableStateOf(false) }
@@ -446,7 +447,10 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
             }
         }
     ) { pad ->
-        when (tab) {
+        if (viewingPeerProfile != null) {
+        val viewed = viewingPeerProfile!!
+        NativePublicProfile(viewed.id, viewed.name, onBack = { viewingPeerProfile = null }, viewerId = userId, editable = false, onMessage = { viewingPeerProfile = null; active = viewed })
+    } else when (tab) {
             0 -> if (featureFlags["chat"] == false) EmptyNative("Chats are temporarily unavailable", "This feature is currently disabled by Duo Talk Admin.") else
                 Box(
                     Modifier.fillMaxSize().background(
@@ -607,7 +611,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
                         }
                     }
                 }
-            1 -> if (featureFlags["discover"] == false) EmptyNative("Discover is temporarily unavailable", "This feature is currently disabled by Duo Talk Admin.") else NativeDiscover(userId) { active = it }
+            1 -> if (featureFlags["discover"] == false) EmptyNative("Discover is temporarily unavailable", "This feature is currently disabled by Duo Talk Admin.") else NativeDiscover(userId, onOpen = { active = it }, onViewProfile = { viewingPeerProfile = it })
             2 -> if (featureFlags["calls"] == false) EmptyNative("Calls are temporarily unavailable", "This feature is currently disabled by Duo Talk Admin.") else NativeCalls(userId, onOpen = { active = it }, onCall = { peer, video -> callingPeer = peer; callingVideo = video })
             else -> if (viewingOwnProfile) NativePublicProfile(userId, name, onBack = { viewingOwnProfile = false }) else NativeProfile(userId, name, onLogout, pad, onViewProfile = { viewingOwnProfile = true })
         }
@@ -1229,7 +1233,7 @@ private fun EmptyNative(title: String, subtitle: String) {
 
 
 @Composable
-private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
+private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit, onViewProfile: (NativeThread) -> Unit = onOpen) {
     val db = remember { FirebaseFirestore.getInstance() }
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
@@ -1439,7 +1443,7 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
                 }
             },
             confirmButton = { TextButton(onClick = { selectedProfile = null; onOpen(person) }) { Text("Message") } },
-            dismissButton = { TextButton(onClick = { selectedProfile = null }) { Text("Close") } }
+            dismissButton = { Row { TextButton(onClick = { selectedProfile = null; onViewProfile(person) }) { Text("View Profile") }; TextButton(onClick = { selectedProfile = null }) { Text("Close") } } }
         )
     }
 }
