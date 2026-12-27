@@ -1716,51 +1716,33 @@ private fun NativeProfile(userId: String, fallbackName: String, onLogout: () -> 
     val db = remember { FirebaseFirestore.getInstance() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("duotalk_native_preferences", 0) }
     var name by remember { mutableStateOf(fallbackName) }
     var bio by remember { mutableStateOf("") }
     var location by remember { mutableStateOf("") }
     var gender by remember { mutableStateOf("Male") }
     var dob by remember { mutableStateOf("") }
     var photoUrl by remember { mutableStateOf("") }
-    var coverUrl by remember { mutableStateOf("") }
+    var verified by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("") }
-    var followersCount by remember { mutableIntStateOf(0) }
-    var followingCount by remember { mutableIntStateOf(0) }
-    var friendsCount by remember { mutableIntStateOf(0) }
+    var followers by remember { mutableIntStateOf(0) }
+    var friends by remember { mutableIntStateOf(0) }
+    var following by remember { mutableIntStateOf(0) }
+    var followersVisible by remember { mutableStateOf(true) }
+    var followingVisible by remember { mutableStateOf(true) }
     var friendsPrivate by remember { mutableStateOf(false) }
     var followingPrivate by remember { mutableStateOf(false) }
-    var followersCountVisible by remember { mutableStateOf(true) }
-    var followingCountVisible by remember { mutableStateOf(true) }
-    var showSettings by remember { mutableStateOf(false) }
-    val settingsPrefs = remember { context.getSharedPreferences("duotalk_native_preferences", 0) }
-    var callNotifications by remember { mutableStateOf(settingsPrefs.getBoolean("callNotifications", true)) }
-    var messageNotifications by remember { mutableStateOf(settingsPrefs.getBoolean("messageNotifications", true)) }
-    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) scope.launch {
-            saving = true
-            runCatching {
-                val photo = withContext(Dispatchers.IO) { compressNativePhoto(context, uri) }
-                db.collection("users").document(userId).update("photoURL", photo).await()
-                photoUrl = photo
-                status = "Profile photo updated"
-            }.onFailure { status = it.localizedMessage ?: "Could not update photo" }
-            saving = false
-        }
-    }
-    val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) scope.launch {
-            saving = true
-            runCatching {
-                val cover = withContext(Dispatchers.IO) { compressNativePhoto(context, uri) }
-                db.collection("users").document(userId).update("coverURL", cover).await()
-                coverUrl = cover
-                status = "Cover photo updated"
-            }.onFailure { status = it.localizedMessage ?: "Could not update cover photo" }
-            saving = false
-        }
-    }
+    var darkMode by remember { mutableStateOf(prefs.getBoolean("darkMode", false)) }
+    var callNotifications by remember { mutableStateOf(prefs.getBoolean("callNotifications", true)) }
+    var messageNotifications by remember { mutableStateOf(prefs.getBoolean("messageNotifications", true)) }
+    var editProfile by remember { mutableStateOf(false) }
+    var privacy by remember { mutableStateOf(false) }
+    var notifications by remember { mutableStateOf(false) }
+    var appearance by remember { mutableStateOf(false) }
+    var infoDialog by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("") }
+
     LaunchedEffect(userId) {
         runCatching {
             val p = db.collection("users").document(userId).get().await()
@@ -1770,144 +1752,211 @@ private fun NativeProfile(userId: String, fallbackName: String, onLogout: () -> 
             gender = p.getString("gender") ?: "Male"
             dob = p.getString("dob") ?: ""
             photoUrl = p.getString("photoURL") ?: ""
-            coverUrl = p.getString("coverURL") ?: ""
-            val followingList = (p.get("following") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
-            followingCount = followingList.size
+            followersVisible = p.getBoolean("followersCountVisible") ?: true
+            followingVisible = p.getBoolean("followingCountVisible") ?: true
             friendsPrivate = p.getBoolean("friendsListPrivate") ?: false
             followingPrivate = p.getBoolean("followingListPrivate") ?: false
-            followersCountVisible = p.getBoolean("followersCountVisible") ?: true
-            followingCountVisible = p.getBoolean("followingCountVisible") ?: true
-            val followersSnapshot = db.collection("users").whereArrayContains("following", userId).get().await()
-            val realFollowers = followersSnapshot.size()
-            friendsCount = followersSnapshot.documents.count { doc -> (doc.getString("userId") ?: doc.id) in followingList }
+            val follows = (p.get("following") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+            following = follows.size
+            val followerDocs = db.collection("users").whereArrayContains("following", userId).get().await()
+            val realFollowers = followerDocs.size()
+            friends = followerDocs.documents.count { doc ->
+                val ids = (doc.get("following") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+                userId in ids && (doc.getString("userId") ?: doc.id) in follows
+            }
             var offset = 0L
             runCatching {
-                val controls = db.collection("adminUserControls").document(userId).get().await()
-                val expiry = (controls.get("premiumExpiresAt") as? Number)?.toLong() ?: 0L
-                val premiumActive = controls.getBoolean("premium") == true && (expiry == 0L || expiry > System.currentTimeMillis())
-                val customOffset = (controls.get("customFollowerOffset") as? Number)?.toLong() ?: 0L
-                if (premiumActive && customOffset > 0L) offset = customOffset
+                val control = db.collection("adminUserControls").document(userId).get().await()
+                val expiry = (control.get("premiumExpiresAt") as? Number)?.toLong() ?: 0L
+                if (control.getBoolean("premium") == true && (expiry == 0L || expiry > System.currentTimeMillis())) {
+                    offset = ((control.get("customFollowerOffset") as? Number)?.toLong() ?: 0L).coerceAtLeast(0L)
+                }
+                verified = control.getBoolean("verified") == true
             }
-            followersCount = (realFollowers.toLong() + offset).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-        }
+            if (userId == "alamin_7ah" || userId == "priya_moni62") verified = true
+            followers = (realFollowers.toLong() + offset).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        }.onFailure { status = it.localizedMessage ?: "Could not load account" }
         loading = false
     }
-    Column(Modifier.fillMaxSize().padding(padding).padding(20.dp).verticalScroll(rememberScrollState())) {
-        Text("Your profile", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(16.dp))
-        val coverBitmap = remember(coverUrl) {
-            runCatching {
-                if (coverUrl.startsWith("data:image/")) {
-                    val bytes = Base64.decode(coverUrl.substringAfter(","), Base64.DEFAULT)
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-                } else null
-            }.getOrNull()
-        }
-        if (coverUrl.startsWith("https://")) AsyncImage(model = coverUrl, contentDescription = "Profile cover photo", modifier = Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(16.dp)), contentScale = ContentScale.Crop)
-        else if (coverBitmap != null) Image(coverBitmap, null, Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(16.dp)), contentScale = ContentScale.Crop)
-        else Box(Modifier.fillMaxWidth().height(110.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) { Text("Cover photo", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        TextButton(onClick = { coverPicker.launch("image/*") }, enabled = !saving) { Text("Change cover photo") }
-        val avatar = remember(photoUrl) {
-            runCatching {
-                if (photoUrl.startsWith("data:image/")) {
-                    val bytes = Base64.decode(photoUrl.substringAfter(","), Base64.DEFAULT)
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-                } else null
-            }.getOrNull()
-        }
-        Box(Modifier.size(84.dp).background(Color(0xFFE7F0FF), CircleShape), contentAlignment = Alignment.Center) {
-            if (photoUrl.startsWith("https://")) AsyncImage(model = photoUrl, contentDescription = "Profile photo", modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
-            else if (avatar != null) Image(avatar, null, Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
-            else Text(name.take(1).uppercase(), color = Color(0xFF1877F2), fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        }
-        TextButton(onClick = { photoPicker.launch("image/*") }, enabled = !saving) { Text("Change profile photo") }
-        Text("@" + userId, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            Text("Followers: " + if (followersCountVisible) followersCount.toString() else "Private", fontWeight = FontWeight.SemiBold)
-            Text("Friends: " + friendsCount, fontWeight = FontWeight.SemiBold)
-            Text("Following: " + if (followingCountVisible) followingCount.toString() else "Private", fontWeight = FontWeight.SemiBold)
-        }
-        TextButton(onClick = { showSettings = true }) { Text("Settings & privacy") }
-        Spacer(Modifier.height(16.dp))
-        if (loading) CircularProgressIndicator()
-        else {
-            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Display name") }, singleLine = true)
-            Spacer(Modifier.height(10.dp))
-            OutlinedTextField(bio, { bio = it }, Modifier.fillMaxWidth(), label = { Text("Bio") }, minLines = 2)
-            Spacer(Modifier.height(10.dp))
-            OutlinedTextField(location, { location = it }, Modifier.fillMaxWidth(), label = { Text("Location") }, singleLine = true)
-            Spacer(Modifier.height(10.dp))
-            OutlinedTextField(gender, { gender = it }, Modifier.fillMaxWidth(), label = { Text("Gender") }, singleLine = true)
-            Spacer(Modifier.height(10.dp))
-            OutlinedTextField(dob, { dob = it }, Modifier.fillMaxWidth(), label = { Text("Date of birth") }, singleLine = true)
-            Spacer(Modifier.height(12.dp))
-            Button(enabled = !saving && name.trim().length >= 2, onClick = {
-                saving = true
-                scope.launch {
-                    try {
-                        db.collection("users").document(userId).update(
-                            mapOf("name" to name.trim(), "bio" to bio.trim(), "location" to location.trim(), "gender" to gender.trim(), "dob" to dob.trim())
-                        ).await()
-                        status = "Profile saved"
-                    } catch (e: Exception) { status = e.localizedMessage ?: "Could not save profile" }
-                    finally { saving = false }
+
+    val pageBg = androidx.compose.ui.graphics.Brush.verticalGradient(
+        listOf(Color(0xFFF1F9FF), Color(0xFFE7F3FF), Color(0xFFDDEEFF))
+    )
+    Column(
+        Modifier.fillMaxSize().background(pageBg).padding(padding)
+            .verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)
+    ) {
+        if (loading) {
+            Box(Modifier.fillMaxWidth().height(400.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color(0xFF1877F2)) }
+        } else {
+            Surface(Modifier.fillMaxWidth().padding(top = 4.dp), shape = RoundedCornerShape(30.dp), color = Color.White) {
+                Column(Modifier.padding(horizontal = 22.dp, vertical = 20.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(106.dp).border(4.dp, Color(0xFF9ACAF5), CircleShape).padding(3.dp).clip(CircleShape).background(Color(0xFFEAF4FF), CircleShape), contentAlignment = Alignment.Center) {
+                            if (photoUrl.startsWith("http")) AsyncImage(model = photoUrl, contentDescription = "Profile photo", modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+                            else Text(name.take(1).uppercase(), fontSize = 36.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1877F2))
+                        }
+                        Spacer(Modifier.width(16.dp))
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(name, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color(0xFF102542), maxLines = 1)
+                                if (verified) {
+                                    Spacer(Modifier.width(5.dp))
+                                    Surface(shape = CircleShape, color = Color(0xFF16A05A), modifier = Modifier.size(20.dp)) {
+                                        Box(contentAlignment = Alignment.Center) { Text("✓", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+                                    }
+                                }
+                            }
+                            Text("@$userId", color = Color(0xFF667386), fontSize = 15.sp)
+                            Surface(Modifier.padding(top = 10.dp), shape = RoundedCornerShape(20.dp), color = Color(0xFFDDF8E8)) {
+                                Text("● Online", Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = Color(0xFF16834A), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
+                        }
+                    }
+                    HorizontalDivider(Modifier.padding(top = 24.dp, bottom = 18.dp), color = Color(0xFFBFCAD3))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(if (followersVisible) followers.toString() else "—", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color(0xFF102542))
+                            Text("♙ Followers", color = Color.Black, fontSize = 14.sp)
+                        }
+                        Box(Modifier.width(1.dp).height(40.dp).background(Color(0xFFBFCAD3)))
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(friends.toString(), fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color(0xFF102542))
+                            Text("♧ Friends", color = Color.Black, fontSize = 14.sp)
+                        }
+                        Box(Modifier.width(1.dp).height(40.dp).background(Color(0xFFBFCAD3)))
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(if (followingVisible) following.toString() else "—", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color(0xFF102542))
+                            Text("♙ Following", color = Color.Black, fontSize = 14.sp)
+                        }
+                    }
                 }
-            }) { if (saving) CircularProgressIndicator(Modifier.size(18.dp)) else Text("Save profile") }
-            if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Spacer(Modifier.height(24.dp))
-        OutlinedButton(onClick = onLogout) { Text("Sign out") }
-    }
-    if (showSettings) AlertDialog(
-        onDismissRequest = { showSettings = false },
-        title = { Text("Settings & privacy") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Text("Friends list private"); Text("Hide your friends list", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    Switch(checked = friendsPrivate, onCheckedChange = { value ->
-                        friendsPrivate = value
-                        scope.launch { runCatching { db.collection("users").document(userId).set(mapOf("friendsListPrivate" to value), com.google.firebase.firestore.SetOptions.merge()).await() } }
-                    })
+            }
+            Surface(
+                Modifier.fillMaxWidth().padding(top = 18.dp).height(70.dp).clickable { infoDialog = "profile" },
+                shape = RoundedCornerShape(23.dp), color = Color(0xFF1177F5)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    Icon(Icons.Default.Person, null, tint = Color.White, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Text("View Your Profile", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Text("Following list private"); Text("Hide who you follow", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    Switch(checked = followingPrivate, onCheckedChange = { value ->
-                        followingPrivate = value
-                        scope.launch { runCatching { db.collection("users").document(userId).set(mapOf("followingListPrivate" to value), com.google.firebase.firestore.SetOptions.merge()).await() } }
-                    })
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Text("Show followers count") }
-                    Switch(checked = followersCountVisible, onCheckedChange = { value ->
-                        followersCountVisible = value
-                        scope.launch { runCatching { db.collection("users").document(userId).set(mapOf("followersCountVisible" to value), com.google.firebase.firestore.SetOptions.merge()).await() } }
-                    })
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Text("Show following count") }
-                    Switch(checked = followingCountVisible, onCheckedChange = { value ->
-                        followingCountVisible = value
-                        scope.launch { runCatching { db.collection("users").document(userId).set(mapOf("followingCountVisible" to value), com.google.firebase.firestore.SetOptions.merge()).await() } }
-                    })
-                }
-                HorizontalDivider()
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Text("Call notifications") }
-                    Switch(checked = callNotifications, onCheckedChange = { value ->
-                        callNotifications = value
-                        settingsPrefs.edit().putBoolean("callNotifications", value).apply()
-                    })
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Text("Message notifications") }
-                    Switch(checked = messageNotifications, onCheckedChange = { value ->
-                        messageNotifications = value
-                        settingsPrefs.edit().putBoolean("messageNotifications", value).apply()
+            }
+            Surface(Modifier.fillMaxWidth().padding(top = 18.dp).clickable { appearance = true }, shape = RoundedCornerShape(25.dp), color = Color.White) {
+                Row(Modifier.padding(horizontal = 22.dp, vertical = 19.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(if (darkMode) "Night Mode" else "Light Mode", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF102542))
+                        Text("Switch between Light & Night", fontSize = 14.sp, color = Color(0xFF687586))
+                    }
+                    Switch(checked = darkMode, onCheckedChange = {
+                        darkMode = it
+                        prefs.edit().putBoolean("darkMode", it).apply()
                     })
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Done") } }
+            Surface(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 16.dp), shape = RoundedCornerShape(25.dp), color = Color.White) {
+                Column {
+                    @Composable fun settingsRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, action: () -> Unit) {
+                        Row(Modifier.fillMaxWidth().clickable { action() }.padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFEEF5FF)), contentAlignment = Alignment.Center) {
+                                Icon(icon, null, tint = Color(0xFF1877D2), modifier = Modifier.size(25.dp))
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFF102542))
+                                Text(subtitle, fontSize = 13.sp, color = Color(0xFF687586))
+                            }
+                            Text("›", fontSize = 30.sp, color = Color(0xFF9AA7B4))
+                        }
+                    }
+                    settingsRow(Icons.Default.Person, "Edit Profile", "Update your information") { editProfile = true }
+                    HorizontalDivider(color = Color(0xFFBFCAD3))
+                    settingsRow(Icons.Default.Security, "Privacy & Security", "Manage your privacy") { privacy = true }
+                    HorizontalDivider(color = Color(0xFFBFCAD3))
+                    settingsRow(Icons.Default.Notifications, "Notifications", "Customize notification settings") { notifications = true }
+                    HorizontalDivider(color = Color(0xFFBFCAD3))
+                    settingsRow(Icons.Default.Palette, "Appearance", "Light / Night mode") { appearance = true }
+                    HorizontalDivider(color = Color(0xFFBFCAD3))
+                    settingsRow(Icons.Default.HelpOutline, "Help & Support", "Get help or contact us") { infoDialog = "help" }
+                    HorizontalDivider(color = Color(0xFFBFCAD3))
+                    settingsRow(Icons.Default.Info, "About Duo Talk", "Version 1.4.9 • Chat, Voice & Video Call") { infoDialog = "about" }
+                }
+            }
+            if (userId == "alamin_7ah") {
+                Surface(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 24.dp).clickable { infoDialog = "admin" }, shape = RoundedCornerShape(18.dp), color = Color.Transparent) {
+                    Row(Modifier.padding(horizontal = 18.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFEEF5FF)), contentAlignment = Alignment.Center) { Icon(Icons.Default.Security, null, tint = Color(0xFF1877D2)) }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) { Text("Admin Panel", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFF102542)); Text("Manage Duo Talk users", fontSize = 13.sp, color = Color(0xFF687586)) }
+                        Text("›", fontSize = 30.sp, color = Color(0xFF9AA7B4))
+                    }
+                }
+            }
+            if (status.isNotBlank()) Text(status, color = Color(0xFFB3261E), modifier = Modifier.padding(bottom = 12.dp))
+            OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp)) { Text("Sign out") }
+        }
+    }
+
+    if (editProfile) AlertDialog(
+        onDismissRequest = { editProfile = false },
+        title = { Text("Edit Profile") },
+        text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(name, { name = it }, label = { Text("Display name") }, singleLine = true)
+            OutlinedTextField(bio, { bio = it }, label = { Text("Bio") }, minLines = 2)
+            OutlinedTextField(location, { location = it }, label = { Text("Location") }, singleLine = true)
+            OutlinedTextField(gender, { gender = it }, label = { Text("Gender") }, singleLine = true)
+            OutlinedTextField(dob, { dob = it }, label = { Text("Date of birth") }, singleLine = true)
+        } },
+        confirmButton = { TextButton(enabled = !saving && name.trim().length >= 2, onClick = {
+            saving = true
+            scope.launch {
+                runCatching {
+                    db.collection("users").document(userId).update(mapOf("name" to name.trim(), "bio" to bio.trim(), "location" to location.trim(), "gender" to gender.trim(), "dob" to dob.trim())).await()
+                    status = "Profile updated"
+                    editProfile = false
+                }.onFailure { status = it.localizedMessage ?: "Could not save profile" }
+                saving = false
+            }
+        }) { Text(if (saving) "Saving..." else "Save") } },
+        dismissButton = { TextButton(onClick = { editProfile = false }) { Text("Cancel") } }
+    )
+    if (privacy) AlertDialog(
+        onDismissRequest = { privacy = false }, title = { Text("Privacy & Security") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            @Composable fun privacySwitch(label: String, checked: Boolean, field: String, update: (Boolean) -> Unit) {
+                Row(verticalAlignment = Alignment.CenterVertically) { Text(label, Modifier.weight(1f)); Switch(checked = checked, onCheckedChange = { value ->
+                    update(value); scope.launch { runCatching { db.collection("users").document(userId).set(mapOf(field to value), com.google.firebase.firestore.SetOptions.merge()).await() } }
+                }) }
+            }
+            privacySwitch("Friends list private", friendsPrivate, "friendsListPrivate") { friendsPrivate = it }
+            privacySwitch("Following list private", followingPrivate, "followingListPrivate") { followingPrivate = it }
+            privacySwitch("Show followers count", followersVisible, "followersCountVisible") { followersVisible = it }
+            privacySwitch("Show following count", followingVisible, "followingCountVisible") { followingVisible = it }
+        } },
+        confirmButton = { TextButton(onClick = { privacy = false }) { Text("Done") } }
+    )
+    if (notifications) AlertDialog(
+        onDismissRequest = { notifications = false }, title = { Text("Notifications") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) { Text("Call notifications", Modifier.weight(1f)); Switch(checked = callNotifications, onCheckedChange = { callNotifications = it; prefs.edit().putBoolean("callNotifications", it).apply() }) }
+            Row(verticalAlignment = Alignment.CenterVertically) { Text("Message notifications", Modifier.weight(1f)); Switch(checked = messageNotifications, onCheckedChange = { messageNotifications = it; prefs.edit().putBoolean("messageNotifications", it).apply() }) }
+        } },
+        confirmButton = { TextButton(onClick = { notifications = false }) { Text("Done") } }
+    )
+    if (appearance) AlertDialog(
+        onDismissRequest = { appearance = false }, title = { Text("Appearance") },
+        text = { Row(verticalAlignment = Alignment.CenterVertically) { Text(if (darkMode) "Night Mode" else "Light Mode", Modifier.weight(1f)); Switch(checked = darkMode, onCheckedChange = { darkMode = it; prefs.edit().putBoolean("darkMode", it).apply() }) } },
+        confirmButton = { TextButton(onClick = { appearance = false }) { Text("Done") } }
+    )
+    if (infoDialog.isNotBlank()) AlertDialog(
+        onDismissRequest = { infoDialog = "" },
+        title = { Text(when(infoDialog) { "about" -> "About Duo Talk"; "help" -> "Help & Support"; "admin" -> "Admin Panel"; else -> "Your Profile" }) },
+        text = { Text(when(infoDialog) {
+            "about" -> "Duo Talk\nVersion 1.4.9\nChat, Voice & Video Call"
+            "help" -> "For help and support, contact the Duo Talk team."
+            "admin" -> "Admin tools are available to the owner account."
+            else -> "@$userId\n$name\n$bio\n$location"
+        }) },
+        confirmButton = { TextButton(onClick = { infoDialog = "" }) { Text("Close") } }
     )
 }
