@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - native-migration
+      - native-redesign-from-screenshot
     paths:
       - "native-android/**"
       - ".github/workflows/build-native-android.yml"
