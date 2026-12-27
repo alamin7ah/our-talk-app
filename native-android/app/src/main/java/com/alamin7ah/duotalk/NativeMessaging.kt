@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Search
@@ -69,6 +70,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
@@ -1658,7 +1660,7 @@ private fun NativePublicProfile(userId: String, fallbackName: String, onBack: ()
             Spacer(Modifier.height(10.dp))
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB7C9D8))) {
                 Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) { Text("About", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = navy); Spacer(Modifier.height(12.dp))
-                    val fields = listOf(Triple("Bio", "bio", "✎"), Triple("Lives In", "location", "⌖"), Triple("Hometown", "hometown", "⌂"), Triple("School", "school", "♧"), Triple("College / University", "college", "♧"), Triple("Birthday", "dob", "▦"), Triple("Relationship Status", "relationshipStatus", "♡"), Triple("Gender", "gender", "⚥"))
+                    val fields = listOf(Triple("Bio", "bio", "✎"), Triple("Lives In", "location", "⌖"), Triple("Hometown", "hometown", "⌂"), Triple("School", "school", "♧"), Triple("College / University", "college", "♧"), Triple("Birthday", "dob", "▦"), Triple("Relationship Status", "relationshipStatus", "♡"), Triple("Gender", "gender", "⚥"), Triple("Country", "country", "◎"))
                     fields.forEachIndexed { index, field ->
                         Row(Modifier.fillMaxWidth().then(if (editable) Modifier.clickable { editField = field.second; editValue = profile[field.second]?.toString().orEmpty() } else Modifier).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFEEF5FF)), contentAlignment = Alignment.Center) { Text(field.third, fontSize = 24.sp, color = navy) }
