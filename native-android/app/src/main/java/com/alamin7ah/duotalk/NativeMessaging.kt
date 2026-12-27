@@ -120,6 +120,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
     val context = LocalContext.current
     val chatNamePrefs = remember { context.getSharedPreferences("duotalk_chat_preferences", 0) }
     var tab by remember { mutableIntStateOf(if (openCalls) 2 else 0) }
+    var viewingOwnProfile by remember { mutableStateOf(false) }
     var threads by remember { mutableStateOf<List<NativeThread>>(emptyList()) }
     var archivedThreads by remember { mutableStateOf<List<NativeThread>>(emptyList()) }
     var showArchivedChats by remember { mutableStateOf(false) }
@@ -600,7 +601,7 @@ internal fun NativeMainHome(name: String, userId: String, dark: Boolean, incomin
                 }
             1 -> if (featureFlags["discover"] == false) EmptyNative("Discover is temporarily unavailable", "This feature is currently disabled by Duo Talk Admin.") else NativeDiscover(userId) { active = it }
             2 -> if (featureFlags["calls"] == false) EmptyNative("Calls are temporarily unavailable", "This feature is currently disabled by Duo Talk Admin.") else NativeCalls(userId, onOpen = { active = it }, onCall = { peer, video -> callingPeer = peer; callingVideo = video })
-            else -> NativeProfile(userId, name, onLogout, pad)
+            else -> if (viewingOwnProfile) NativePublicProfile(userId, name, onBack = { viewingOwnProfile = false }) else NativeProfile(userId, name, onLogout, pad, onViewProfile = { viewingOwnProfile = true })
         }
     }
     if (showArchivedChats) AlertDialog(
@@ -1712,7 +1713,62 @@ private fun NativeCalls(myId: String, onOpen: (NativeThread) -> Unit, onCall: (N
 }
 
 @Composable
-private fun NativeProfile(userId: String, fallbackName: String, onLogout: () -> Unit, padding: PaddingValues) {
+private fun NativePublicProfile(userId: String, fallbackName: String, onBack: () -> Unit) {
+    val db = remember { FirebaseFirestore.getInstance() }
+    val scope = rememberCoroutineScope()
+    var profile by remember { mutableStateOf<Map<String, Any>>(emptyMap()) }
+    var followers by remember { mutableIntStateOf(0) }; var following by remember { mutableIntStateOf(0) }; var friends by remember { mutableIntStateOf(0) }
+    var loading by remember { mutableStateOf(true) }; var editField by remember { mutableStateOf<String?>(null) }; var editValue by remember { mutableStateOf("") }; var saving by remember { mutableStateOf(false) }
+    LaunchedEffect(userId) { runCatching {
+        val doc = db.collection("users").document(userId).get().await(); profile = doc.data ?: emptyMap()
+        val follows = (doc.get("following") as? List<*>)?.filterIsInstance<String>() ?: emptyList(); following = follows.size
+        val followerDocs = db.collection("users").whereArrayContains("following", userId).get().await()
+        var offset = 0L; runCatching { val c = db.collection("adminUserControls").document(userId).get().await(); val exp = (c.get("premiumExpiresAt") as? Number)?.toLong() ?: 0L; if (c.getBoolean("premium") == true && (exp == 0L || exp > System.currentTimeMillis())) offset = ((c.get("customFollowerOffset") as? Number)?.toLong() ?: 0L).coerceAtLeast(0L) }
+        followers = (followerDocs.size().toLong() + offset).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        friends = followerDocs.documents.count { f -> val list = (f.get("following") as? List<*>)?.filterIsInstance<String>() ?: emptyList(); userId in list && (f.getString("userId") ?: f.id) in follows }
+    }; loading = false }
+    val name = profile["name"] as? String ?: fallbackName; val photo = profile["photoURL"] as? String ?: ""; val cover = (profile["coverPhotoURL"] as? String) ?: (profile["coverURL"] as? String) ?: (profile["bannerURL"] as? String) ?: ""
+    val navy = Color(0xFF102542); val muted = Color(0xFF687586); val blue = Color(0xFF1877D2)
+    Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFF1F9FF), Color(0xFFE7F3FF), Color(0xFFDDEEFF))))) {
+        Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(Modifier.size(48.dp).clickable { onBack() }, shape = CircleShape, color = Color(0xFFEAF4FF), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB7C9D8))) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.ArrowBack, "Back", tint = navy) } }
+            Text("Profile", Modifier.padding(start = 16.dp), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = navy)
+        }
+        if (loading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = blue) } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp)) {
+            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB7C9D8))) {
+                Column {
+                    Box(Modifier.fillMaxWidth().height(230.dp).background(Color(0xFFD9EAF8))) { if (cover.startsWith("http")) AsyncImage(cover, "Cover photo", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Duo Talk", color = Color(0xFF9AB8D2), fontSize = 30.sp, fontWeight = FontWeight.Bold) } }
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.offset(y = (-30).dp).size(112.dp).border(4.dp, Color.White, CircleShape).padding(2.dp).clip(CircleShape).background(Color(0xFFEAF4FF)), contentAlignment = Alignment.Center) { if (photo.startsWith("http")) AsyncImage(photo, "Profile picture", Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop) else Text(name.take(1).uppercase(), fontSize = 36.sp, fontWeight = FontWeight.Bold, color = blue) }
+                        Column(Modifier.weight(1f).padding(start = 10.dp, top = 10.dp, bottom = 12.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) { Text(name, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = navy, maxLines = 1); if (userId == "alamin_7ah" || userId == "priya_moni62" || profile["verified"] == true) { Spacer(Modifier.width(6.dp)); Surface(shape = CircleShape, color = Color(0xFF16A05A), modifier = Modifier.size(19.dp)) { Box(contentAlignment = Alignment.Center) { Text("✓", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp) } } } }
+                            Text("@$userId", fontSize = 14.sp, color = muted)
+                        }
+                    }
+                    HorizontalDivider(color = Color(0xFFB7C9D8))
+                    Row(Modifier.fillMaxWidth().padding(vertical = 17.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) { Text("$following  ♙ following", color = navy, fontSize = 14.sp); Text("•  $friends  ♧ friends", color = navy, fontSize = 14.sp); Text("•  $followers  ♙ followers", color = navy, fontSize = 14.sp) }
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB7C9D8))) {
+                Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) { Text("About", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = navy); Spacer(Modifier.height(12.dp))
+                    val fields = listOf(Triple("Bio", "bio", "✎"), Triple("Lives In", "location", "⌖"), Triple("Hometown", "hometown", "⌂"), Triple("School", "school", "♧"), Triple("College / University", "college", "♧"), Triple("Birthday", "dob", "▦"), Triple("Relationship Status", "relationshipStatus", "♡"), Triple("Gender", "gender", "⚥"))
+                    fields.forEachIndexed { index, field ->
+                        Row(Modifier.fillMaxWidth().clickable { editField = field.second; editValue = profile[field.second]?.toString().orEmpty() }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFEEF5FF)), contentAlignment = Alignment.Center) { Text(field.third, fontSize = 24.sp, color = navy) }
+                            Column(Modifier.weight(1f).padding(start = 12.dp)) { Text(field.first, fontSize = 13.sp, color = muted); Text(profile[field.second]?.toString()?.ifBlank { "Add " + field.first.lowercase() } ?: "Add " + field.first.lowercase(), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = navy) }
+                            Surface(shape = CircleShape, color = Color(0xFFEEF5FF), modifier = Modifier.size(42.dp)) { Box(contentAlignment = Alignment.Center) { Text("✎", fontSize = 21.sp, color = blue) } }
+                        }; if (index != fields.lastIndex) HorizontalDivider(color = Color(0xFFB7C9D8))
+                    }
+                }
+            }
+            Spacer(Modifier.height(28.dp))
+        }
+    }
+    if (editField != null) AlertDialog(onDismissRequest = { editField = null }, title = { Text("Edit " + editField!!.replaceFirstChar { it.uppercase() }) }, text = { OutlinedTextField(editValue, { editValue = it }, Modifier.fillMaxWidth(), minLines = if (editField == "bio") 2 else 1) }, confirmButton = { TextButton(enabled = !saving, onClick = { saving = true; scope.launch { runCatching { db.collection("users").document(userId).update(editField!!, editValue.trim()).await(); profile = profile + (editField!! to editValue.trim()); editField = null }; saving = false } }) { Text(if (saving) "Saving..." else "Save") } }, dismissButton = { TextButton(onClick = { editField = null }) { Text("Cancel") } })
+}
+@Composable
+private fun NativeProfile(userId: String, fallbackName: String, onLogout: () -> Unit, padding: PaddingValues, onViewProfile: () -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -1833,7 +1889,7 @@ private fun NativeProfile(userId: String, fallbackName: String, onLogout: () -> 
                 }
             }
             Surface(
-                Modifier.fillMaxWidth().padding(top = 18.dp).height(70.dp).clickable { infoDialog = "profile" },
+                Modifier.fillMaxWidth().padding(top = 18.dp).height(70.dp).clickable { onViewProfile() },
                 shape = RoundedCornerShape(23.dp), color = Color(0xFF1177F5)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
