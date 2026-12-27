@@ -1386,7 +1386,7 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
                     val offset = if (premiumActive) ((controls?.get("customFollowerOffset") as? Number)?.toLong() ?: 0L).coerceAtLeast(0L) else 0L
                     val followers = ((realCounts[id] ?: 0).toLong() + offset).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
                     val location = doc.getString("location").orEmpty()
-                    val age = doc.getLong("age")?.toString() ?: doc.getString("age").orEmpty()
+                    val age = (doc.get("age") as? Number)?.toInt()?.toString() ?: doc.getString("age").orEmpty()
                     metadata[id] = age to location
                     NativeThread(
                         id, doc.getString("name") ?: id, doc.getString("bio") ?: "Duo Talk member",
@@ -1475,7 +1475,7 @@ private fun NativeDiscover(myId: String, onOpen: (NativeThread) -> Unit) {
                     val meta = profileMeta[person.id] ?: ("" to "")
                     val isNew = person.time > 0L && System.currentTimeMillis() - person.time < 7L * 24 * 60 * 60 * 1000
                     Surface(
-                        modifier = Modifier.fillMaxWidth().height(282.dp).clickable { selectedProfile = person },
+                        modifier = Modifier.fillMaxWidth().height(230.dp).clickable { selectedProfile = person },
                         shape = RoundedCornerShape(24.dp), color = Color.White,
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB9C8D5)), shadowElevation = 1.dp
                     ) {
