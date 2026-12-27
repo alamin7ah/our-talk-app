@@ -1598,14 +1598,18 @@ private fun NativeCalls(myId: String, onOpen: (NativeThread) -> Unit, onCall: (N
 }
 
 @Composable
-private fun NativePublicProfile(userId: String, fallbackName: String, onBack: () -> Unit) {
+private fun NativePublicProfile(userId: String, fallbackName: String, onBack: () -> Unit, viewerId: String = userId, editable: Boolean = true, onMessage: () -> Unit = {}) {
     val db = remember { FirebaseFirestore.getInstance() }
     val scope = rememberCoroutineScope()
     var profile by remember { mutableStateOf<Map<String, Any>>(emptyMap()) }
     var followers by remember { mutableIntStateOf(0) }; var following by remember { mutableIntStateOf(0) }; var friends by remember { mutableIntStateOf(0) }
+    var isFollowing by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }; var editField by remember { mutableStateOf<String?>(null) }; var editValue by remember { mutableStateOf("") }; var saving by remember { mutableStateOf(false) }
     LaunchedEffect(userId) { runCatching {
         val doc = db.collection("users").document(userId).get().await(); profile = doc.data ?: emptyMap()
+        val viewerDoc = db.collection("users").document(viewerId).get().await()
+        val viewerFollowing = (viewerDoc.get("following") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+        isFollowing = userId in viewerFollowing
         val follows = (doc.get("following") as? List<*>)?.filterIsInstance<String>() ?: emptyList(); following = follows.size
         val followerDocs = db.collection("users").whereArrayContains("following", userId).get().await()
         var offset = 0L; runCatching { val c = db.collection("adminUserControls").document(userId).get().await(); val exp = (c.get("premiumExpiresAt") as? Number)?.toLong() ?: 0L; if (c.getBoolean("premium") == true && (exp == 0L || exp > System.currentTimeMillis())) offset = ((c.get("customFollowerOffset") as? Number)?.toLong() ?: 0L).coerceAtLeast(0L) }
@@ -1634,15 +1638,32 @@ private fun NativePublicProfile(userId: String, fallbackName: String, onBack: ()
                     Row(Modifier.fillMaxWidth().padding(vertical = 17.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) { Text("$following  ♙ following", color = navy, fontSize = 14.sp); Text("•  $friends  ♧ friends", color = navy, fontSize = 14.sp); Text("•  $followers  ♙ followers", color = navy, fontSize = 14.sp) }
                 }
             }
-            Spacer(Modifier.height(18.dp))
+            if (!editable && viewerId != userId) {
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(Modifier.weight(0.85f).height(54.dp).clickable {
+                        scope.launch { runCatching {
+                            val ref = db.collection("users").document(viewerId)
+                            ref.set(mapOf("following" to if (isFollowing) FieldValue.arrayRemove(userId) else FieldValue.arrayUnion(userId)), SetOptions.merge()).await()
+                            isFollowing = !isFollowing
+                        } }
+                    }, shape = RoundedCornerShape(20.dp), color = Color(0xFFEEF5FF), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB7C9D8))) {
+                        Box(contentAlignment = Alignment.Center) { Text(if (isFollowing) "Following ✓" else "Follow", color = Color(0xFF102542), fontWeight = FontWeight.Bold) }
+                    }
+                    Surface(Modifier.weight(1.8f).height(58.dp).clickable { onMessage() }, shape = RoundedCornerShape(22.dp), color = Color(0xFF087DE8)) {
+                        Row(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Email, null, tint = Color.White); Text("Message", Modifier.weight(1f).padding(start = 14.dp), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp); Text("›", color = Color.White, fontSize = 30.sp) }
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB7C9D8))) {
                 Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) { Text("About", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = navy); Spacer(Modifier.height(12.dp))
                     val fields = listOf(Triple("Bio", "bio", "✎"), Triple("Lives In", "location", "⌖"), Triple("Hometown", "hometown", "⌂"), Triple("School", "school", "♧"), Triple("College / University", "college", "♧"), Triple("Birthday", "dob", "▦"), Triple("Relationship Status", "relationshipStatus", "♡"), Triple("Gender", "gender", "⚥"))
                     fields.forEachIndexed { index, field ->
-                        Row(Modifier.fillMaxWidth().clickable { editField = field.second; editValue = profile[field.second]?.toString().orEmpty() }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().then(if (editable) Modifier.clickable { editField = field.second; editValue = profile[field.second]?.toString().orEmpty() } else Modifier).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFEEF5FF)), contentAlignment = Alignment.Center) { Text(field.third, fontSize = 24.sp, color = navy) }
                             Column(Modifier.weight(1f).padding(start = 12.dp)) { Text(field.first, fontSize = 13.sp, color = muted); Text(profile[field.second]?.toString()?.ifBlank { "Add " + field.first.lowercase() } ?: "Add " + field.first.lowercase(), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = navy) }
-                            Surface(shape = CircleShape, color = Color(0xFFEEF5FF), modifier = Modifier.size(42.dp)) { Box(contentAlignment = Alignment.Center) { Text("✎", fontSize = 21.sp, color = blue) } }
+                            if (editable) Surface(shape = CircleShape, color = Color(0xFFEEF5FF), modifier = Modifier.size(42.dp)) { Box(contentAlignment = Alignment.Center) { Text("✎", fontSize = 21.sp, color = blue) } }
                         }; if (index != fields.lastIndex) HorizontalDivider(color = Color(0xFFB7C9D8))
                     }
                 }
@@ -1650,7 +1671,7 @@ private fun NativePublicProfile(userId: String, fallbackName: String, onBack: ()
             Spacer(Modifier.height(28.dp))
         }
     }
-    if (editField != null) AlertDialog(onDismissRequest = { editField = null }, title = { Text("Edit " + editField!!.replaceFirstChar { it.uppercase() }) }, text = { OutlinedTextField(editValue, { editValue = it }, Modifier.fillMaxWidth(), minLines = if (editField == "bio") 2 else 1) }, confirmButton = { TextButton(enabled = !saving, onClick = { saving = true; scope.launch { runCatching { db.collection("users").document(userId).update(editField!!, editValue.trim()).await(); profile = profile + (editField!! to editValue.trim()); editField = null }; saving = false } }) { Text(if (saving) "Saving..." else "Save") } }, dismissButton = { TextButton(onClick = { editField = null }) { Text("Cancel") } })
+    if (editable && editField != null) AlertDialog(onDismissRequest = { editField = null }, title = { Text("Edit " + editField!!.replaceFirstChar { it.uppercase() }) }, text = { OutlinedTextField(editValue, { editValue = it }, Modifier.fillMaxWidth(), minLines = if (editField == "bio") 2 else 1) }, confirmButton = { TextButton(enabled = !saving, onClick = { saving = true; scope.launch { runCatching { db.collection("users").document(userId).update(editField!!, editValue.trim()).await(); profile = profile + (editField!! to editValue.trim()); editField = null }; saving = false } }) { Text(if (saving) "Saving..." else "Save") } }, dismissButton = { TextButton(onClick = { editField = null }) { Text("Cancel") } })
 }
 @Composable
 private fun NativeProfile(userId: String, fallbackName: String, onLogout: () -> Unit, padding: PaddingValues, onViewProfile: () -> Unit) {
